@@ -1,0 +1,62 @@
+# 映集 · Sakura Gallery
+
+一个 Windows 桌面图片客户端，用来收藏、浏览和整理生图工作台里的插画作品，也可以直接浏览本地图片文件夹。项目名仍是「映集」，界面品牌为 Sakura Gallery。
+
+只有一个项目、一份源码、一个构建输出位置，版本历史由 Git 记录。
+
+## 打开应用
+
+```powershell
+.\run.ps1
+```
+
+首次运行会自动构建。也可以直接双击 `dist\映集.exe`。发布版本面向 Windows x64，需要 .NET 8 Desktop Runtime。
+
+## 功能
+
+- 读取生图工作台画廊，工作台里新增作品后自动刷新；按 F5 手动重新读取。
+- 「来源」可以切换到任意本地图片文件夹，包含子文件夹，并记住选择。
+- 按画幅、分辨率、格式筛选，分辨率按像素长边计算，竖图同样能进入高分辨率分组。
+- Ctrl+F 搜索提示词、名称、模型或标签，多个词可同时匹配。
+- 点开作品进入沉浸预览：方向键翻图，`Z` 切换适应窗口与原始像素，`I` 收起信息，`F11` 全屏，`Esc` 返回。
+- 「多选」进入批量整理状态，可一次给多张作品加标签，操作可撤销。
+- ☆ 加星标；在作品详情里用逗号分隔输入标签，按 Enter 保存。
+
+## 目录说明
+
+| 路径 | 用途 |
+|---|---|
+| `*.cs` / `*.xaml` | 应用源码（WPF，.NET 8） |
+| `dist/` | 唯一的构建输出，不纳入版本库 |
+| `design/` | 界面原型图与设计参考 |
+| `verify/` | 自动化界面回归脚本，运行截图写入 `verify/runs/`，不纳入版本库 |
+| `DESIGN.md` | 设计规范与验收标准 |
+| `build.ps1` / `run.ps1` | 构建与启动脚本 |
+
+## 本地数据
+
+默认读取 `%USERPROFILE%\.dsh\dsh-imagegen\gallery\index.json` 及其 `images` 文件夹；设置了 `DSH_HOME` 时优先使用该目录。画廊索引提供图片尺寸、生成时间、模型和提示词，普通文件夹则使用文件名、修改时间和图片大小。
+
+素材始终以只读方式打开。星标、标签、照片墙大小和当前来源保存在 `%LOCALAPPDATA%\PrismShelf\library.json`，备份整理结果时复制该文件即可。缩略图只缓存在内存中。
+
+## 构建
+
+```powershell
+.\build.ps1
+```
+
+等价的原始命令：
+
+```powershell
+dotnet publish PrismShelf.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:EnableSingleFileAnalyzer=false -p:_RequiresILLinkPack=false -o dist
+```
+
+## 版本管理
+
+改动集中提交到 `main` 分支。发布版本用 Git 标签标记，例如：
+
+```powershell
+git tag -a v5.0 -m "画册版"
+```
+
+不再通过复制目录（`release-v2`、`release-final` 之类）保留旧版本，需要回溯时使用 `git log`、`git diff` 或标签。

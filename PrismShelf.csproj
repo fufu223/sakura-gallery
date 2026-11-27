@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>映集</AssemblyName>
+    <RootNamespace>PrismShelf</RootNamespace>
+    <Version>5.0.0</Version>
+    <Description>映集 · 本地图片作品库</Description>
+    <ApplicationIcon>SakuraGallery.ico</ApplicationIcon>
+    <DebugType>embedded</DebugType>
+    <NuGetAudit>false</NuGetAudit>
+    <RestoreSources>$(MSBuildThisFileDirectory)</RestoreSources>
+  </PropertyGroup>
+  <ItemGroup><Resource Include="SakuraGallery.ico" /></ItemGroup>
+</Project>

@@ -1,0 +1,269 @@
+<UserControl x:Class="PrismShelf.Viewer"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="EmbeddedViewer" AutomationProperties.Name="映集 · 查看作品"
+             Focusable="True" KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="OnKey"
+             Background="{DynamicResource Stage}" Foreground="{DynamicResource GlassInk}">
+  <UserControl.Resources>
+    <Style x:Key="GlassButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource GlassInk}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassLine}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="Padding" Value="10,5"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="LineIcon" TargetType="Path">
+      <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}"/>
+      <Setter Property="StrokeThickness" Value="1.5"/>
+      <Setter Property="StrokeStartLineCap" Value="Round"/>
+      <Setter Property="StrokeEndLineCap" Value="Round"/>
+      <Setter Property="StrokeLineJoin" Value="Round"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <DataTemplate x:Key="IconCaption">
+      <StackPanel Orientation="Horizontal">
+        <Grid Width="17" Height="18" Margin="0,0,6,0">
+          <Path Style="{StaticResource LineIcon}" Data="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"/>
+        </Grid>
+        <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+      </StackPanel>
+    </DataTemplate>
+    <Style x:Key="CaptionButton" TargetType="Button" BasedOn="{StaticResource GlassButton}">
+      <Setter Property="ContentTemplate" Value="{StaticResource IconCaption}"/>
+    </Style>
+    <Style x:Key="QuietLabel" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource GlassMuted}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="GlassField" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="Background" Value="{DynamicResource Stage}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassLine}"/>
+      <Setter Property="Foreground" Value="{DynamicResource GlassInk}"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource GlassInk}"/>
+      <Setter Property="Padding" Value="9,6"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <ItemsPanelTemplate x:Key="WrapTags"><WrapPanel/></ItemsPanelTemplate>
+    <Style x:Key="TagButton" TargetType="Button" BasedOn="{StaticResource GlassButton}">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="MinHeight" Value="25"/>
+      <Setter Property="Padding" Value="8,3"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Margin" Value="0,0,5,5"/>
+      <Setter Property="ToolTip" Value="{Binding}"/>
+    </Style>
+    <Style x:Key="GlassSurface" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource Glass}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassLine}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="18"/>
+    </Style>
+    <Style x:Key="Divider" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource GlassLine}"/>
+      <Setter Property="Height" Value="1"/>
+      <Setter Property="Margin" Value="0,17"/>
+    </Style>
+  </UserControl.Resources>
+
+  <Grid x:Name="Lightbox" Background="{DynamicResource Stage}" ClipToBounds="True">
+    <Grid IsHitTestVisible="False">
+      <Rectangle Fill="{DynamicResource Glow}" Opacity="0.19">
+        <Rectangle.OpacityMask>
+          <RadialGradientBrush Center="0.13,0.03" GradientOrigin="0.13,0.03" RadiusX="0.77" RadiusY="0.87">
+            <GradientStop Color="White" Offset="0"/><GradientStop Color="Transparent" Offset="1"/>
+          </RadialGradientBrush>
+        </Rectangle.OpacityMask>
+      </Rectangle>
+      <Rectangle Fill="{DynamicResource Blush}" Opacity="0.16">
+        <Rectangle.OpacityMask>
+          <RadialGradientBrush Center="0.95,0.91" GradientOrigin="0.95,0.91" RadiusX="0.63" RadiusY="0.83">
+            <GradientStop Color="White" Offset="0"/><GradientStop Color="Transparent" Offset="1"/>
+          </RadialGradientBrush>
+        </Rectangle.OpacityMask>
+      </Rectangle>
+    </Grid>
+    <Grid>
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <Border x:Name="ToolbarShade" Background="{DynamicResource Stage}" Panel.ZIndex="1" Visibility="Collapsed" IsHitTestVisible="False">
+        <Border.OpacityMask>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FF000000" Offset="0"/><GradientStop Color="#E6000000" Offset="0.64"/><GradientStop Color="Transparent" Offset="1"/></LinearGradientBrush>
+        </Border.OpacityMask>
+      </Border>
+      <DockPanel Panel.ZIndex="2" Margin="16,10,16,7" VerticalAlignment="Top">
+        <Button x:Name="BackButton" DockPanel.Dock="Left" Style="{StaticResource CaptionButton}"
+                Content="照片墙" Tag="M10,3 L4,9 L10,15 M4,9 H16" AutomationProperties.Name="←  照片墙"
+                Click="BackClick" ToolTip="返回照片墙 (Esc)"/>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button x:Name="Star" Style="{StaticResource CaptionButton}" Content="星标"
+                  Tag="M9,2 L11,6.6 L16,7.2 L12.3,10.8 L13.2,15.8 L9,13.3 L4.8,15.8 L5.7,10.8 L2,7.2 L7,6.6 Z"
+                  Click="StarClick" ToolTip="切换星标 (S)"/>
+          <Button x:Name="InfoButton" Style="{StaticResource CaptionButton}" Margin="3,0" Content="收起信息"
+                  Tag="M2,3.5 H16 V14.5 H2 Z M11,4 V14" Click="InfoClick" ToolTip="显示 / 收起作品信息 (I)"/>
+          <Button x:Name="FullButton" Style="{StaticResource CaptionButton}" Content="全屏"
+                  Tag="M2,7 V3 H6 M12,3 H16 V7 M16,11 V15 H12 M6,15 H2 V11" Click="FullClick" ToolTip="全屏 / 退出全屏 (F11)"/>
+        </StackPanel>
+        <DockPanel x:Name="TitleArea" Visibility="Collapsed" Margin="11,0,18,0" VerticalAlignment="Center">
+          <Border DockPanel.Dock="Left" Width="1" Height="15" Background="{DynamicResource GlassLine}" Margin="0,0,15,0"/>
+          <TextBlock Text="{Binding Text, ElementName=PhotoTitle}" TextTrimming="CharacterEllipsis" Style="{StaticResource QuietLabel}"/>
+        </DockPanel>
+      </DockPanel>
+
+      <Grid x:Name="Body" Grid.Row="1" SizeChanged="BodySizeChanged">
+        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition x:Name="InfoRow" Height="0"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="InfoColumn" Width="332"/></Grid.ColumnDefinitions>
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Grid x:Name="ImageStage" ClipToBounds="True" Margin="18,4,18,0">
+            <ScrollViewer x:Name="Pan" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="True" AutomationProperties.Name="图片预览">
+              <Image x:Name="Picture" Stretch="Uniform" AutomationProperties.Name="{Binding Text, ElementName=PhotoTitle}"
+                     RenderOptions.BitmapScalingMode="HighQuality" MouseLeftButtonDown="PictureDown" MouseMove="PictureMove"
+                     MouseLeftButtonUp="PictureUp" LostMouseCapture="PictureLostCapture"/>
+            </ScrollViewer>
+            <TextBlock x:Name="Loading" Text="正在载入图片…" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{DynamicResource GlassInk}" TextAlignment="Center" TextWrapping="Wrap" Margin="16" IsHitTestVisible="False"/>
+          </Grid>
+          <Border Grid.Row="1" Style="{StaticResource GlassSurface}" CornerRadius="25" HorizontalAlignment="Center" Padding="5,3" Margin="8,11,8,14">
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="Prev" AutomationProperties.Name="上一张" ToolTip="上一张 (←)" Style="{StaticResource GlassButton}" Width="34" Click="PrevClick">
+                <Path Style="{StaticResource LineIcon}" Data="M9,3 L3,9 L9,15"/>
+              </Button>
+              <TextBlock x:Name="Position" MinWidth="44" Margin="5,0" VerticalAlignment="Center" Foreground="{DynamicResource GlassInk}"
+                         TextAlignment="Center" FontSize="13" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+              <Button x:Name="Next" AutomationProperties.Name="下一张" ToolTip="下一张 (→)" Style="{StaticResource GlassButton}" Width="34" Click="NextClick">
+                <Path Style="{StaticResource LineIcon}" Data="M3,3 L9,9 L3,15"/>
+              </Button>
+              <Border Width="1" Height="15" Background="{DynamicResource GlassLine}" Margin="5,0"/>
+              <Button x:Name="ZoomOut" Content="−" Style="{StaticResource GlassButton}" Click="ZoomDown" AutomationProperties.Name="缩小" Width="30"/><TextBlock x:Name="ZoomLevel" FontSize="12" VerticalAlignment="Center" MinWidth="36" TextAlignment="Center"/><Button x:Name="ZoomIn" Content="+" Style="{StaticResource GlassButton}" Click="ZoomUp" AutomationProperties.Name="放大" Width="30"/><Button x:Name="ZoomButton" Style="{StaticResource CaptionButton}" Content="原始大小" Padding="8,5,13,5"
+                      Tag="M11.5,7.5 A4.5,4.5 0 1 1 2.5,7.5 A4.5,4.5 0 1 1 11.5,7.5 M10.5,11 L15,15.5"
+                      ToolTip="原始大小 / 适应窗口 (Z 或双击图片)" Click="ZoomClick"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <Border x:Name="InfoPanel" Grid.Column="1" Background="{DynamicResource Glass}" Padding="0,1" Margin="0,4,18,14">
+          <ScrollViewer x:Name="InfoScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="17,18,17,17">
+              <DockPanel>
+                <Border DockPanel.Dock="Right" BorderBrush="{DynamicResource GlassLine}" BorderThickness="1" CornerRadius="5" Padding="7,2">
+                  <TextBlock x:Name="FormatLabel" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource GlassInk}"/>
+                </Border>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Border Width="3" Height="12" Background="{DynamicResource Blush}" CornerRadius="2" Margin="0,0,8,0"/>
+                  <TextBlock Text="作品信息" Style="{StaticResource QuietLabel}"/>
+                  <TextBlock x:Name="DateLabel" Margin="10,0,0,0" Style="{StaticResource QuietLabel}"/>
+                </StackPanel>
+              </DockPanel>
+              <TextBlock x:Name="PhotoTitle" Margin="0,11,0,12" FontFamily="Noto Serif JP, Yu Mincho, SimSun"
+                         FontSize="23" LineHeight="29" LineStackingStrategy="BlockLineHeight" MaxHeight="58" TextWrapping="Wrap"
+                         TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+              <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="尺寸" Style="{StaticResource QuietLabel}" Margin="0,0,12,0"/>
+                <TextBlock x:Name="Meta" Grid.Column="1" TextWrapping="Wrap" FontSize="13"/>
+                <TextBlock Grid.Row="1" Text="模型" Style="{StaticResource QuietLabel}" Margin="0,6,12,0"/>
+                <TextBlock x:Name="ModelLabel" Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" FontSize="13"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+              </Grid>
+
+              <Border Background="{DynamicResource Stage}" BorderBrush="{DynamicResource GlassLine}" BorderThickness="1" CornerRadius="12" Margin="0,17,0,17" Padding="11,8">
+                <StackPanel>
+                  <DockPanel>
+                    <Button x:Name="CopyButton" DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" MinHeight="27" Padding="6,3"
+                            Content="复制" Tag="M6,6 H14 V15 H6 Z M4,12 H2 V2 H10 V4" AutomationProperties.Name="复制提示词" Click="CopyClick" ToolTip="复制完整提示词"/>
+                    <ToggleButton x:Name="PromptToggle" Content="生成提示词" AutomationProperties.Name="展开或收起生成提示词" Foreground="{DynamicResource GlassInk}"
+                                  HorizontalAlignment="Left" Cursor="Hand" ToolTip="展开 / 收起全文">
+                      <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="ToggleFrame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="3,4">
+                          <StackPanel Orientation="Horizontal">
+                            <Path x:Name="Chevron" Data="M0,0 L4,4 L8,0" Style="{StaticResource LineIcon}" Margin="0,0,7,0" RenderTransformOrigin="0.5,0.5"/>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                          </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chevron" Property="RenderTransform"><Setter.Value><RotateTransform Angle="180"/></Setter.Value></Setter></Trigger>
+                          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ToggleFrame" Property="Background" Value="{DynamicResource Glass}"/></Trigger>
+                          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ToggleFrame" Property="BorderBrush" Value="{DynamicResource Blush}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate></ToggleButton.Template>
+                    </ToggleButton>
+                  </DockPanel>
+                  <TextBlock x:Name="PromptPreview" Margin="3,4,2,3" TextTrimming="CharacterEllipsis" IsHitTestVisible="False">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource QuietLabel}"><Style.Triggers>
+                      <DataTrigger Binding="{Binding IsChecked, ElementName=PromptToggle}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers></Style></TextBlock.Style>
+                  </TextBlock>
+                  <TextBox x:Name="Prompt" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Padding="2,3"
+                           MinHeight="26" MaxHeight="144" Margin="0,4,0,2" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="生成提示词">
+                    <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource GlassField}">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                      <Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=PromptToggle}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                    </Style></TextBox.Style>
+                  </TextBox>
+                </StackPanel>
+              </Border>
+
+              <DockPanel Margin="0,0,0,8">
+                <TextBlock x:Name="TagState" DockPanel.Dock="Right" Style="{StaticResource QuietLabel}" AutomationProperties.LiveSetting="Polite"/>
+                <TextBlock Text="我的标签" FontSize="14" FontWeight="SemiBold"/>
+              </DockPanel>
+              <ItemsControl x:Name="TagChips" ItemsPanel="{StaticResource WrapTags}">
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <Button Style="{StaticResource TagButton}" Tag="{Binding}" Click="RemoveTag" Background="{DynamicResource Stage}"
+                          AutomationProperties.Name="{Binding StringFormat='移除标签 {0}'}">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding}" MaxWidth="175" TextTrimming="CharacterEllipsis"/><TextBlock Text="×" Margin="6,0,0,0" Foreground="{DynamicResource GlassMuted}"/></StackPanel>
+                  </Button>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <DockPanel>
+                <Button x:Name="SaveTagsButton" DockPanel.Dock="Right" Style="{StaticResource GlassButton}" Margin="6,0,0,0" Padding="9,4" BorderThickness="1"
+                        Content="保存标签" AutomationProperties.Name="保存标签" Click="SaveClick"/>
+                <Grid>
+                  <TextBox x:Name="TagInput" Style="{StaticResource GlassField}" MinHeight="32" VerticalContentAlignment="Center" ToolTip="按 Enter 保存，用逗号分隔多个标签" AutomationProperties.Name="我的标签" TextChanged="TagChanged"/>
+                  <TextBlock Text="添加标签…" Margin="10,0" IsHitTestVisible="False">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource QuietLabel}">
+                      <Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=TagInput}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                    </Style></TextBlock.Style>
+                  </TextBlock>
+                </Grid>
+              </DockPanel>
+              <TextBlock Text="用逗号分隔，按 Enter 保存" Style="{StaticResource QuietLabel}" Margin="1,6,0,0"/>
+              <StackPanel x:Name="SuggestionArea" Visibility="Collapsed" Margin="0,10,0,0">
+                <TextBlock Text="已有标签" Style="{StaticResource QuietLabel}" Margin="0,0,0,5"/>
+                <ItemsControl x:Name="TagSuggestions" ItemsPanel="{StaticResource WrapTags}">
+                  <ItemsControl.ItemTemplate><DataTemplate>
+                    <Button Style="{StaticResource TagButton}" Tag="{Binding}" Click="AddSuggestion" AutomationProperties.Name="{Binding StringFormat='添加已有标签 {0}'}">
+                      <TextBlock Text="{Binding}" MaxWidth="175" TextTrimming="CharacterEllipsis"/>
+                    </Button>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <Border x:Name="SaveFailure" Visibility="Collapsed" Background="{DynamicResource Stage}" BorderBrush="{DynamicResource Blush}" BorderThickness="1" CornerRadius="9" Padding="9" Margin="0,8,0,0">
+                <StackPanel>
+                  <TextBlock Text="修改仍在这里。请确认个人设置目录可写后重试。" FontSize="12" TextWrapping="Wrap"/>
+                  <WrapPanel Margin="0,6,0,0">
+                    <Button x:Name="RetrySave" Style="{StaticResource TagButton}" Content="重试保存" Click="RetryClick"/>
+                    <Button x:Name="DiscardEdits" Style="{StaticResource GlassButton}" Content="放弃修改并返回" Click="DiscardClick" MinHeight="25" FontSize="12" Padding="7,3"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+
+              <Border Style="{StaticResource Divider}"/>
+              <TextBlock Text="原文件" Style="{StaticResource QuietLabel}"/>
+              <TextBlock x:Name="FileLabel" TextTrimming="CharacterEllipsis" Margin="0,5,0,8" FontSize="12"/>
+              <Button x:Name="LocateButton" Style="{StaticResource CaptionButton}" HorizontalAlignment="Left" Padding="8,4" BorderThickness="1"
+                      Content="在文件夹中显示" Tag="M2,5 H7 L8.5,6.5 H16 V15 H2 Z M2,5 V3.5 H7.5 L9,5 H14" Click="LocateClick"/>
+              <TextBlock x:Name="FolderError" Style="{StaticResource QuietLabel}" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

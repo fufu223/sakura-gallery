@@ -1,0 +1,12 @@
+# 构建产物
+bin/
+obj/
+dist/
+
+# 验证脚本运行时生成的截图与临时偏好
+verify/runs/
+
+# 本机工具缓存
+.vs/
+*.user
+*.suo
