@@ -7,10 +7,12 @@
 ## 打开应用
 
 ```powershell
-.\run.ps1
+.\run.cmd
 ```
 
 首次运行会自动构建。也可以直接双击 `dist\映集.exe`。发布版本面向 Windows x64，需要 .NET 8 Desktop Runtime。
+
+如果习惯 PowerShell 脚本，用 `.\run.ps1`；本机执行策略较严时，`run.cmd` 会代为绕过脚本签名限制。
 
 ## 功能
 
@@ -42,7 +44,7 @@
 ## 构建
 
 ```powershell
-.\build.ps1
+.\build.cmd
 ```
 
 等价的原始命令：

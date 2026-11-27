@@ -1,4 +1,4 @@
-# 构建 Sakura Gallery 单文件版本。
+﻿# 构建 Sakura Gallery 单文件版本。
 # 产物固定写入 dist/，不再产生 release-v2、release-final 这类并行目录。
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
