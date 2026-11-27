@@ -8,6 +8,7 @@ public static class ShelfCapture {
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr w, out Box rect);
  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+ [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Pos p);
  [StructLayout(LayoutKind.Sequential)] public struct Pos {public int x,y;}
@@ -30,8 +31,22 @@ function Text($element,$value){$element.GetCurrentPattern([System.Windows.Automa
 function ReadCount($w){(ById $w 'CountLabel').Current.Name}
 function Capture($process,$filename){$process.Refresh();$h=$process.MainWindowHandle;$r=New-Object ShelfCapture+Box;[void][ShelfCapture]::GetWindowRect($h,[ref]$r);$bmp=[Drawing.Bitmap]::new($r.right-$r.left,$r.bottom-$r.top);$g=[Drawing.Graphics]::FromImage($bmp);$dc=$g.GetHdc();try{if(![ShelfCapture]::PrintWindow($h,$dc,2)){throw 'Window rendering failed'}}finally{$g.ReleaseHdc($dc);$g.Dispose()};$bmp.Save((Join-Path $testDir $filename));$bmp.Dispose()}
 function CaptureMenu($option){
- $rect=$option.Current.BoundingRectangle;$pos=New-Object ShelfCapture+Pos;$pos.x=[int]($rect.X+5);$pos.y=[int]($rect.Y+5)
+ if(!$option){return}
+ $rect=$option.Current.BoundingRectangle
+ if($rect.IsEmpty -or $rect.Width -le 0){return}
+ $pos=New-Object ShelfCapture+Pos;$pos.x=[int]($rect.X+5);$pos.y=[int]($rect.Y+5)
  $popup=[ShelfCapture]::WindowFromPoint($pos);if($popup -eq [IntPtr]::Zero){return};$proxy=[pscustomobject]@{MainWindowHandle=$popup};$proxy|Add-Member -MemberType ScriptMethod -Name Refresh -Value {};Capture $proxy 'filter-popup.png'
+}
+function WaitMenuItem([string]$name){
+ $end=[datetime]::Now.AddSeconds(12)
+ do{
+  $byProcess=[System.Windows.Automation.PropertyCondition]::new($auto::ProcessIdProperty,$process.Id)
+  $byName=[System.Windows.Automation.PropertyCondition]::new($auto::NameProperty,$name)
+  $found=$auto::RootElement.FindFirst($sub,[System.Windows.Automation.AndCondition]::new(@($byProcess,$byName)))
+  if($found){$rect=$found.Current.BoundingRectangle;if(-not $rect.IsEmpty -and $rect.Width -gt 0){return $found}}
+  Start-Sleep -Milliseconds 120
+ }while([datetime]::Now -lt $end)
+ throw "Timeout: menu item '$name' not found"
 }
 function StartShelf { $start=[Diagnostics.ProcessStartInfo]::new($app);$start.UseShellExecute=$false;$start.EnvironmentVariables['DSH_HOME']=$env:DSH_HOME;$start.EnvironmentVariables['PRISMSHELF_DATA']=$testDir;$script:process=[Diagnostics.Process]::Start($start);[void]$process.WaitForInputIdle(6000);Start-Sleep -Milliseconds 550; $window=Until { $process.Refresh();if($process.HasExited){throw "App exited: $($process.ExitCode)"};if($process.MainWindowHandle -ne [IntPtr]::Zero){$candidate=$auto::FromHandle($process.MainWindowHandle);if($candidate.Current.Name -eq '映集 · 图片素材库' -and $candidate.Current.ProcessId -eq $process.Id){$candidate}}} 'main window';return $window }
 function CloseShelf {if (!$process.HasExited){[void]$process.CloseMainWindow();if (!$process.WaitForExit(3500)){$process.Kill();$process.WaitForExit()}}}
@@ -73,7 +88,7 @@ try {
   Text (ById $main 'Search') ''
   $null=Until {(ReadCount $main) -eq "$total / $total 张"} 'reset search'
   Click (ById $main 'QualityButton')
-  $choice=Until {FindControl $main 'name' '长边 ≥ 3840 px'} 'resolution menu'
+  $choice=WaitMenuItem '长边 ≥ 3840 px'
   Capture $process 'filter-main.png'
   CaptureMenu $choice
   Click $choice
@@ -143,7 +158,7 @@ try {
   $null=Until {(ById $viewer 'Position').Current.Name -match '^40\s+/'} '40th print position'
   foreach($n in 41,42,43){Click (ById $viewer 'Next');$null=Until {(ById $viewer 'Position').Current.Name -match "^$n\s+/"} "next $n"}
   Click (FindControl $viewer 'name' '←  照片墙')
-  $null=Until {([System.Windows.Automation.AutomationElement]::FocusedElement).Current.AutomationId -eq $target43} 'restore focus on print 43'
+  $null=Until {[void][ShelfCapture]::SetForegroundWindow($process.MainWindowHandle);([System.Windows.Automation.AutomationElement]::FocusedElement).Current.AutomationId -eq $target43} 'restore focus on print 43'
   "PASS opened 40, advanced to 43 and returned to correct card"
   Click (ById $main 'NavStars')
   $null=Until {(ReadCount $main) -match '^1 /'} 'favorite filter'
@@ -192,7 +207,7 @@ try {
   Copy-Item -LiteralPath $samplePath -Destination (Join-Path $fixtures 'copy.png')
   $null=Until {(ReadCount $main) -eq '2 / 2 张'} 'automatic folder watcher'
   Click (ById $main 'ShapeButton')
-  Click (Until {FindControl $main 'name' '竖屏'} 'portrait filter')
+  Click (WaitMenuItem '竖屏')
   $null=Until {(ReadCount $main) -eq '2 / 2 张' -and (ById $main 'ShapeButton').Current.Name -match '竖屏'} 'actual pixel dimensions'
   CloseShelf
   $mockDsh=Join-Path $testDir 'fake-dsh'

@@ -62,3 +62,9 @@ git tag -a v5.0 -m "画册版"
 ```
 
 不再通过复制目录（`release-v2`、`release-final` 之类）保留旧版本，需要回溯时使用 `git log`、`git diff` 或标签。
+
+## 维护约定
+
+- 构建产物只写 `dist/`，不提交进仓库。
+- `.ps1` 脚本必须保存为 **UTF-8 with BOM**。Windows PowerShell 5.1 没有 BOM 时会把中文按 ANSI 解析，直接报语法错误；用编辑器改完脚本后请确认编码。
+- 界面回归：`powershell -ExecutionPolicy Bypass -File .\verify\verify-ui.ps1`，截图写入 `verify/runs/`。
