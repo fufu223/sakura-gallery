@@ -5,7 +5,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Style="{StaticResource {x:Type Window}}"
         Title="映集 · 图片素材库"
-        Icon="SakuraGallery.ico"
+        Icon="/Assets/SakuraGallery.ico"
         Width="1260" Height="840" MinWidth="860" MinHeight="580"
         WindowStartupLocation="CenterScreen"
         PreviewKeyDown="OnKey"

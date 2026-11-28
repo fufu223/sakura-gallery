@@ -28,7 +28,11 @@
 
 | 路径 | 用途 |
 |---|---|
-| `*.cs` / `*.xaml` | 应用源码（WPF，.NET 8） |
+| `App.xaml` / `App.xaml.cs` | WPF 应用入口与全局资源 |
+| `Shell/` | 主窗口、导航与跨页面操作 |
+| `Features/` | `Gallery` 普通画廊、`Viewer` 作品鉴赏、`Yozakura` 夜樱画集 |
+| `Catalog/` / `Storage/` / `Imaging/` | 素材目录读取、个人设置持久化、图像解码与缓存 |
+| `Presentation/` / `Assets/` | 跨页面主题与绘制、应用图标和字体 |
 | `dist/` | 唯一的构建输出，不纳入版本库 |
 | `design/` | 界面原型图与设计参考 |
 | `Assets/Fonts/` | 随包字体：Noto Serif SC（GB2312 + JIS 子集）与 Cormorant Garamond，附 OFL 许可 |

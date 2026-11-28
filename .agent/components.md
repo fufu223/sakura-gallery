@@ -1,17 +1,17 @@
 # 组件边界与分包
 
-本仓库发布一个 WPF 可执行文件。现有代码大多位于根目录。下表给出维护现有功能的落点，也给出新增独立组件时在同一工程内使用的目录。目录按需建立，迁移仅包含本次需求涉及的组件。[项目定义](../PrismShelf.csproj)
+本仓库使用一个 WPF 工程。应用入口位于根目录，各组件按下表分工，共用图标与字体放在 `Assets/`。[项目定义](../PrismShelf.csproj)
 
-| 责任 | 现有入口 | 新组件建议目录 |
+| 责任 | 现有入口 | 组件目录 |
 | --- | --- | --- |
-| 作品身份、目录读取和元数据解析 | [Library.cs](../Library.cs) | `Catalog/` |
-| 个人设置模型、读写和兼容 | [Preferences.cs](../Preferences.cs) | `Storage/` |
-| 图像解码、缩略图缓存与取消 | [Pictures.cs](../Pictures.cs) | `Imaging/` |
-| 窗口、导航、切源、用户操作的协调 | [主窗口](../MainWindow.xaml.cs) · [窗口接线](../MainWindow.Shell.cs) | `Shell/` |
-| 普通作品墙、标签图集、来源与设置页 | [PhotoWall.cs](../PhotoWall.cs) · [CollectionPages](../CollectionPages.xaml.cs) | `Features/Gallery/` |
-| 鉴赏、翻页、缩放与标签草稿 | [Viewer](../Viewer.xaml.cs) | `Features/Viewer/` |
-| 夜樱画集、专属控件与编章 | [YozakuraView](../YozakuraView.xaml.cs) · [YozakuraControls.cs](../YozakuraControls.cs) | `Features/Yozakura/` |
-| 跨页面主题色、图形与样式 | [Theme.cs](../Theme.cs) · [SakuraMark.cs](../SakuraMark.cs) · [应用资源](../App.xaml) | `Presentation/` |
+| 作品身份、目录读取和元数据解析 | [Library.cs](../Catalog/Library.cs) | `Catalog/` |
+| 个人设置模型、读写和兼容 | [Preferences.cs](../Storage/Preferences.cs) | `Storage/` |
+| 图像解码、缩略图缓存与取消 | [Pictures.cs](../Imaging/Pictures.cs) | `Imaging/` |
+| 窗口、导航、切源、用户操作的协调 | [主窗口](../Shell/MainWindow.xaml.cs) · [窗口接线](../Shell/MainWindow.Shell.cs) | `Shell/` |
+| 普通作品墙、标签图集、来源与设置页 | [PhotoWall.cs](../Features/Gallery/PhotoWall.cs) · [CollectionPages](../Features/Gallery/CollectionPages.xaml.cs) | `Features/Gallery/` |
+| 鉴赏、翻页、缩放与标签草稿 | [Viewer](../Features/Viewer/Viewer.xaml.cs) | `Features/Viewer/` |
+| 夜樱画集、专属控件与编章 | [YozakuraView](../Features/Yozakura/YozakuraView.xaml.cs) · [YozakuraControls.cs](../Features/Yozakura/YozakuraControls.cs) | `Features/Yozakura/` |
+| 跨页面主题色、图形与样式 | [Theme.cs](../Presentation/Theme.cs) · [SakuraMark.cs](../Presentation/SakuraMark.cs) · [应用资源](../App.xaml) | `Presentation/` |
 
 ## 放置与依赖规则
 
