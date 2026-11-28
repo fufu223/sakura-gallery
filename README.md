@@ -68,6 +68,8 @@ git tag -a v5.0 -m "画册版"
 
 ## 维护约定
 
+开发和 Agent 协作从[仓库治理入口](AGENTS.md)开始。定位具体功能时，先查[业务索引](.agent/BUSINESS.md)，按编号读取相关规则、源码入口和验收场景。
+
 - 构建产物只写 `dist/`，不提交进仓库。
 - `.ps1` 脚本必须保存为 **UTF-8 with BOM**。Windows PowerShell 5.1 没有 BOM 时会把中文按 ANSI 解析，直接报语法错误；用编辑器改完脚本后请确认编码。
 - 界面回归：`powershell -ExecutionPolicy Bypass -File .\verify\verify-ui.ps1`，截图写入 `verify/runs/`。
