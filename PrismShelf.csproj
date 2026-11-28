@@ -14,5 +14,10 @@
     <NuGetAudit>false</NuGetAudit>
     <RestoreSources>$(MSBuildThisFileDirectory)</RestoreSources>
   </PropertyGroup>
-  <ItemGroup><Resource Include="SakuraGallery.ico" /></ItemGroup>
+  <ItemGroup>
+    <Resource Include="SakuraGallery.ico" />
+    <Resource Include="Assets\Fonts\*.otf" />
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <Resource Include="Assets\Fonts\OFL-*.txt" />
+  </ItemGroup>
 </Project>

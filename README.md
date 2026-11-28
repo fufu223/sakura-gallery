@@ -31,6 +31,7 @@
 | `*.cs` / `*.xaml` | 应用源码（WPF，.NET 8） |
 | `dist/` | 唯一的构建输出，不纳入版本库 |
 | `design/` | 界面原型图与设计参考 |
+| `Assets/Fonts/` | 随包字体：Noto Serif SC（GB2312 + JIS 子集）与 Cormorant Garamond，附 OFL 许可 |
 | `verify/` | 自动化界面回归脚本，运行截图写入 `verify/runs/`，不纳入版本库 |
 | `DESIGN.md` | 设计规范与验收标准 |
 | `build.ps1` / `run.ps1` | 构建与启动脚本 |
@@ -46,6 +47,8 @@
 ```powershell
 .\build.cmd
 ```
+
+标题与拉丁小字使用随包字体（`Assets/Fonts`，OFL），不依赖系统是否安装思源宋体；字体以 WPF Resource 嵌入单文件，许可文本见同目录 `OFL-*.txt`。
 
 等价的原始命令：
 

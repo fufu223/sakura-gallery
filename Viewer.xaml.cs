@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -24,7 +25,7 @@ public partial class Viewer : UserControl
     private double zoom = 1;
     private int index;
     private bool actual, fullScreen, updating, saveFailed, exited;
-    private bool infoOpen = true, previousInfo;
+    private bool infoOpen, previousInfo;
     private bool pendingExit;
     private int? pendingIndex;
     private Point? dragOrigin;
@@ -46,6 +47,11 @@ public partial class Viewer : UserControl
         saveTags = setTags;
         InitializeComponent();
         TagChips.ItemsSource = draft;
+        if (Theme.IsYozakura)
+        {
+            infoOpen = true;
+            ApplyYozakuraStyle();
+        }
         ShowCurrent();
         Loaded += (_, _) =>
         {
@@ -74,25 +80,108 @@ public partial class Viewer : UserControl
         });
     }
 
+    private void ApplyYozakuraStyle()
+    {
+        TopRightPill.Background = Brushes.Transparent;
+        TopRightPill.BorderThickness = new Thickness(0);
+        TopSep1.Visibility = TopSep2.Visibility = Visibility.Collapsed;
+
+        BottomPill.Background = Brushes.Transparent;
+        BottomPill.BorderThickness = new Thickness(0);
+        BottomPill.CornerRadius = new CornerRadius(0);
+        BottomPillShadow.Opacity = 0;
+        YozakuraGoldLeft.Visibility = YozakuraGoldRight.Visibility = Visibility.Visible;
+        Position.SetResourceReference(TextBlock.FontFamilyProperty, "LatinFont");
+        Position.FontSize = 15;
+        Position.FontWeight = FontWeights.Normal;
+
+        InfoPanel.Background = Brushes.Transparent;
+        InfoPanel.SetResourceReference(Border.BorderBrushProperty, "GoldLine");
+        InfoPanel.BorderThickness = new Thickness(1, 0, 0, 0);
+        InfoPanel.CornerRadius = new CornerRadius(0);
+        InfoPanelShadow.Opacity = 0;
+
+        PromptBox.CornerRadius = new CornerRadius(0);
+        PromptBox.BorderThickness = new Thickness(0, 1, 0, 1);
+        PromptBox.Padding = new Thickness(0, 10, 0, 10);
+        PromptBox.SetResourceReference(Border.BorderBrushProperty, "GoldSoft");
+
+        SaveTagsButton.BorderThickness = new Thickness(0);
+        LocateButton.BorderThickness = new Thickness(0);
+        LocateButton.Padding = new Thickness(0, 5, 0, 5);
+
+        // Flat editorial underline style for TagInput in Yozakura
+        var inputTemplate = new ControlTemplate(typeof(TextBox));
+        var lineFactory = new FrameworkElementFactory(typeof(Border));
+        lineFactory.SetResourceReference(Border.BorderBrushProperty, "GoldLine");
+        lineFactory.SetValue(Border.BorderThicknessProperty, new Thickness(0, 0, 0, 1));
+        lineFactory.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+        var hostFactory = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost");
+        hostFactory.SetValue(FrameworkElement.MarginProperty, new Thickness(2, 5, 2, 5));
+        hostFactory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        lineFactory.AppendChild(hostFactory);
+        inputTemplate.VisualTree = lineFactory;
+        TagInput.Template = inputTemplate;
+
+        // Editorial text-only chip style (0px radius, subtle gold bottom border)
+        var chipStyle = new Style(typeof(Button), (Style)FindResource("GlassButton"));
+        chipStyle.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(0, 0, 0, 1)));
+        chipStyle.Setters.Add(new Setter(PaddingProperty, new Thickness(4, 3, 4, 3)));
+        chipStyle.Setters.Add(new Setter(MarginProperty, new Thickness(0, 0, 10, 6)));
+        var chipTemplate = new ControlTemplate(typeof(Button));
+        var chipBorder = new FrameworkElementFactory(typeof(Border));
+        chipBorder.SetResourceReference(Border.BorderBrushProperty, "GoldSoft");
+        chipBorder.SetValue(Border.BorderThicknessProperty, new Thickness(0, 0, 0, 1));
+        chipBorder.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+        var chipContent = new FrameworkElementFactory(typeof(ContentPresenter));
+        chipContent.SetValue(FrameworkElement.MarginProperty, new Thickness(2, 3, 2, 3));
+        chipBorder.AppendChild(chipContent);
+        chipTemplate.VisualTree = chipBorder;
+        chipStyle.Setters.Add(new Setter(TemplateProperty, chipTemplate));
+        Resources["TagButton"] = chipStyle;
+
+        StandardInfoHeader.Visibility = Visibility.Collapsed;
+        YozakuraColophonHeader.Visibility = Visibility.Visible;
+        YozakuraTitleRule.Visibility = Visibility.Visible;
+        YozakuraColophonSealRow.Visibility = Visibility.Visible;
+
+        PhotoTitle.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
+        PhotoTitle.FontSize = 22;
+        PhotoTitle.FontWeight = FontWeights.Normal;
+        BackButton.Content = "返回";
+        InfoButton.Content = "收起信息";
+        Resources[typeof(ScrollBar)] = FindResource("EditorialScrollBar");
+    }
+
     private void ShowCurrent()
     {
         var p = Current;
-        actual = false; zoom = 1;
-        Position.Text = $"{index + 1}  /  {photos.Length}";
+        actual = false;
+        zoom = 1;
+        Position.Text = Theme.IsYozakura ? $"{index + 1:000} / {photos.Length:000}" : $"{index + 1}  /  {photos.Length}";
         Prev.IsEnabled = index > 0;
         Next.IsEnabled = index + 1 < photos.Length;
         UpdateStar();
-        PhotoTitle.Text = p.Title.ReplaceLineEndings(" ");
+
+        var cleanTitle = Theme.IsYozakura ? YozakuraEditorial.CleanTitle(p, index + 1) : p.Title.ReplaceLineEndings(" ");
+        if (Theme.IsYozakura && cleanTitle.Length == 0) cleanTitle = "无题";
+        YozakuraPlateNum.Text = $"{index + 1:000}";
+        PhotoTitle.Text = cleanTitle;
+        StageTitle.Text = cleanTitle;
+        var modelPart = string.IsNullOrWhiteSpace(p.Model) ? "" : $"{p.Model}  ·  ";
+        StageMeta.Text = $"{modelPart}{p.Pixels}  ·  {p.Format}";
+
         FormatLabel.Text = p.Format;
         Meta.Text = $"{p.Pixels}   ·   {p.Bytes / 1048576d:0.##} MB";
         ModelLabel.Text = string.IsNullOrWhiteSpace(p.Model) ? "未记录" : p.Model;
         DateLabel.Text = p.Added.ToString("yyyy.MM.dd");
         DateLabel.ToolTip = p.Added.ToString("yyyy.MM.dd HH:mm");
-        FileLabel.Text = Path.GetFileName(p.FilePath);
+        FileLabel.Text = Theme.IsYozakura ? $"{p.Format} 文件" : Path.GetFileName(p.FilePath);
         FileLabel.ToolTip = p.FilePath;
         FolderError.Visibility = Visibility.Collapsed;
         RebuildVocabulary();
         ResetDraft(preferences.GetTags(p.Id), "");
+
         bool hasPrompt = !string.IsNullOrWhiteSpace(p.Prompt);
         Prompt.Text = hasPrompt ? p.Prompt : "此作品未记录提示词";
         PromptPreview.Text = string.Join(" ", Prompt.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Take(60));
@@ -117,7 +206,7 @@ public partial class Viewer : UserControl
         Pan.VerticalScrollBarVisibility = Pan.HorizontalScrollBarVisibility = showActual ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         Picture.Width = Picture.Height = double.NaN;
         Picture.Cursor = showActual ? Cursors.Hand : Cursors.Arrow;
-        ZoomButton.Content = showActual && Math.Abs(zoom-1)<.001 ? "适应窗口" : "原始大小";
+        ZoomButton.Content = showActual && Math.Abs(zoom - 1) < .001 ? "适应窗口" : "原始大小";
         ZoomLevel.Text = showActual ? $"{zoom:P0}" : "适应";
         try
         {
@@ -212,7 +301,6 @@ public partial class Viewer : UserControl
     private void AddSuggestion(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string tag }) return;
-        // Complete the last fragment, retaining any earlier comma-separated entries.
         string text = TagInput.Text;
         int lastSeparator = text.LastIndexOfAny(TagSeparators);
         foreach (var newTag in ParseTags(text[..(lastSeparator + 1)]).Append(tag))
@@ -316,7 +404,15 @@ public partial class Viewer : UserControl
     private void UpdateStar()
     {
         bool starred = preferences.Favorites.Contains(Current.Id);
-        Star.Content = starred ? "已星标" : "星标";
+        if (Theme.IsYozakura)
+        {
+            Star.Content = starred ? "已钤印" : "钤印";
+            YozakuraViewerSeal.Stamped = starred;
+        }
+        else
+        {
+            Star.Content = starred ? "已星标" : "星标";
+        }
         if (starred) Star.SetResourceReference(ForegroundProperty, "Blush");
         else Star.ClearValue(ForegroundProperty);
     }
@@ -331,21 +427,23 @@ public partial class Viewer : UserControl
 
     private void UpdateLayoutForSize()
     {
-        bool stacked = Body.ActualWidth < 780;
+        bool stacked = Body.ActualWidth < 820;
         bool immersive = fullScreen && !infoOpen;
-        TitleArea.Visibility = Body.ActualWidth >= 590 ? Visibility.Visible : Visibility.Collapsed;
         InfoPanel.Visibility = infoOpen ? Visibility.Visible : Visibility.Collapsed;
         ToolbarShade.Visibility = immersive ? Visibility.Visible : Visibility.Collapsed;
+        StageCaption.Visibility = !Theme.IsYozakura && !infoOpen && Body.ActualWidth >= 960 ? Visibility.Visible : Visibility.Collapsed;
         Grid.SetRow(Body, immersive ? 0 : 1);
         Grid.SetRowSpan(Body, immersive ? 2 : 1);
         Grid.SetRowSpan(ImageStage, immersive ? 2 : 1);
-        ImageStage.Margin = immersive ? new Thickness(0) : new Thickness(18, 4, 18, 0);
+        ImageStage.Margin = immersive ? new Thickness(0) : new Thickness(24, 6, 24, 0);
 
         Grid.SetRow(InfoPanel, stacked ? 1 : 0);
         Grid.SetColumn(InfoPanel, stacked ? 0 : 1);
-        InfoPanel.VerticalAlignment = stacked ? VerticalAlignment.Stretch : VerticalAlignment.Top;
-        InfoPanel.Margin = stacked ? new Thickness(14, 0, 14, 14) : new Thickness(0, 4, 18, 14);
-        InfoColumn.Width = new GridLength(infoOpen && !stacked ? Math.Clamp(Body.ActualWidth * 0.28, 298, 370) : 0);
+        InfoPanel.VerticalAlignment = stacked ? VerticalAlignment.Stretch : VerticalAlignment.Stretch;
+        InfoPanel.Margin = Theme.IsYozakura
+            ? (stacked ? new Thickness(16, 0, 16, 12) : new Thickness(0, 6, 0, 16))
+            : (stacked ? new Thickness(16, 0, 16, 16) : new Thickness(0, 6, 20, 16));
+        InfoColumn.Width = new GridLength(infoOpen && !stacked ? (Theme.IsYozakura ? 304 : Math.Clamp(Body.ActualWidth * 0.27, 304, 368)) : 0);
         InfoRow.Height = new GridLength(infoOpen && stacked ? Math.Min(320, Body.ActualHeight * 0.40) : 0);
     }
 
@@ -360,9 +458,10 @@ public partial class Viewer : UserControl
 
     private void InfoClick(object sender, RoutedEventArgs e) => SetInfo(!infoOpen);
     private void ZoomClick(object sender, RoutedEventArgs e) => ToggleZoom();
+
     private void ToggleZoom()
     {
-        actual = !actual || Math.Abs(zoom-1) > .001;
+        actual = !actual || Math.Abs(zoom - 1) > .001;
         zoom = 1;
         ShowImage();
         Pan.Focus();
@@ -370,13 +469,21 @@ public partial class Viewer : UserControl
 
     private void ZoomUp(object sender, RoutedEventArgs e) => StepZoom(true);
     private void ZoomDown(object sender, RoutedEventArgs e) => StepZoom(false);
+
     private void StepZoom(bool up)
     {
-        double current = actual ? zoom : Math.Min(Pan.ActualWidth * VisualTreeHelper.GetDpi(this).DpiScaleX / Math.Max(1, Current.Width), Pan.ActualHeight * VisualTreeHelper.GetDpi(this).DpiScaleY / Math.Max(1,Current.Height));
-        double[] scales = [.1,.2,.33,.5,.67,.8,1,1.25,1.5,2,3,4];
+        double current = actual
+            ? zoom
+            : Math.Min(
+                Pan.ActualWidth * VisualTreeHelper.GetDpi(this).DpiScaleX / Math.Max(1, Current.Width),
+                Pan.ActualHeight * VisualTreeHelper.GetDpi(this).DpiScaleY / Math.Max(1, Current.Height));
+        double[] scales = [.1, .2, .33, .5, .67, .8, 1, 1.25, 1.5, 2, 3, 4];
         zoom = up ? scales.FirstOrDefault(n => n > current + .001, 4) : scales.LastOrDefault(n => n < current - .001, .1);
-        actual = true; ShowImage(); Pan.Focus();
+        actual = true;
+        ShowImage();
+        Pan.Focus();
     }
+
     private void PictureDown(object sender, MouseButtonEventArgs e)
     {
         Pan.Focus();

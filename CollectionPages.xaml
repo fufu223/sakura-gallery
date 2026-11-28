@@ -1,219 +1,354 @@
 <UserControl x:Class="PrismShelf.CollectionPages"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:PrismShelf"
              Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
              Focusable="False" SnapsToDevicePixels="True" UseLayoutRounding="True">
-    <UserControl.Resources>
-        <Style x:Key="PageTitle" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="Noto Serif JP, Yu Mincho, SimSun"/>
-            <Setter Property="FontSize" Value="34"/>
-            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-        </Style>
-        <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="18"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-        </Style>
-        <Style x:Key="Caption" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-        </Style>
-        <Style x:Key="Paper" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Surface}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Padding" Value="20,16"/>
-        </Style>
-        <Style x:Key="PlateButton" TargetType="Button">
-            <Setter Property="Margin" Value="0,0,14,18"/>
-            <Setter Property="Padding" Value="5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid>
-                            <Border x:Name="Frame" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
-                                    BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}">
-                                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
-                            </Border>
-                            <Border x:Name="Ring" CornerRadius="9" BorderThickness="2" IsHitTestVisible="False"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
-                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Frame" Property="Background" Value="{DynamicResource Tint}"/></Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <ItemsPanelTemplate x:Key="AlbumGrid">
-            <UniformGrid Columns="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
-        </ItemsPanelTemplate>
-        <DataTemplate x:Key="Plate">
-            <Button x:Name="PlateAction" Click="PlateClick" Style="{StaticResource PlateButton}"
-                    AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AutomationId="{Binding AutomationId}"
-                    ToolTip="{Binding Hint}">
-                <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <Grid x:Name="PlateCover" Height="140" Background="{DynamicResource Soft}" ClipToBounds="True">
-                        <TextBlock Text="{Binding CoverStatus}" Style="{StaticResource Caption}" TextAlignment="Center"
-                                   Margin="8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <Image x:Name="PlateImage" Source="{Binding Image}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                    </Grid>
-                    <StackPanel Grid.Row="1" Margin="8,9,8,6">
-                        <TextBlock x:Name="PlateTitle" Text="{Binding Title}" Foreground="{DynamicResource Ink}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="PlateCaption" Text="{Binding Caption}" Style="{StaticResource Caption}" Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
-                </Grid>
-            </Button>
-        </DataTemplate>
-        <Style x:Key="ThemeOption" TargetType="RadioButton">
-            <Setter Property="MinHeight" Value="54"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Grid>
-                            <Border x:Name="Frame" Background="{DynamicResource Page}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8"/>
-                            <DockPanel Margin="14,7">
-                                <Grid DockPanel.Dock="Right" Width="16" Height="16" VerticalAlignment="Center" Margin="8,0,0,0">
-                                    <Ellipse Stroke="{DynamicResource Muted}" StrokeThickness="1"/>
-                                    <Ellipse x:Name="Dot" Margin="3" Fill="{DynamicResource Accent}" Visibility="Hidden"/>
-                                </Grid>
-                                <ContentPresenter VerticalAlignment="Center"/>
-                            </DockPanel>
-                            <Border x:Name="Ring" CornerRadius="8" BorderThickness="2" IsHitTestVisible="False"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Tint}"/>
-                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                                <Setter TargetName="Dot" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="FeaturedSwitch" TargetType="CheckBox">
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="CheckBox">
-                        <Grid Background="Transparent" MinHeight="36">
-                            <DockPanel Margin="4,0">
-                                <Border x:Name="Track" DockPanel.Dock="Right" Width="38" Height="22" CornerRadius="11" Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Muted}" BorderThickness="1" VerticalAlignment="Center">
-                                    <Ellipse x:Name="Thumb" Width="14" Height="14" Margin="3,0" Fill="{DynamicResource Muted}" HorizontalAlignment="Left"/>
-                                </Border>
-                                <ContentPresenter VerticalAlignment="Center" Margin="0,0,12,0"/>
-                            </DockPanel>
-                            <Border x:Name="Ring" CornerRadius="6" BorderThickness="2" IsHitTestVisible="False"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Action}"/>
-                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Action}"/>
-                                <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource OnAction}"/>
-                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </UserControl.Resources>
+  <UserControl.Resources>
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="28"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    </Style>
 
-    <ScrollViewer x:Name="PageScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                  PanningMode="VerticalOnly" ScrollChanged="ViewportChanged" Focusable="False">
-        <Grid x:Name="PageBody" MaxWidth="1440" Margin="28,18,28,24">
-            <StackPanel x:Name="TagsPage" Visibility="Collapsed">
-                <TextBlock Text="标签图集" Style="{StaticResource PageTitle}"/>
-                <TextBlock x:Name="TagSummary" Margin="1,6,0,16" Style="{StaticResource Caption}"/>
-                <Border Height="1" Margin="0,0,0,18" Background="{DynamicResource Line}"/>
-                <ItemsControl x:Name="TagAlbums" Tag="3" Margin="0,0,-14,0" ItemsPanel="{StaticResource AlbumGrid}" ItemTemplate="{StaticResource Plate}"/>
-                <Border x:Name="TagEmpty" Style="{StaticResource Paper}" Visibility="Collapsed" Padding="20,24">
-                    <StackPanel>
-                        <TextBlock Text="尚无标签图集" Style="{StaticResource SectionTitle}"/>
-                        <TextBlock x:Name="TagEmptyHint" Style="{StaticResource Caption}" Margin="0,6,0,0"/>
-                        <Button x:Name="TagFirstWork" Content="打开最近作品" Margin="0,14,0,0" Background="{DynamicResource Tint}"
-                                HorizontalAlignment="Left" Click="FirstWorkClick"/>
-                    </StackPanel>
-                </Border>
-                <WrapPanel x:Name="TagPager" HorizontalAlignment="Center" Visibility="Collapsed">
-                    <Button x:Name="PreviousTags" Content="上一页" Click="PreviousTagsClick"/>
-                    <TextBlock x:Name="TagPageNumber" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0" AutomationProperties.LiveSetting="Polite"/>
-                    <Button x:Name="NextTags" Content="下一页" Click="NextTagsClick"/>
-                </WrapPanel>
-            </StackPanel>
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    </Style>
 
-            <StackPanel x:Name="SourcesPage" Visibility="Collapsed">
-                <TextBlock Text="素材来源" Style="{StaticResource PageTitle}"/>
-                <Border Margin="0,18,0,24" Style="{StaticResource Paper}">
-                    <StackPanel>
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,12,0">
-                                <TextBlock Text="当前来源" Style="{StaticResource Caption}"/>
-                                <TextBlock x:Name="SourceTitle" Style="{StaticResource SectionTitle}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                            </StackPanel>
-                            <Button x:Name="ChangeSourceButton" Grid.Column="1" Content="切换来源…" Style="{StaticResource Primary}" VerticalAlignment="Center" Click="SourceClick"/>
-                        </Grid>
-                        <TextBlock x:Name="SourcePath" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                        <Border Height="1" Background="{DynamicResource Line}" Margin="0,14,0,10"/>
-                        <TextBlock x:Name="SourceStats" Style="{StaticResource Caption}"/>
-                    </StackPanel>
-                </Border>
-                <DockPanel Margin="0,0,0,12">
-                    <TextBlock x:Name="SourcePreviewCount" DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                    <TextBlock Text="最近作品" Style="{StaticResource SectionTitle}"/>
-                </DockPanel>
-                <ItemsControl x:Name="SourcePreviews" Tag="3" Margin="0,0,-14,0" ItemsPanel="{StaticResource AlbumGrid}" ItemTemplate="{StaticResource Plate}"/>
-                <TextBlock x:Name="SourceEmpty" Visibility="Collapsed" Style="{StaticResource Caption}" Margin="0,6,0,0"/>
-            </StackPanel>
+    <Style x:Key="Caption" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
 
-            <StackPanel x:Name="SettingsPage" Visibility="Collapsed">
-                <TextBlock Text="设置" Style="{StaticResource PageTitle}"/>
-                <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0,18,0,0">
-                    <Border Style="{StaticResource Paper}">
-                        <StackPanel>
-                            <TextBlock Text="外观" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
-                            <UniformGrid Rows="1" Columns="2">
-                                <RadioButton x:Name="SakuraThemeChoice" Style="{StaticResource ThemeOption}" Tag="sakura" GroupName="CollectionAppearance"
-                                             AutomationProperties.Name="樱花主题" Margin="0,0,6,0" Checked="ThemeChecked">
-                                    <StackPanel Orientation="Horizontal"><Path Stroke="{DynamicResource Accent}" StrokeThickness="1.6" Width="18" Height="18" Stretch="Uniform" Margin="0,0,9,0" Data="M10,1 L11,3 Q17,-1 16,6 Q22,8 16,12 Q19,20 12,16 Q9,22 6,16 Q-1,18 3,11 Q-1,6 6,6 Q5,1 10,1 Z"/><TextBlock Text="樱花" VerticalAlignment="Center"/></StackPanel>
-                                </RadioButton>
-                                <RadioButton x:Name="NightThemeChoice" Style="{StaticResource ThemeOption}" Tag="night" GroupName="CollectionAppearance"
-                                             AutomationProperties.Name="夜幕主题" Margin="6,0,0,0" Checked="ThemeChecked">
-                                    <StackPanel Orientation="Horizontal"><Path Stroke="{DynamicResource Accent}" StrokeThickness="1.6" Width="18" Height="18" Stretch="Uniform" Margin="0,0,9,0" Data="M12,2 A8,8 0 1 0 19,13 A8,8 0 0 1 12,2 Z"/><TextBlock Text="夜幕" VerticalAlignment="Center"/></StackPanel>
-                                </RadioButton>
-                            </UniformGrid>
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Paper}" Margin="0,14,0,0">
-                        <StackPanel>
-                            <TextBlock Text="作品墙" Style="{StaticResource SectionTitle}" Margin="0,0,0,14"/>
-                            <DockPanel>
-                                <TextBlock x:Name="DensityValue" DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
-                                <TextBlock Text="作品大小" FontWeight="SemiBold"/>
-                            </DockPanel>
-                            <Slider x:Name="DensitySlider" Minimum="110" Maximum="310" Value="190" SmallChange="1" LargeChange="20" TickFrequency="1"
-                                    IsSnapToTickEnabled="True" ValueChanged="DensityChanged" AutomationProperties.Name="作品大小" Margin="0,5,0,0"/>
-                            <DockPanel><TextBlock Text="宽松" DockPanel.Dock="Right" Style="{StaticResource Caption}"/><TextBlock Text="紧凑" Style="{StaticResource Caption}"/></DockPanel>
-                            <Border Height="1" Background="{DynamicResource Line}" Margin="0,14,0,8"/>
-                            <CheckBox x:Name="FeaturedToggle" Style="{StaticResource FeaturedSwitch}" FontWeight="SemiBold" Content="显示首页精选" AutomationProperties.Name="显示首页精选" Click="FeaturedClick"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </StackPanel>
+    <Style x:Key="Paper" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="Padding" Value="24,20"/>
+    </Style>
+
+    <!-- Visual Gallery Plate (edge-to-edge artwork + bottom scrim + overlay title) -->
+    <Style x:Key="PlateButton" TargetType="Button">
+      <Setter Property="Margin" Value="0,0,16,16"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border x:Name="Frame" Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}"
+                      BorderThickness="1" CornerRadius="14" ClipToBounds="True">
+                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+              </Border>
+              <Border x:Name="Ring" CornerRadius="14" BorderThickness="2" BorderBrush="Transparent" IsHitTestVisible="False"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Frame" Property="Opacity" Value="0.88"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <ItemsPanelTemplate x:Key="AlbumGrid">
+      <UniformGrid Columns="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+    </ItemsPanelTemplate>
+
+    <DataTemplate x:Key="Plate">
+      <Button x:Name="PlateAction" Click="PlateClick" Style="{StaticResource PlateButton}"
+              AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AutomationId="{Binding AutomationId}"
+              ToolTip="{Binding Hint}">
+        <Grid Height="198">
+          <Border CornerRadius="13" ClipToBounds="True" Background="{DynamicResource Soft}">
+            <Grid>
+              <Image x:Name="PlateImage" Source="{Binding Image}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+              <Border VerticalAlignment="Bottom" Height="96" IsHitTestVisible="False">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Offset="0" Color="#000D111C"/>
+                    <GradientStop Offset="0.55" Color="#990D111C"/>
+                    <GradientStop Offset="1" Color="#E60B0E17"/>
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+              <StackPanel VerticalAlignment="Bottom" Margin="16,0,16,14" IsHitTestVisible="False">
+                <TextBlock x:Name="PlateTitle" Text="{Binding Title}" Foreground="#F6F7FB" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="PlateCaption" Text="{Binding Caption}" Foreground="#C6CCE0" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Grid>
+          </Border>
         </Grid>
-    </ScrollViewer>
+      </Button>
+    </DataTemplate>
+
+    <Style x:Key="ThemeCard" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Grid>
+              <Border x:Name="Frame" Background="{DynamicResource Page}" BorderBrush="{DynamicResource Line}" BorderThickness="1.5" CornerRadius="14" Padding="14"/>
+              <ContentPresenter Margin="14"/>
+              <Border x:Name="Dot" Width="18" Height="18" CornerRadius="9" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"
+                      BorderBrush="{DynamicResource Line}" BorderThickness="1.5" Background="{DynamicResource Surface}">
+                <Ellipse x:Name="InnerDot" Width="8" Height="8" Fill="{DynamicResource Accent}" Visibility="Collapsed"/>
+              </Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Tint}"/>
+                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="Dot" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="InnerDot" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="FeaturedSwitch" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid Background="Transparent" MinHeight="38">
+              <DockPanel Margin="2,0">
+                <Border x:Name="Track" DockPanel.Dock="Right" Width="40" Height="22" CornerRadius="11" Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Muted}" BorderThickness="1" VerticalAlignment="Center">
+                  <Ellipse x:Name="Thumb" Width="14" Height="14" Margin="3,0" Fill="{DynamicResource Muted}" HorizontalAlignment="Left"/>
+                </Border>
+                <ContentPresenter VerticalAlignment="Center" Margin="0,0,12,0"/>
+              </DockPanel>
+              <Border x:Name="Ring" CornerRadius="8" BorderThickness="2" IsHitTestVisible="False"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Action}"/>
+                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Action}"/>
+                <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource OnAction}"/>
+                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+
+  <ScrollViewer x:Name="PageScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                PanningMode="VerticalOnly" ScrollChanged="ViewportChanged" Focusable="False">
+    <Grid x:Name="PageBody" MaxWidth="1400" Margin="18,12,28,32">
+
+      <!-- Tags Visual Gallery Page -->
+      <StackPanel x:Name="TagsPage" Visibility="Collapsed">
+        <DockPanel Margin="0,0,0,18">
+          <TextBlock x:Name="TagSummary" DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
+          <StackPanel>
+            <TextBlock Text="标签图集" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="以代表作封面快速回到不同主题画册" Style="{StaticResource Caption}" Margin="0,4,0,0"/>
+          </StackPanel>
+        </DockPanel>
+
+        <ItemsControl x:Name="TagAlbums" Tag="3" Margin="0,0,-16,0" ItemsPanel="{StaticResource AlbumGrid}" ItemTemplate="{StaticResource Plate}"/>
+
+        <Border x:Name="TagEmpty" Style="{StaticResource Paper}" Visibility="Collapsed" Padding="32,40" HorizontalAlignment="Center" MinWidth="420" Margin="0,32,0,0">
+          <StackPanel HorizontalAlignment="Center">
+            <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource Soft}" HorizontalAlignment="Center" Margin="0,0,0,16">
+              <local:SakuraMark Width="38" Height="38" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="尚无标签图集" Style="{StaticResource SectionTitle}" HorizontalAlignment="Center"/>
+            <TextBlock x:Name="TagEmptyHint" Style="{StaticResource Caption}" Margin="0,8,0,18" TextAlignment="Center" MaxWidth="340"/>
+            <Button x:Name="TagFirstWork" Style="{StaticResource Primary}" Content="打开最近作品" Padding="18,8"
+                    HorizontalAlignment="Center" Click="FirstWorkClick"/>
+          </StackPanel>
+        </Border>
+
+        <WrapPanel x:Name="TagPager" HorizontalAlignment="Center" Visibility="Collapsed" Margin="0,12,0,0">
+          <Button x:Name="PreviousTags" Content="上一页" Click="PreviousTagsClick"/>
+          <TextBlock x:Name="TagPageNumber" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="14,0" AutomationProperties.LiveSetting="Polite"/>
+          <Button x:Name="NextTags" Content="下一页" Click="NextTagsClick"/>
+        </WrapPanel>
+      </StackPanel>
+
+      <!-- Sources Exhibition Page -->
+      <StackPanel x:Name="SourcesPage" Visibility="Collapsed">
+        <DockPanel Margin="0,0,0,20">
+          <Button x:Name="ChangeSourceButton" DockPanel.Dock="Right" Content="切换来源…" Style="{StaticResource Primary}"
+                  Padding="18,9" VerticalAlignment="Center" Click="SourceClick"/>
+          <StackPanel>
+            <TextBlock Text="素材来源" Style="{StaticResource PageTitle}"/>
+            <TextBlock x:Name="SourceStats" Style="{StaticResource Caption}" Margin="0,4,0,0"/>
+          </StackPanel>
+        </DockPanel>
+
+        <Border Style="{StaticResource Paper}" Margin="0,0,0,24" Padding="22,16">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Width="42" Height="42" CornerRadius="12" Background="{DynamicResource Tint}" Margin="0,0,16,0">
+              <Path Stroke="{DynamicResource Accent}" StrokeThickness="1.6" Width="18" Height="18" Stretch="Uniform"
+                    Data="M9,2 L16,5.8 L9,9.6 L2,5.8 Z M2,9.2 L9,13 L16,9.2 M2,12.6 L9,16.4 L16,12.6"/>
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="SourceTitle" Style="{StaticResource SectionTitle}"/>
+                <Border Background="{DynamicResource Tint}" CornerRadius="6" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="只读连接" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+                </Border>
+              </StackPanel>
+              <TextBlock x:Name="SourcePath" Style="{StaticResource Caption}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <DockPanel Margin="0,0,0,14">
+          <TextBlock x:Name="SourcePreviewCount" DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+          <TextBlock Text="最近收录" Style="{StaticResource SectionTitle}"/>
+        </DockPanel>
+        <ItemsControl x:Name="SourcePreviews" Tag="3" Margin="0,0,-16,0" ItemsPanel="{StaticResource AlbumGrid}" ItemTemplate="{StaticResource Plate}"/>
+        <TextBlock x:Name="SourceEmpty" Visibility="Collapsed" Style="{StaticResource Caption}" Margin="0,6,0,0"/>
+      </StackPanel>
+
+      <!-- Settings Studio Page -->
+      <StackPanel x:Name="SettingsPage" Visibility="Collapsed">
+        <StackPanel Margin="0,0,0,22">
+          <TextBlock Text="偏好设置" Style="{StaticResource PageTitle}"/>
+          <TextBlock Text="自定义画廊氛围、排版节奏与快捷操作" Style="{StaticResource Caption}" Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <Grid MaxWidth="1040" HorizontalAlignment="Left">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.1*"/>
+            <ColumnDefinition Width="20"/>
+            <ColumnDefinition Width="0.9*"/>
+          </Grid.ColumnDefinitions>
+
+          <!-- Appearance Theme Cards -->
+          <Border Grid.Column="0" Style="{StaticResource Paper}">
+            <StackPanel>
+              <TextBlock Text="画廊氛围" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
+              <TextBlock Text="选择日间和纸画册、深邃午夜美术馆或夜樱私人画集" Style="{StaticResource Caption}" Margin="0,0,0,16"/>
+
+              <UniformGrid Rows="1" Columns="3">
+                <RadioButton x:Name="SakuraThemeChoice" Style="{StaticResource ThemeCard}" Tag="sakura" GroupName="CollectionAppearance"
+                             AutomationProperties.Name="樱花主题" Margin="0,0,6,0" Checked="ThemeChecked">
+                  <StackPanel>
+                    <Border Height="62" CornerRadius="10" Background="#FAF8FB" BorderBrush="#E7E1EE" BorderThickness="1" Padding="10" Margin="0,0,0,12">
+                      <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                          <Ellipse Width="12" Height="12" Fill="#7A5AC2"/>
+                          <Ellipse Width="12" Height="12" Fill="#E6ADC6" Margin="5,0,0,0"/>
+                          <Ellipse Width="12" Height="12" Fill="#B3D5E8" Margin="5,0,0,0"/>
+                        </StackPanel>
+                        <Border Height="6" Width="64" HorizontalAlignment="Left" CornerRadius="3" Background="#1E1A26" Opacity="0.75"/>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Text="樱花 · 和纸" FontSize="14.5" FontWeight="SemiBold"/>
+                    <TextBlock Text="暖白纸面与淡堇点缀" Style="{StaticResource Caption}" FontSize="11.5" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </RadioButton>
+
+                <RadioButton x:Name="NightThemeChoice" Style="{StaticResource ThemeCard}" Tag="night" GroupName="CollectionAppearance"
+                             AutomationProperties.Name="夜幕主题" Margin="4,0,4,0" Checked="ThemeChecked">
+                  <StackPanel>
+                    <Border Height="62" CornerRadius="10" Background="#111520" BorderBrush="#283248" BorderThickness="1" Padding="10" Margin="0,0,0,12">
+                      <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                          <Ellipse Width="12" Height="12" Fill="#B89CF0"/>
+                          <Ellipse Width="12" Height="12" Fill="#E5B4CB" Margin="5,0,0,0"/>
+                          <Ellipse Width="12" Height="12" Fill="#7EAAC8" Margin="5,0,0,0"/>
+                        </StackPanel>
+                        <Border Height="6" Width="64" HorizontalAlignment="Left" CornerRadius="3" Background="#F2F4F8" Opacity="0.8"/>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Text="夜幕 · 午夜蓝" FontSize="14.5" FontWeight="SemiBold"/>
+                    <TextBlock Text="深邃靛蓝画布凸显插画" Style="{StaticResource Caption}" FontSize="11.5" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </RadioButton>
+
+                <RadioButton x:Name="YozakuraThemeChoice" Style="{StaticResource ThemeCard}" Tag="yozakura" GroupName="CollectionAppearance"
+                             AutomationProperties.Name="夜樱主题" Margin="6,0,0,0" Checked="ThemeChecked">
+                  <StackPanel>
+                    <Border Height="62" CornerRadius="4" Background="#0A0910" BorderBrush="#7A6B4A" BorderThickness="1" Padding="10" Margin="0,0,0,12">
+                      <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                          <Ellipse Width="12" Height="12" Fill="#F27BA6"/>
+                          <Ellipse Width="12" Height="12" Fill="#D8C08A" Margin="5,0,0,0"/>
+                          <Rectangle Width="11" Height="11" Stroke="#C8452F" StrokeThickness="1.5" Margin="5,0,0,0"/>
+                        </StackPanel>
+                        <Border Height="1" Width="64" HorizontalAlignment="Left" Background="#D8C08A" Opacity="0.9"/>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Text="夜樱 · 画集" FontSize="14.5" FontWeight="SemiBold"/>
+                    <TextBlock Text="深夜书脊、金线与朱印" Style="{StaticResource Caption}" FontSize="11.5" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </RadioButton>
+              </UniformGrid>
+            </StackPanel>
+          </Border>
+
+          <!-- Layout & Shortcuts -->
+          <StackPanel Grid.Column="2">
+            <Border Style="{StaticResource Paper}">
+              <StackPanel>
+                <TextBlock Text="作品墙排版" Style="{StaticResource SectionTitle}" Margin="0,0,0,14"/>
+                <DockPanel>
+                  <TextBlock x:Name="DensityValue" DockPanel.Dock="Right" Style="{StaticResource Caption}" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                  <TextBlock Text="作品尺寸密度" FontWeight="SemiBold"/>
+                </DockPanel>
+                <Slider x:Name="DensitySlider" Minimum="110" Maximum="310" Value="190" SmallChange="1" LargeChange="20" TickFrequency="1"
+                        IsSnapToTickEnabled="True" ValueChanged="DensityChanged" AutomationProperties.Name="作品大小" Margin="0,6,0,0"/>
+                <DockPanel Margin="0,0,0,4">
+                  <TextBlock Text="大幅舒展" DockPanel.Dock="Right" Style="{StaticResource Caption}" FontSize="12"/>
+                  <TextBlock Text="紧凑多列" Style="{StaticResource Caption}" FontSize="12"/>
+                </DockPanel>
+
+                <Border Height="1" Background="{DynamicResource Line}" Margin="0,12,0,10"/>
+                <CheckBox x:Name="FeaturedToggle" Style="{StaticResource FeaturedSwitch}" FontWeight="SemiBold"
+                          Content="首页大图焦点排版" AutomationProperties.Name="显示首页精选" Click="FeaturedClick"/>
+                <TextBlock Text="开启后首幅横屏佳作将跨两列展示，营造画册开篇感" Style="{StaticResource Caption}" FontSize="12" Margin="2,2,0,0"/>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Paper}" Margin="0,16,0,0" Padding="24,18">
+              <StackPanel>
+                <TextBlock Text="快捷键" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="82"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="24"/><RowDefinition Height="24"/><RowDefinition Height="24"/>
+                    <RowDefinition Height="24"/><RowDefinition Height="24"/>
+                  </Grid.RowDefinitions>
+                  <TextBlock Text="Ctrl + F" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="快速搜索提示词、模型或标签" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="1" Text="S" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="预览时一键星标 / 取消星标" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="2" Text="I" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="展开或收起作品信息浮层" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="3" Text="Z / 双击" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="切换适应窗口与原始像素" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="4" Text="F11" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="4" Grid.Column="1" Text="进入或退出沉浸全屏" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
 </UserControl>

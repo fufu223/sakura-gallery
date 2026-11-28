@@ -8,6 +8,7 @@ public sealed class Preferences
     public string Appearance { get; set; } = Theme.Sakura;
     public double RowHeight { get; set; } = 190;
     public bool CompactCover { get; set; }
+    public bool PetalsEnabled { get; set; } = true;
     public HashSet<string> Favorites { get; set; } = new();
     public Dictionary<string, string[]> Tags { get; set; } = new();
     private static string StateFile => Path.Combine(Environment.GetEnvironmentVariable("PRISMSHELF_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PrismShelf"), "library.json");

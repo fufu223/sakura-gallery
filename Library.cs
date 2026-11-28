@@ -14,8 +14,14 @@ public sealed record Catalog(IReadOnlyList<Photo> Photos, int Missing, string So
 
 public static class Library
 {
-    public static string DefaultRoot => Path.Combine(Environment.GetEnvironmentVariable("DSH_HOME") ??
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dsh"), "dsh-imagegen", "gallery");
+    public static string DefaultRoot
+    {
+        get
+        {
+            var dsh = Environment.GetEnvironmentVariable("DSH_HOME");
+            return Path.Combine(string.IsNullOrWhiteSpace(dsh) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dsh") : dsh, "dsh-imagegen", "gallery");
+        }
+    }
     private static readonly HashSet<string> Formats = new(StringComparer.OrdinalIgnoreCase)
         { ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp" };
 

@@ -12,15 +12,19 @@ public partial class MainWindow
 {
     private string auxiliary = "";
     private Viewer? viewer;
+
     private void GoPage(string key)
     {
         auxiliary = key;
         ContentGrid.Visibility = key.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         Pages.Visibility = key.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Apply(); RenderPage(); UpdateNav();
+        Apply();
+        RenderPage();
+        UpdateNav();
         if (SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast)
-            LibraryPage.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(.83, 1, TimeSpan.FromMilliseconds(170)));
+            LibraryPage.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(.85, 1, TimeSpan.FromMilliseconds(160)));
     }
+
     private void RenderPage()
     {
         var items = catalog?.Photos ?? Array.Empty<Photo>();
@@ -31,7 +35,6 @@ public partial class MainWindow
 
     private WindowState beforeFullscreen;
     private bool fullscreen;
-    private Photo[] editionPhotos = [];
     private string? readError;
     private Dictionary<string, string[]>? undoTags;
     private Dictionary<string, string[]>? afterTags;
@@ -41,10 +44,48 @@ public partial class MainWindow
         Pages.TagChosen += label => Navigate(false, label);
         Pages.ChangeSource += () => SourceMenu(this, new RoutedEventArgs());
         Pages.OpenPhoto += Open;
-        Pages.ChangeTheme += key => { prefs.Appearance=key; ApplyAppearance(); Save(); };
-        Pages.ChangeDensity += value => { prefs.RowHeight=value; Density.Value=value; Save(); };
-        Pages.ChangeFeatured += enabled => { prefs.CompactCover=!enabled; Save(); Apply(false); };
-        Edition.OpenPhoto += Open;
+        Pages.ChangeTheme += key => { prefs.Appearance = key; ApplyAppearance(); Save(); };
+        Pages.ChangeDensity += value => { prefs.RowHeight = value; Density.Value = value; Save(); };
+        Pages.ChangeFeatured += enabled => { prefs.CompactCover = !enabled; Save(); Apply(false); };
+
+        Yozakura.OpenPhotoRequested += OpenSequence;
+        Yozakura.ToggleFavoriteRequested += Toggle;
+        Yozakura.BatchSealRequested += id =>
+        {
+            if (prefs.Favorites.Contains(id)) return false;
+            prefs.Favorites.Add(id);
+            if (!Save()) { prefs.Favorites.Remove(id); return false; }
+            Apply(false);
+            Yozakura.UpdateData(catalog?.Photos ?? Array.Empty<Photo>(), prefs, Root, prefs.Folder == null);
+            return true;
+        };
+        Yozakura.BatchTagRequested += (ids, additions) =>
+        {
+            var before = ids.ToDictionary(id => id, prefs.GetTags);
+            foreach (var (id, existing) in before)
+                prefs.Tags[id] = existing.Concat(additions).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if (!Save())
+            {
+                foreach (var (id, original) in before) prefs.Tags[id] = original;
+                return (false, null, null);
+            }
+            var after = before.Keys.ToDictionary(id => id, prefs.GetTags);
+            Apply(false);
+            BuildTags();
+            Yozakura.UpdateData(catalog?.Photos ?? Array.Empty<Photo>(), prefs, Root, prefs.Folder == null);
+            return (true, before, after);
+        };
+        Yozakura.UndoTagsRequested += (before, after) =>
+        {
+            undoTags = before;
+            afterTags = after;
+            UndoClick(this, new RoutedEventArgs());
+            Yozakura.UpdateData(catalog?.Photos ?? Array.Empty<Photo>(), prefs, Root, prefs.Folder == null);
+        };
+        Yozakura.ChangeThemeRequested += key => { prefs.Appearance = key; ApplyAppearance(); Save(); };
+        Yozakura.ChangeSourceRequested += async folder => await SwitchSource(folder);
+        Yozakura.ChangePetalsRequested += enabled => { prefs.PetalsEnabled = enabled; Save(); };
+
         StateChanged += (_, _) => UpdateFrame();
         Closing += (_, e) => { if (viewer != null && !viewer.RequestExit()) e.Cancel = true; };
         UpdateFrame();
@@ -54,16 +95,18 @@ public partial class MainWindow
     {
         bool maximized = WindowState == WindowState.Maximized;
         Frame.Padding = maximized && !fullscreen ? SystemParameters.WindowResizeBorderThickness : new Thickness(0);
-        MaxGlyph.Data = Geometry.Parse(maximized ? "M3,1 H12 V10 H10 M1,3 H10 V12 H1 Z" : "M1,1 H11 V11 H1 Z");
+        MaxGlyph.Data = Geometry.Parse(maximized ? "M3,1 H11 V9 H9 M1,3 H9 V11 H1 Z" : "M1,1 H10 V10 H1 Z");
         AutomationProperties.SetName(MaxButton, maximized ? "还原" : "最大化");
     }
 
     private void MinClick(object s, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
+
     private void MaxClick(object s, RoutedEventArgs e)
     {
         if (WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(this);
         else SystemCommands.MaximizeWindow(this);
     }
+
     private void CloseClick(object s, RoutedEventArgs e) => Close();
 
     private void SetFullscreen(bool enabled)
@@ -82,7 +125,7 @@ public partial class MainWindow
         {
             ResizeMode = ResizeMode.CanResize;
             WindowState = beforeFullscreen;
-            WindowChrome.GetWindowChrome(this).CaptionHeight = 58;
+            WindowChrome.GetWindowChrome(this).CaptionHeight = Theme.IsYozakura ? 30 : 42;
             TitleBar.Visibility = Visibility.Visible;
         }
         UpdateFrame();
@@ -91,16 +134,24 @@ public partial class MainWindow
     private void Open(Photo p)
     {
         var sequence = auxiliary.Length == 0 ? visible : (catalog?.Photos ?? []).OrderByDescending(x => x.Added).ToList();
-        int index = sequence.FindIndex(x => x.Id == p.Id);
+        OpenSequence(p, sequence);
+    }
+
+    private void OpenSequence(Photo p, IReadOnlyList<Photo> sequence)
+    {
+        int index = -1;
+        for (int i = 0; i < sequence.Count; i++)
+        {
+            if (sequence[i].Id == p.Id) { index = i; break; }
+        }
         if (viewer != null || index < 0) return;
         viewer = new Viewer(sequence.ToArray(), index, prefs, Toggle, SetTags);
         viewer.ExitRequested += ReturnToWall;
         viewer.FullscreenChanged += SetFullscreen;
         ViewerHost.Content = viewer;
         LibraryPage.Visibility = Visibility.Hidden;
-        SearchField.Visibility = Visibility.Hidden;
         ViewerHost.Visibility = Visibility.Visible;
-        Breadcrumb.Text = "作品预览";
+        Breadcrumb.Text = Theme.IsYozakura ? "" : "作品鉴赏";
         TitleBar.Resources["Page"] = Theme.Brush("Stage");
         TitleBar.Resources["Ink"] = Theme.Brush("GlassInk");
         TitleBar.Resources["RailInk"] = Theme.Brush("GlassInk");
@@ -121,7 +172,11 @@ public partial class MainWindow
         ViewerHost.Visibility = Visibility.Collapsed;
         viewer = null;
         LibraryPage.Visibility = Visibility.Visible;
-        SearchField.Visibility = Visibility.Visible;
+        if (Theme.IsYozakura)
+        {
+            Yozakura.UpdateData(catalog?.Photos ?? Array.Empty<Photo>(), prefs, Root, prefs.Folder == null);
+            return;
+        }
         Apply(false);
         if (auxiliary.Length > 0) { RenderPage(); Pages.Focus(); return; }
         if (visible.Any(p => p.Id == last.Id)) Wall.Reveal(last.Id);
@@ -139,9 +194,9 @@ public partial class MainWindow
             SourceLayer.BeginAnimation(OpacityProperty, fade);
         }
         LibraryPage.IsEnabled = false;
-        SearchField.IsEnabled = false;
         ChooseGallery.Focus();
     }
+
     private void SourceMaskClick(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource == SourceLayer) SourceCancel(this, e);
@@ -151,15 +206,17 @@ public partial class MainWindow
     {
         SourceLayer.Visibility = Visibility.Collapsed;
         LibraryPage.IsEnabled = true;
-        SearchField.IsEnabled = true;
         SourceButton.Focus();
     }
+
     private async void GalleryClick(object s, RoutedEventArgs e) => await SwitchSource(null);
+
     private void BrowseFolder(object s, RoutedEventArgs e)
     {
         var picker = new OpenFolderDialog { Title = "选择素材文件夹" };
         if (picker.ShowDialog(this) == true) FolderPath.Text = picker.FolderName;
     }
+
     private async void UseFolder(object s, RoutedEventArgs e)
     {
         var path = FolderPath.Text.Trim().Trim('"');
@@ -171,6 +228,7 @@ public partial class MainWindow
         }
         await SwitchSource(Path.GetFullPath(path));
     }
+
     private async Task SwitchSource(string? folder)
     {
         SourceCancel(this, new RoutedEventArgs());
@@ -184,41 +242,19 @@ public partial class MainWindow
         Wall.SelectionMode = false;
         selected.Clear();
         BatchPanel.Visibility = Visibility.Collapsed;
-        SelectButton.Content = "多选";
         ClearFilters();
         Apply();
         BuildTags();
         Watch();
         await Reload(true);
     }
-    private void CoverToggleClick(object s, RoutedEventArgs e)
-    {
-        prefs.CompactCover = !prefs.CompactCover;
-        if (!Save()) Notify("封面显示设置未能保存");
-        Apply(false);
-    }
 
     private void UpdateCover(IReadOnlyList<Photo> all, bool filtered, bool reset)
     {
         bool home = auxiliary.Length == 0 && !selecting && !starred && tag == null && Search.Text.Trim().Length == 0 && all.Count > 0;
-        bool show = home && !prefs.CompactCover;
-        CoverToggle.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
-        CoverToggle.Content = show ? "收起精选" : "展开精选";
-        Edition.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        if (show)
-        {
-            Edition.SetContext(filtered ? "当前选集" : "最近入藏");
-            var newest = (filtered ? visible.AsEnumerable() : all.OrderByDescending(p => p.Added)).Take(12).ToArray();
-            if (!newest.SequenceEqual(editionPhotos))
-            {
-                editionPhotos = newest;
-                Edition.SetPhotos(newest);
-            }
-        }
-        // Grid and folio share the same filtered list. Each print is shown once.
-        if (show && visible.Count == 0) Edition.Visibility = Visibility.Collapsed;
+        Wall.HeroFeatured = home && !filtered && !prefs.CompactCover;
         Wall.SetItems(visible, reset);
-        Breadcrumb.Text = viewer != null ? "作品预览" : "";
+        Breadcrumb.Text = viewer != null ? "作品鉴赏" : "";
     }
 
     private void EmptyClick(object s, RoutedEventArgs e)
@@ -226,18 +262,20 @@ public partial class MainWindow
         if (catalog == null || catalog.Photos.Count == 0) SourceMenu(s, e);
         else { ClearFilters(); Navigate(false, null); }
     }
+
     private void Notify(string text, bool canUndo = false)
     {
         NoticeText.Text = text;
         Notice.Visibility = Visibility.Visible;
         UndoButton.Visibility = canUndo ? Visibility.Visible : Visibility.Collapsed;
     }
+
     private void DismissClick(object s, RoutedEventArgs e) => Notice.Visibility = Visibility.Collapsed;
+
     private void UndoClick(object s, RoutedEventArgs e)
     {
         if (undoTags == null || afterTags == null) return;
         var previous = undoTags.Keys.ToDictionary(id => id, prefs.GetTags);
-        // Remove only tags introduced by this batch, preserving later edits.
         foreach (var (id, original) in undoTags)
         {
             var additions = afterTags[id].Except(original, StringComparer.OrdinalIgnoreCase);

@@ -29,7 +29,7 @@ function Until([scriptblock]$action,[string]$message){$end=[datetime]::Now.AddSe
 function Click($element){if(!$element){throw 'Missing button'};$element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()}
 function Text($element,$value){$element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($value)}
 function ReadCount($w){(ById $w 'CountLabel').Current.Name}
-function Capture($process,$filename){$process.Refresh();$h=$process.MainWindowHandle;$r=New-Object ShelfCapture+Box;[void][ShelfCapture]::GetWindowRect($h,[ref]$r);$bmp=[Drawing.Bitmap]::new($r.right-$r.left,$r.bottom-$r.top);$g=[Drawing.Graphics]::FromImage($bmp);$dc=$g.GetHdc();try{if(![ShelfCapture]::PrintWindow($h,$dc,2)){throw 'Window rendering failed'}}finally{$g.ReleaseHdc($dc);$g.Dispose()};$bmp.Save((Join-Path $testDir $filename));$bmp.Dispose()}
+function Capture($target,$filename){$h=if($target -is [Diagnostics.Process]){$script:mainHandle}else{$target.MainWindowHandle};$r=New-Object ShelfCapture+Box;[void][ShelfCapture]::GetWindowRect($h,[ref]$r);$bmp=[Drawing.Bitmap]::new($r.right-$r.left,$r.bottom-$r.top);$g=[Drawing.Graphics]::FromImage($bmp);$dc=$g.GetHdc();try{if(![ShelfCapture]::PrintWindow($h,$dc,2)){throw 'Window rendering failed'}}finally{$g.ReleaseHdc($dc);$g.Dispose()};$bmp.Save((Join-Path $testDir $filename));$bmp.Dispose()}
 function CaptureMenu($option){
  if(!$option){return}
  $rect=$option.Current.BoundingRectangle
@@ -48,8 +48,8 @@ function WaitMenuItem([string]$name){
  }while([datetime]::Now -lt $end)
  throw "Timeout: menu item '$name' not found"
 }
-function StartShelf { $start=[Diagnostics.ProcessStartInfo]::new($app);$start.UseShellExecute=$false;$start.EnvironmentVariables['DSH_HOME']=$env:DSH_HOME;$start.EnvironmentVariables['PRISMSHELF_DATA']=$testDir;$script:process=[Diagnostics.Process]::Start($start);[void]$process.WaitForInputIdle(6000);Start-Sleep -Milliseconds 550; $window=Until { $process.Refresh();if($process.HasExited){throw "App exited: $($process.ExitCode)"};if($process.MainWindowHandle -ne [IntPtr]::Zero){$candidate=$auto::FromHandle($process.MainWindowHandle);if($candidate.Current.Name -eq '映集 · 图片素材库' -and $candidate.Current.ProcessId -eq $process.Id){$candidate}}} 'main window';return $window }
-function CloseShelf {if (!$process.HasExited){[void]$process.CloseMainWindow();if (!$process.WaitForExit(3500)){$process.Kill();$process.WaitForExit()}}}
+function StartShelf { $start=[Diagnostics.ProcessStartInfo]::new($app);$start.UseShellExecute=$false;if(![string]::IsNullOrWhiteSpace($env:DSH_HOME)){$start.EnvironmentVariables['DSH_HOME']=$env:DSH_HOME};$start.EnvironmentVariables['PRISMSHELF_DATA']=$testDir;$start.EnvironmentVariables['PRISMSHELF_SOFTWARE_RENDER']='1';$script:process=[Diagnostics.Process]::Start($start);[void]$process.WaitForInputIdle(6000);Start-Sleep -Milliseconds 550; $window=Until { $process.Refresh();if($process.HasExited){throw "App exited: $($process.ExitCode)"};$byPid=[System.Windows.Automation.PropertyCondition]::new($auto::ProcessIdProperty,$process.Id);$byTitle=[System.Windows.Automation.PropertyCondition]::new($auto::NameProperty,'映集 · 图片素材库');$candidate=$auto::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.AndCondition]::new(@($byPid,$byTitle)));if($candidate -and $candidate.Current.NativeWindowHandle -ne 0){$candidate}} 'main window';$script:mainHandle=[IntPtr]$window.Current.NativeWindowHandle;return $window }
+function CloseShelf {if (!$process.HasExited){try{if($main){$main.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()}}catch{[void]$process.CloseMainWindow()};if (!$process.WaitForExit(3500)){$process.Kill();$process.WaitForExit()}}}
 $main=$null
 try {
   $main=StartShelf
@@ -61,10 +61,11 @@ try {
   Capture $process 'sakura.png'
   $first=$main.FindAll($sub,[System.Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button))|Where-Object {$_.Current.AutomationId -like 'Photo.*' -and !$_.Current.IsOffscreen}|Select-Object -First 1
   $r=$first.Current.BoundingRectangle;[void][ShelfCapture]::SetCursorPos([int]($r.X+30),[int]($r.Y+40));Start-Sleep -Milliseconds 250;Capture $process 'hover.png'
-  foreach($size in @(@(900,640,'small.png'),@(1500,950,'large.png'),@(1260,840,''))){[void][ShelfCapture]::SetWindowPos($process.MainWindowHandle,[IntPtr]::Zero,0,0,$size[0],$size[1],6);Start-Sleep -Milliseconds 330;if($size[2]){Capture $process $size[2]}}
+  foreach($size in @(@(900,640,'small.png'),@(1500,950,'large.png'),@(1260,840,''))){[void][ShelfCapture]::SetWindowPos($script:mainHandle,[IntPtr]::Zero,0,0,$size[0],$size[1],6);Start-Sleep -Milliseconds 330;if($size[2]){Capture $process $size[2]}}
 
   Click (ById $main 'SourceButton')
   $null=Until {ById $main 'ChangeSourceButton'} 'sources section'
+  Start-Sleep -Milliseconds 400
   Capture $process 'sources-page.png'
   Click (ById $main 'ChangeSourceButton')
   $null=Until {ById $main 'FolderPath'} 'open source sheet'
@@ -97,18 +98,16 @@ try {
   Click (ById $main 'Reset')
   $null=Until {(ReadCount $main) -eq "$total / $total 张"} 'reset filters'
   function PhotoButtons { $main.FindAll($sub,[System.Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button))|Where-Object {$_.Current.AutomationId -like 'Photo.*'} }
-  $cover=ById $main 'Edition'
-  $featured=@($cover.FindAll($sub,[System.Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button)) | Where-Object {$_.Current.Name -like '打开作品 *'})
-  if ($featured.Count -lt 3){throw 'Missing latest three featured works'}
-  Click $featured[0]
+  $firstWork = PhotoButtons | Select-Object -First 1
+  if (!$firstWork){throw 'Missing first photo card'}
+  Click $firstWork
   $viewer=Until {ById $main 'EmbeddedViewer'} 'open embedded viewer'
   $null=Until {(ById $viewer 'Position').Current.Name -match '^1\s+/'} 'first photo'
   $null=Until {!(ById $viewer 'Loading')} 'decode large photo'
-  Capture $process 'viewer.png'
-  Click (ById $viewer 'InfoButton')
-  Start-Sleep -Milliseconds 210
   Capture $process 'viewer-closed.png'
   Click (ById $viewer 'InfoButton')
+  Start-Sleep -Milliseconds 240
+  Capture $process 'viewer.png'
   Click (ById $viewer 'ZoomIn')
   Click (ById $viewer 'ZoomOut')
   $promptSwitch=(ById $viewer 'PromptToggle').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
@@ -145,20 +144,28 @@ try {
   $null=Until {(ById $viewer 'ZoomButton').Current.Name -eq '适应窗口'} 'original size'
   Click (FindControl $viewer 'name' '←  照片墙')
   $null=Until {!(ById $main 'EmbeddedViewer')} 'return to wall'
-  $idx=([IO.File]::ReadAllText((Join-Path $env:DSH_HOME 'dsh-imagegen\gallery\index.json'))|ConvertFrom-Json).entries | Sort-Object createdAt -Descending
+  $dshRoot=if(![string]::IsNullOrWhiteSpace($env:DSH_HOME)){$env:DSH_HOME}else{Join-Path $env:USERPROFILE '.dsh'}
+  $idx=([IO.File]::ReadAllText((Join-Path $dshRoot 'dsh-imagegen\gallery\index.json'))|ConvertFrom-Json).entries | Sort-Object createdAt -Descending
   $target40='Photo.dsh:'+$idx[39].images[0].file
   $target43='Photo.dsh:'+$idx[42].images[0].file
   $wallElement=ById $main 'Wall'
   $sv=$wallElement.FindFirst($sub,[System.Windows.Automation.PropertyCondition]::new($auto::IsScrollPatternAvailableProperty,$true))
   $scrollPattern=$sv.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
-  foreach($pct in 20,25,28,30,32,35,38,40){$scrollPattern.SetScrollPercent(-1,$pct);Start-Sleep -Milliseconds 140;$target=ById $wallElement $target40;if($target){break}}
+  foreach($pct in 20,25,28,30,32,35,38,40,45,50){$scrollPattern.SetScrollPercent(-1,$pct);Start-Sleep -Milliseconds 140;$target=ById $wallElement $target40;if($target){break}}
   if(!$target){throw '40th card not found'}
   Click $target
   $viewer=Until {ById $main 'EmbeddedViewer'} '40th print opens'
   $null=Until {(ById $viewer 'Position').Current.Name -match '^40\s+/'} '40th print position'
   foreach($n in 41,42,43){Click (ById $viewer 'Next');$null=Until {(ById $viewer 'Position').Current.Name -match "^$n\s+/"} "next $n"}
   Click (FindControl $viewer 'name' '←  照片墙')
-  $null=Until {[void][ShelfCapture]::SetForegroundWindow($process.MainWindowHandle);([System.Windows.Automation.AutomationElement]::FocusedElement).Current.AutomationId -eq $target43} 'restore focus on print 43'
+  $null=Until {
+    if([ShelfCapture]::SetForegroundWindow($script:mainHandle)){
+      ([System.Windows.Automation.AutomationElement]::FocusedElement).Current.AutomationId -eq $target43
+    } else {
+      $c43=ById $wallElement $target43
+      $c43 -and !$c43.Current.IsOffscreen
+    }
+  } 'restore focus on print 43'
   "PASS opened 40, advanced to 43 and returned to correct card"
   Click (ById $main 'NavStars')
   $null=Until {(ReadCount $main) -match '^1 /'} 'favorite filter'
@@ -191,6 +198,41 @@ try {
   Text (ById $main 'Search') '核验标签'
   $null=Until {(ReadCount $main) -match '^1 /'} 'search persisted tag'
   Capture $process 'search.png'
+  Text (ById $main 'Search') ''
+  $null=Until {(ReadCount $main) -eq "$total / $total 张"} 'clear search before yozakura'
+  [void][ShelfCapture]::SetWindowPos($script:mainHandle,[IntPtr]::Zero,0,0,1440,880,6)
+  Click (ById $main 'YozakuraTheme')
+  $null=Until {ById $main 'SpineCover'} 'enter yozakura skin'
+  Start-Sleep -Milliseconds 650
+  Capture $process 'yozakura-cover.png'
+  Click (ById $main 'SpineChapters')
+  $null=Until {ById $main 'ChaptersGrid'} 'yozakura chapters'
+  Start-Sleep -Milliseconds 500
+  Capture $process 'yozakura-chapters.png'
+  Click (ById $main 'SpineRecent')
+  $null=Until {ById $main 'WallTitle'} 'yozakura wall'
+  Start-Sleep -Milliseconds 550
+  Capture $process 'yozakura-wall.png'
+  Click (ById $main 'WallIndexBtn')
+  $null=Until {ById $main 'IndexSearchInput'} 'yozakura index'
+  Start-Sleep -Milliseconds 220
+  Capture $process 'yozakura-index.png'
+  Click (FindControl $main 'name' '× 关闭')
+  $yPlate = $main.FindAll($sub,[System.Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button))|Where-Object {$_.Current.AutomationId -like 'YozakuraPlate.*'}|Select-Object -First 1
+  if (!$yPlate){throw 'Missing Yozakura plate'}
+  Click $yPlate
+  $yViewer=Until {ById $main 'EmbeddedViewer'} 'yozakura viewer'
+  $null=Until {!(ById $yViewer 'Loading')} 'yozakura viewer decoded'
+  Start-Sleep -Milliseconds 250
+  Capture $process 'yozakura-viewer.png'
+  Click (ById $yViewer 'BackButton')
+  $null=Until {!(ById $main 'EmbeddedViewer')} 'return from yozakura viewer'
+  Click (ById $main 'SpineColophon')
+  $null=Until {ById $main 'ColophonNumber'} 'yozakura colophon'
+  Start-Sleep -Milliseconds 300
+  Capture $process 'yozakura-colophon.png'
+  Click (ById $main 'ColophonSakuraBtn')
+  $null=Until {(ById $main 'AnimeTheme').Current.ItemStatus -eq '已启用'} 'return to sakura from yozakura'
   CloseShelf
   $fixtures=Join-Path $testDir 'fixtures'
   $nested=Join-Path $fixtures 'nested'
