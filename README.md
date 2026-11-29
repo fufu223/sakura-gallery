@@ -1,56 +1,97 @@
 # 映集 · Sakura Gallery
 
-映集是 Windows 桌面上的私人藏馆。本分支默认打开交互初版，内置《雨停之前》18 秒分镜供首次体验。点击首页「开始放映」，把指针移向时间轴，按 `S` 留影，再从画集返回原片。首次留影可先暂存，选择输出位置后完成保存。
+![平台](https://img.shields.io/badge/platform-Windows%20x64-0078D6)
+![.NET](https://img.shields.io/badge/.NET-8.0%20WPF-512BD4)
+![版本](https://img.shields.io/badge/version-5.0.0-FB7299)
+![界面](https://img.shields.io/badge/UI-%E6%99%B4%E7%A9%BA%20%C2%B7%20%E6%98%9F%E5%A4%9C-327FEA)
 
-点击「设置」可分别指定番剧、EPUB、本地图片、音频、工作台索引，以及留影、彩页和个人记录的保存位置。`Ctrl+K` 搜索当前藏馆，`F5` 重新扫描，`F11` 切换专注显示。本地影音使用 Windows 系统解码器。个人进度、收藏和手记在选择个人记录目录后跨次保存。
+映集是 Windows 桌面上的私人藏馆。它把本地图片、番剧、EPUB 与音频收进同一套只读浏览体验里，用画集、画师与标签做策展，并把收藏、手记、进度和外观保存在自己的数据目录。默认打开「私人藏馆」交互版，另有画集艺术室原型与经典图片整理界面两个入口。
 
-本版按 [V003 赛璐璐画片](design/versions/V003-cel/README.md) 实施，可[按页面查看实机效果与回归结果](verify/evidence/V003-cel/R001/README.md)。画集艺术室新版原型可通过 `.\run.ps1 -Atelier`（或 `--atelier`）进入，当前最新归档与验收见 [V007 画集梦幻磨砂玻璃视觉升级](design/versions/V007-atelier-glass/README.md) 与 [V007 实机证据](verify/evidence/V007-atelier-glass/R001/README.md)（此前版本见 [V004](design/versions/V004-atelier/README.md) · [V005](design/versions/V005-atelier-polish/README.md) · [V006](design/versions/V006-atelier-header-hero/README.md)）。历代方案、页面修订和原图哈希可从[设计归档](design/README.md)查看。贡献代码、文档、资源与验收脚本时按[全仓编号规则](.agent/packages.md)登记。
+![展厅首页](design/versions/V007-atelier-glass/P01-exhibition/r01/screen.png)
 
-原图片整理界面可通过 `dist\V003-cel\映集.exe --classic` 打开。以下旧版功能说明对应这一入口。
+## 功能特性
 
-只有一个项目、一份源码、一个构建输出位置，版本历史由 Git 记录。远端仓库：<https://github.com/fufu223/sakura-gallery>（私有）。
+### 私人藏馆（默认入口）
 
-## 打开应用
+- 首页以《雨停之前》18 秒分镜开场，续看、分馆与最近留影集中在一处。
+- 放映台沿时间轴留影、保存截图，画集里的留影可回到原片对应时刻。
+- 读取页分别配置番剧、EPUB、本地图片、原声与工作台索引；留影、彩页和个人记录另选保存位置。
+- `Ctrl+K` 搜索已索引的各馆作品，`F5` 重新扫描，`F11` 切换专注显示；本地影音使用 Windows 系统解码器。
+
+### 画集艺术室（`--atelier`）
+
+- 四个路由：展厅、典藏目录、我的收藏、灵感探索，配合命令式实时下拉搜索（`Ctrl+K`）。
+- 晴空与星夜双外观，全窗柔焦背景随当前画作淡入淡出，磨砂玻璃导轨与顶栏胶囊保持一致。
+- 典藏目录按系列成章，可继续钻取整个系列；灵感探索按画师与高频标签横向索引。
+- 壁纸详情页沿用侧栏与顶栏：主图配半透信息卡，底部同组画作缩略带，圆钮与方向键沿当前序列翻页。
+- 收藏写入三个默认展架（本命精选、壁纸候选、构图灵感），缩略图缓存独立保存在个人数据目录。
+
+### 经典整理界面（`--classic`）
+
+- 读取生图工作台画廊，新作品自动出现在列表中；「来源」可切换任意本地图片文件夹并记住选择。
+- 按画幅、分辨率与格式筛选，`Ctrl+F` 搜索提示词、名称、模型或标签。
+- 多选批量加标签并可撤销；鉴赏页方向键翻图、`Z` 切换原始像素、`I` 收起信息、`F11` 全屏。
+
+## 界面预览
+
+| 典藏目录 | 壁纸详情页 |
+| --- | --- |
+| <img src="design/versions/V007-atelier-glass/P03-collections/r01/screen.png" width="420" alt="典藏目录"> | <img src="design/versions/V007-atelier-glass/P09-wallpaper-detail/r01/screen.png" width="420" alt="壁纸详情页"> |
+
+![星夜外观](design/versions/V007-atelier-glass/P08-starlight-theme/r01/screen.png)
+
+更多页面与逐页修订见[设计归档](design/versions/V007-atelier-glass/README.md)，实机回归截图见 [V007 证据](verify/evidence/V007-atelier-glass/R001/README.md)。
+
+## 环境要求
+
+- Windows 10 / 11（x64 桌面）
+- [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)（发布包为框架依赖的单文件，不随包附带运行时）
+- 可选：本地图片目录，或 DSH 生图工作台画廊（`%USERPROFILE%\.dsh\dsh-imagegen\gallery`）
+
+## 快速开始
 
 ```powershell
+git clone https://github.com/fufu223/sakura-gallery.git
+cd sakura-gallery
 .\run.cmd
 ```
 
-首次运行会自动构建。也可以直接双击 `dist\V003-cel\映集.exe`。发布版本面向 Windows x64，需要 .NET 8 Desktop Runtime。
+首次运行会自动构建，也可以直接双击 `dist\V003-cel\映集.exe`。三个入口：
 
-如果习惯 PowerShell 脚本，用 `.\run.ps1`；本机执行策略较严时，`run.cmd` 会代为绕过脚本签名限制。
+| 入口 | 打开 |
+| --- | --- |
+| `.\run.cmd` 或 `run.cmd` | 私人藏馆（默认） |
+| `.\run.ps1 -Atelier` | 画集艺术室原型 |
+| `dist\V003-cel\映集.exe --classic` | 经典图片整理界面 |
 
-## 功能
+执行策略较严时用 `run.cmd`，它会代为绕过脚本签名限制。
 
-- 读取生图工作台画廊，工作台里新增作品后自动刷新；按 F5 手动重新读取。
-- 「来源」可以切换到任意本地图片文件夹，包含子文件夹，并记住选择。
-- 按画幅、分辨率、格式筛选，分辨率按像素长边计算，竖图同样能进入高分辨率分组。
-- Ctrl+F 搜索提示词、名称、模型或标签，多个词可同时匹配。
-- 点开作品进入沉浸预览：方向键翻图，`Z` 切换适应窗口与原始像素，`I` 收起信息，`F11` 全屏，`Esc` 返回。
-- 「多选」进入批量整理状态，可一次给多张作品加标签，操作可撤销。
-- ☆ 加星标；在作品详情里用逗号分隔输入标签，按 Enter 保存。
-
-## 目录说明
+## 目录结构
 
 | 路径 | 用途 |
-|---|---|
-| `App.xaml` / `App.xaml.cs` | WPF 应用入口与全局资源 |
-| `Shell/` | 主窗口、导航与跨页面操作 |
-| `Features/` | `Home` / `Theater` / `SceneGallery` / `Reading` / `Series` / `Paths` 藏馆模块、`Atelier` 画集艺术室原型，以及经典 `Gallery` / `Viewer` / `Yozakura` |
-| `Catalog/` / `Storage/` / `Imaging/` | 素材目录读取、个人设置持久化、图像解码与缓存 |
-| `Presentation/` / `Assets/` | 跨页面主题与绘制、应用图标和字体 |
-| `dist/` | 唯一的构建输出，不纳入版本库 |
-| `design/` | 界面原型图与设计参考 |
-| `Assets/Fonts/` | 随包字体：Noto Serif SC（GB2312 + JIS 子集）与 Cormorant Garamond，附 OFL 许可 |
-| `verify/` | 自动化界面回归脚本，运行截图写入 `verify/runs/`，不纳入版本库 |
-| `DESIGN.md` | 设计规范与验收标准 |
-| `build.ps1` / `run.ps1` | 构建与启动脚本 |
+| --- | --- |
+| `App.xaml` / `App.xaml.cs` | WPF 应用入口、全局资源与三个启动分支 |
+| `Shell/` | 藏馆窗口、主窗口、导航与跨页面协调 |
+| `Features/Home` `Theater` `SceneGallery` `Reading` `Series` `Paths` | 私人藏馆各馆页面 |
+| `Features/Atelier/` | 画集艺术室：展厅、目录、收藏、探索、壁纸详情与同组画作缩略带 |
+| `Features/Gallery` `Viewer` `Yozakura` | 经典作品墙、鉴赏与夜樱画集 |
+| `Catalog/` `Storage/` `Imaging/` | 目录读取与作品身份、设置持久化、图像解码与缓存 |
+| `Presentation/` `Assets/` | 跨页主题绘制、应用图标、放映样片与随包字体 |
+| `design/` | 历代界面方案、逐页修订与原图哈希清单 |
+| `verify/` | 自动化界面回归脚本与归档证据；运行截图写入 `verify/runs/`，不纳入版本库 |
+| `dist/` | 唯一构建输出，不纳入版本库 |
 
 ## 本地数据
 
-默认读取 `%USERPROFILE%\.dsh\dsh-imagegen\gallery\index.json` 及其 `images` 文件夹；设置了 `DSH_HOME` 时优先使用该目录。画廊索引提供图片尺寸、生成时间、模型和提示词，普通文件夹则使用文件名、修改时间和图片大小。
+素材始终以只读方式打开。个人数据默认位于 `%LOCALAPPDATA%\PrismShelf`，可用 `PRISMSHELF_DATA` 指向隔离目录（回归脚本即以此避免污染本机设置）：
 
-素材始终以只读方式打开。星标、标签、照片墙大小和当前来源保存在 `%LOCALAPPDATA%\PrismShelf\library.json`，备份整理结果时复制该文件即可。缩略图只缓存在内存中。
+| 文件 / 目录 | 内容 |
+| --- | --- |
+| `library.json` | 经典界面的星标、标签、当前来源、外观与墙面密度 |
+| `atelier.json` | 画集艺术室的收藏、展架、图源、外观与分级偏好 |
+| `atelier-thumbs/` | 画集缩略图磁盘副本，源目录保持不变 |
+
+作品手记、留影与阅读进度在选择个人记录目录后跨次保存。
 
 ## 构建
 
@@ -58,28 +99,40 @@
 .\build.cmd
 ```
 
-标题与拉丁小字使用随包字体（`Assets/Fonts`，OFL），不依赖系统是否安装思源宋体；字体以 WPF Resource 嵌入单文件，许可文本见同目录 `OFL-*.txt`。
-
 等价的原始命令：
 
 ```powershell
-dotnet publish PrismShelf.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:EnableSingleFileAnalyzer=false -p:_RequiresILLinkPack=false -o dist/V003-cel
+dotnet publish PrismShelf.csproj -c Release -r win-x64 --self-contained false `
+  -p:PublishSingleFile=true -p:EnableSingleFileAnalyzer=false -p:_RequiresILLinkPack=false `
+  -o dist/V003-cel
 ```
 
-## 版本管理
+标题与拉丁小字使用随包字体（`Assets/Fonts`，OFL 许可），以 WPF Resource 嵌入单文件，不依赖系统是否安装思源宋体。
 
-改动集中提交到 `main` 分支。发布版本用 Git 标签标记，例如：
+## 验证与回归
 
-```powershell
-git tag -a v5.0 -m "画册版"
+| 范围 | 命令 |
+| --- | --- |
+| 业务索引与文档预算 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\business.ps1 -Check` |
+| 分包、设计归档与断链 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\packages.ps1` |
+| 藏馆交互回归 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-studio.ps1` |
+| 画集艺术室回归 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-atelier.ps1` |
+| 经典模式专项回归 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-ui.ps1` |
+
+回归脚本使用隔离数据目录，在可交互的 Windows 桌面上运行并保存截图；最近一轮产物在 `verify/runs/`，归档证据在 `verify/evidence/`。
+
+## 设计与协作
+
+开发与 Agent 协作从[仓库治理入口](AGENTS.md)开始，定位功能时先查[业务索引](.agent/BUSINESS.md)，按 `BIZ-*` 编号读取规则、源码入口与验收场景。[设计归档](design/README.md)保存每轮视觉方案、逐页修订和原图哈希，分包与编号规则见[分包规范](.agent/packages.md)。
+
+```text
+✨ feat(scope): 中文动宾短句      🐛 fix(scope): …      📝 docs: …
 ```
 
-不再通过复制目录（`release-v2`、`release-final` 之类）保留旧版本，需要回溯时使用 `git log`、`git diff` 或标签。
+- 构建产物只写 `dist/`，验收截图只写 `verify/runs/`，两者都不提交。
+- `.ps1` 必须保存为 UTF-8 with BOM，否则 Windows PowerShell 5.1 会按 ANSI 解析中文并报语法错误。
+- 功能开发走 `feat/*` 分支，合入后打标签记录发布版本，例如 `git tag -a v5.0 -m "画册版"`。
 
-## 维护约定
+## 许可证
 
-开发和 Agent 协作从[仓库治理入口](AGENTS.md)开始。定位具体功能时，先查[业务索引](.agent/BUSINESS.md)，按编号读取相关规则、源码入口和验收场景。
-
-- 构建产物只写 `dist/`，不提交进仓库。
-- `.ps1` 脚本必须保存为 **UTF-8 with BOM**。Windows PowerShell 5.1 没有 BOM 时会把中文按 ANSI 解析，直接报语法错误；用编辑器改完脚本后请确认编码。
-- V003 默认运行 `powershell -ExecutionPolicy Bypass -File .\verify\verify-studio.ps1`。按本次运行生成的截图位于 `verify/runs/`，归档证据位于 `verify/evidence/V003-cel/`。经典模式专项回归的适用范围见[提交流程](.agent/delivery.md)。
+本仓库为个人项目，未附开源许可证；随包字体遵循各自 OFL 许可（见 `Assets/Fonts/OFL-*.txt`）。
