@@ -5,7 +5,7 @@
 ## 验证范围与产物哈希
 
 - 验证脚本：`.\verify\verify-atelier.ps1`（`ATELIER_RUN=verify/runs/atelier-a790fe39`）
-- 目标构建：`dist\V003-cel\映集.exe`
+- 采集当时的发布路径：`dist\V003-cel\映集.exe`（历史记录，不是当前启动路径）
 - `EXE_SHA256`：`2EFEDBF930D7E444040D3377EC5A635EF8BF2CDF30EEAF8C5451DC06091AEB67`
 - 覆盖：从作品墙与作品搜索结果进入详情、圆钮与方向键翻页、点选缩略带切图、序号与信息卡同步、信息卡收起、Esc 与返回按钮回到来源页面，以及 1920×1080 宽屏展厅回归。
 

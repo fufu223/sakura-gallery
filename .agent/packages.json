@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "retired": [],
+  "retired": ["DOC-004","RES-004"],
   "packages": [
     {"id":"CMP-001", "name":"WPF 应用入口与工程约束", "paths":["App.xaml","App.xaml.cs","PrismShelf.csproj",".editorconfig",".gitattributes",".gitignore"]},
     {"id":"CMP-002", "name":"目录读取与作品身份", "paths":["Catalog/"]},
@@ -22,19 +22,17 @@
     {"id":"DOC-001", "name":"用户指南", "paths":["README.md"]},
     {"id":"DOC-002", "name":"治理入口与分包登记", "paths":["AGENTS.md",".agent/knowledge.md",".agent/components.md",".agent/coding.md",".agent/delivery.md",".agent/packages.md",".agent/packages.json"]},
     {"id":"DOC-003", "name":"业务索引与验收规则", "paths":[".agent/BUSINESS.md"]},
-    {"id":"DOC-004", "name":"历代原始设计方案", "paths":["DESIGN.md","design/YOZAKURA.md","design/ASTRAL_CEL.md"]},
     {"id":"DOC-005", "name":"设计归档索引、版本方案与逐页修订", "paths":["design/README.md","design/versions/"]},
     {"id":"VER-001", "name":"业务索引校验", "paths":[".agent/tools/business.ps1"]},
     {"id":"VER-002", "name":"分包与设计归档校验", "paths":[".agent/tools/packages.ps1",".agent/tools/test-packages.ps1"]},
-    {"id":"VER-003", "name":"经典界面回归", "paths":["verify/verify-ui.ps1","verify/inspect-yozakura.ps1"]},
+    {"id":"VER-003", "name":"经典界面回归", "paths":["verify/verify-ui.ps1"]},
     {"id":"VER-004", "name":"藏馆交互回归", "paths":["verify/verify-studio.ps1"]},
     {"id":"VER-005", "name":"按版本、验收轮次与页面编目的实机证据", "paths":["verify/evidence/"]},
     {"id":"VER-006", "name":"画集艺术室原型验收", "paths":["verify/verify-atelier.ps1"]},
     {"id":"RES-001", "name":"应用图标", "paths":["Assets/SakuraGallery.ico"]},
     {"id":"RES-002", "name":"字体与许可", "paths":["Assets/Fonts/"]},
     {"id":"RES-003", "name":"放映样片素材", "paths":["Assets/Frames/"]},
-    {"id":"RES-004", "name":"夜樱原始设计图", "paths":["design/yozakura/"]},
-    {"id":"REL-001", "name":"Windows x64 发布包及构建入口", "paths":["build.cmd","build.ps1"], "outputs":["dist/V003-cel/映集.exe"]},
+    {"id":"REL-001", "name":"Windows x64 发布包及构建入口", "paths":["build.cmd","build.ps1"], "outputs":["dist/atelier/映集.exe"]},
     {"id":"REL-002", "name":"发布版启动入口", "paths":["run.cmd","run.ps1"]}
   ]
 }

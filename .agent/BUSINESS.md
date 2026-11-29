@@ -1,6 +1,6 @@
 # 映集 · 业务索引
 
-映集默认打开 Windows 私人藏馆交互初版；`--classic` 打开原图片整理客户端。初版各馆见下列 `BIZ-STUDIO-*`，其余章节记录经典模式。[星彩剧场设计](../design/ASTRAL_CEL.md) 为前期设计参考。本文件记录已实现的业务行为。
+映集默认打开 V007 画集艺术室。`--studio` 打开私人藏馆兼容入口，`--classic` 打开经典图片整理界面。现行设计见[艺术室设计索引](../design/README.md)。
 
 | 业务编号 | 用这些词定位需求 |
 | --- | --- |
@@ -9,7 +9,7 @@
 | [BIZ-ORGANIZE](#biz-organize) | 星标、标签图集、多选、批量添加、撤销 |
 | [BIZ-VIEWER](#biz-viewer) | 鉴赏、翻图、缩放、全屏、信息抽屉、草稿、重试保存 |
 | [BIZ-STATE](#biz-state) | 个人设置、持久化、重启恢复、只读降级、测试数据隔离 |
-| [BIZ-THEME](#biz-theme) | 樱花、夜幕、夜樱、星彩剧场、外观切换、设置页、主题资源 |
+| [BIZ-THEME](#biz-theme) | 樱花、夜幕、夜樱、晴空、星夜、外观切换、设置页、主题资源 |
 | [BIZ-YOZAKURA](#biz-yozakura) | 夜樱画集、已冻结、不再维护、待替换 |
 | [BIZ-STUDIO-HOME](#biz-studio-home) | 藏馆首页、续看、分馆、全局搜索、样片 |
 | [BIZ-STUDIO-PATHS](#biz-studio-paths) | 自选路径、留影、彩页、记录目录、只读来源 |
@@ -18,6 +18,14 @@
 | [BIZ-STUDIO-READING](#biz-studio-reading) | EPUB、原声、伴读、歌词和音频焦点 |
 | [BIZ-STUDIO-SERIES](#biz-studio-series) | 作品关联、版本候选、手动改绑与撤销 |
 | [BIZ-ATELIER-NOVELS](#biz-atelier-novels) | 艺术室、轻小说文库、EPUB 书架、抓取、内置阅读、续读 |
+| [BIZ-LAUNCH](#biz-launch) | 默认入口、构建、发布、启动参数、兼容模式 |
+
+## BIZ-LAUNCH
+
+**当前版本的启动与发布**
+
+- Windows x64 发布物统一生成到 `dist/atelier/映集.exe`。从源码运行启动脚本默认先发布，`-NoBuild` 显式复用已发布文件。应用默认打开艺术室，`--atelier` 也可显式打开，`--studio` 和 `--classic` 保留原有界面及本地数据入口。[构建](../build.ps1) · [启动](../run.ps1) · [应用入口](../App.xaml.cs)
+- 验收需检查重复启动时的发布路径，并验证默认艺术室和各显式启动参数进入对应窗口。
 
 ## BIZ-ATELIER-NOVELS
 
@@ -32,10 +40,10 @@
 
 **进入藏馆与搜索**
 
-- 默认窗口按已选来源展示首页。空配置内置三镜 18 秒的《雨停之前》，选定本地图源后可直接进入画集。`Ctrl+K` 搜索已索引的各馆作品，方向键与 Enter 可打开，Esc 收起；F5 重扫已选来源。[首页](../Features/Home/StudioHome.xaml) · [目录与搜索](../Shell/StudioWindow.Library.cs)
-- 当前设计基准见 [V003 页面与修订](../design/versions/V003-cel/README.md)。首页以片边显示实际断点，最近留影可直达画集。搜索列出媒介名称、可用的作品缩略图与标题。
+- `--studio` 窗口按已选来源展示首页。空配置内置三镜 18 秒的《雨停之前》，选定本地图源后可直接进入画集。`Ctrl+K` 搜索已索引的各馆作品，方向键与 Enter 可打开，Esc 收起；F5 重扫已选来源。[首页](../Features/Home/StudioHome.xaml) · [目录与搜索](../Shell/StudioWindow.Library.cs)
+- 首页以片边显示实际断点，最近留影可直达画集。搜索列出媒介名称、可用的作品缩略图与标题。
 - `--classic` 或 `PRISMSHELF_CLASSIC=1` 打开经典图片客户端与原有整理记录。[应用入口](../App.xaml.cs)
-- 验收：空配置打开样片、从搜索直达作品、退出搜索后返回原位置。[新版回归](../verify/verify-studio.ps1)
+- 验收：空配置打开样片、从搜索直达作品、退出搜索后返回原位置。[藏馆回归](../verify/verify-studio.ps1)
 
 ## BIZ-STUDIO-PATHS
 
@@ -61,7 +69,7 @@
 
 - 画集汇总选定的本地图库、工作台索引、留影与彩页，并附原创分镜。大图双击锚点缩放、拖拽平移，键盘与边缘入口翻图。收藏状态与作品手记按标识保存，留影回原片，含来源的彩页可回原章。[画集](../Features/SceneGallery/SceneGalleryView.xaml.cs)
 - 墙上可按来源筛选、多选作品并追加标签。批量操作返回每张图片实际新增的标签，撤销时保留此前存在的标签。
-- `--atelier`（或 `PRISMSHELF_ATELIER=1`）进入画集艺术室原型：只读读取 `manifest.jsonl` 或文件夹，包含「展厅 / 典藏目录 / 我的收藏 / 灵感探索」四路由、命令式下拉搜索（`Ctrl+K`）、全窗柔焦磨砂玻璃与晴空/星夜双外观持久化。[画集原型](../Features/Atelier/AtelierWindow.xaml.cs) · [V007 设计归档](../design/versions/V007-atelier-glass/README.md) · [原型验收](../verify/verify-atelier.ps1)
+- 默认入口或 `--atelier` 打开画集艺术室：只读读取 `manifest.jsonl` 或文件夹，包含「展厅 / 典藏目录 / 我的收藏 / 灵感探索」四路由、命令式下拉搜索（`Ctrl+K`）、全窗柔焦磨砂玻璃与晴空/星夜双外观持久化。[画集原型](../Features/Atelier/AtelierWindow.xaml.cs) · [V007 设计归档](../design/versions/V007-atelier-glass/README.md) · [原型验收](../verify/verify-atelier.ps1)
 - 艺术室的[壁纸详情](../Features/Atelier/AtelierLightbox.xaml)沿用侧栏、搜索框和双外观。左侧画框与右侧信息卡并排，画面两侧箭头和方向键沿当前序列翻页。底部[同组画作](../Features/Atelier/AtelierFilmstrip.xaml)每组最多五张，点选缩略图同步主图、序号及信息卡。单张作品收起翻页入口和缩略带。返回时恢复来源页面。
 - 验收：从墙打开、翻图、返回，检查当前画片位置；收藏、写手记并重启；从已保存的留影回放。
 
@@ -132,7 +140,7 @@
 **外观选择与窗口装配**
 
 - 当前运行版本中樱花、夜幕共享主画廊布局，夜樱切换到画集视图。`Theme.Normalize` 将旧 `minimal` 值映射为夜幕，未知值回到樱花。外观选择保存在个人设置。
-- 后续视觉方向已切换至「星彩剧场（Astral Cel）」，旧有夜樱与前代主题停止维护，新增模块与界面重构以此为准。新设计见 [星彩剧场设计](../design/ASTRAL_CEL.md)，旧参考为 [画廊设计](../DESIGN.md) 与 [夜樱设计](../design/YOZAKURA.md)。
+- 艺术室使用晴空、星夜双外观，当前视觉基准见 [V007 艺术室设计](../design/versions/V007-atelier-glass/README.md)。
 - 主题色和资源更新找 `Theme.Apply`，窗口切换找 `MainWindow.ApplyAppearance`，普通设置页找 `CollectionPages.ShowSettings`。[Theme.cs](../Presentation/Theme.cs) · [MainWindow.xaml.cs](../Shell/MainWindow.xaml.cs) · [CollectionPages.xaml.cs](../Features/Gallery/CollectionPages.xaml.cs) · [MainWindow.xaml](../Shell/MainWindow.xaml)
 - 验收可逐一切换三种外观、打开同一作品并返回，再重启核对外观。夜樱现状归 [BIZ-YOZAKURA](#biz-yozakura)。
 
@@ -140,7 +148,7 @@
 
 **夜樱画集（已冻结 · 不再维护）**
 
-- 该主题已停止功能与视觉维护，仅保留现有实现作为兼容过渡，待按 [星彩剧场设计](../design/ASTRAL_CEL.md) Phase 1 完成替换后移除并同步删除本章节。
+- 夜樱画集是经典模式的兼容主题，功能及视觉方案已冻结。
 - 现存行为：书脊提供「封面」「全卷」「章」「奥付」四个入口；打开作品、收藏、批量打标、切换来源和外观通过事件交回窗口，沿用共享查看器和个人数据。关联 [BIZ-ORGANIZE](#biz-organize) 与 [BIZ-THEME](#biz-theme)。
 - 入口位于 `YozakuraView.UpdateData` / `NavigateTo`、`YozakuraEditorial.BuildChapters` 与 `MainWindow.InitializeShell`。[YozakuraView.xaml.cs](../Features/Yozakura/YozakuraView.xaml.cs) · [YozakuraView.xaml](../Features/Yozakura/YozakuraView.xaml) · [YozakuraControls.cs](../Features/Yozakura/YozakuraControls.cs) · [MainWindow.Shell.cs](../Shell/MainWindow.Shell.cs)
 - 过渡期回归仍沿用 [界面回归](../verify/verify-ui.ps1) 确认无回退。

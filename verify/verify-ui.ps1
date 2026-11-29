@@ -16,9 +16,8 @@ public static class ShelfCapture {
 }
 '@
 [void][ShelfCapture]::SetProcessDPIAware()
-$env:PRISMSHELF_CLASSIC='1'
 $repo=Split-Path -Parent $PSScriptRoot
-$app=Join-Path $repo 'dist\V003-cel\映集.exe'
+$app=Join-Path $repo 'dist\atelier\映集.exe'
 $testDir=Join-Path $PSScriptRoot ('runs\run-'+[guid]::NewGuid().ToString('N').Substring(0,8))
 $env:PRISMSHELF_DATA=$testDir
 [void][IO.Directory]::CreateDirectory($testDir)
@@ -71,7 +70,7 @@ function WaitMenuItem([string]$name){
  }while([datetime]::Now -lt $end)
  throw "Timeout: menu item '$name' not found"
 }
-function StartShelf { $start=[Diagnostics.ProcessStartInfo]::new($app);$start.UseShellExecute=$false;if(![string]::IsNullOrWhiteSpace($env:DSH_HOME)){$start.EnvironmentVariables['DSH_HOME']=$env:DSH_HOME};$start.EnvironmentVariables['PRISMSHELF_DATA']=$testDir;$start.EnvironmentVariables['PRISMSHELF_SOFTWARE_RENDER']='1';$script:process=[Diagnostics.Process]::Start($start);[void]$process.WaitForInputIdle(6000);Start-Sleep -Milliseconds 550; $window=Until { $process.Refresh();if($process.HasExited){throw "App exited: $($process.ExitCode)"};$byPid=[System.Windows.Automation.PropertyCondition]::new($auto::ProcessIdProperty,$process.Id);$byTitle=[System.Windows.Automation.PropertyCondition]::new($auto::NameProperty,'映集 · 图片素材库');$candidate=$auto::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.AndCondition]::new(@($byPid,$byTitle)));if($candidate -and $candidate.Current.NativeWindowHandle -ne 0){$candidate}} 'main window';$script:mainHandle=[IntPtr]$window.Current.NativeWindowHandle;return $window }
+function StartShelf { $start=[Diagnostics.ProcessStartInfo]::new($app);$start.UseShellExecute=$false;$start.Arguments='--classic';if(![string]::IsNullOrWhiteSpace($env:DSH_HOME)){$start.EnvironmentVariables['DSH_HOME']=$env:DSH_HOME};$start.EnvironmentVariables['PRISMSHELF_DATA']=$testDir;$start.EnvironmentVariables['PRISMSHELF_SOFTWARE_RENDER']='1';$script:process=[Diagnostics.Process]::Start($start);[void]$process.WaitForInputIdle(6000);Start-Sleep -Milliseconds 550; $window=Until { $process.Refresh();if($process.HasExited){throw "App exited: $($process.ExitCode)"};$byPid=[System.Windows.Automation.PropertyCondition]::new($auto::ProcessIdProperty,$process.Id);$byTitle=[System.Windows.Automation.PropertyCondition]::new($auto::NameProperty,'映集 · 图片素材库');$candidate=$auto::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.AndCondition]::new(@($byPid,$byTitle)));if($candidate -and $candidate.Current.NativeWindowHandle -ne 0){$candidate}} 'main window';$script:mainHandle=[IntPtr]$window.Current.NativeWindowHandle;return $window }
 function CloseShelf {if (!$process.HasExited){try{if($main){$main.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()}}catch{[void]$process.CloseMainWindow()};if (!$process.WaitForExit(3500)){$process.Kill();$process.WaitForExit()}}}
 $main=$null
 try {

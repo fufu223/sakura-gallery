@@ -18,7 +18,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $repoRoot 'dist\V003-cel\映集.exe'
+$exe = Join-Path $repoRoot 'dist\atelier\映集.exe'
 $dataset = 'F:\DSH\workspace\datasets'
 if (-not [IO.File]::Exists($exe)) { throw "找不到发布程序 $exe，请先执行 build.ps1。" }
 if (-not $NovelOnly -and -not [IO.Directory]::Exists($dataset)) { throw "找不到数据集目录 $dataset。" }

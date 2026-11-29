@@ -90,6 +90,8 @@ try {
     Run-Case 'missing-plan-link' { Write-FixtureText 'design/versions/V003-cel/README.md' '# 方案' } '版本方案缺少主图链接'
     Run-Case 'bad-link' { Write-FixtureText 'design/versions/V003-cel/README.md' '[首页](missing.md)' } '文档断链'
     Run-Case 'duplicate-version' { [void][IO.Directory]::CreateDirectory((Join-Path $fixture 'design/versions/V003-new')) } '设计编号冲突'
+    Run-Case 'mixed-versions' { [void][IO.Directory]::CreateDirectory((Join-Path $fixture 'design/versions/V004-new')) } '只能保留一个设计版本'
+    Run-Case 'mixed-evidence' { [void][IO.Directory]::CreateDirectory((Join-Path $fixture 'verify/evidence/V004-new')) } '实机证据不属于当前设计版本'
     Run-Case 'duplicate-page' { [void][IO.Directory]::CreateDirectory((Join-Path $version 'P01-viewer')) } '设计编号冲突'
     Run-Case 'bad-revision' { [void][IO.Directory]::CreateDirectory((Join-Path $version 'P01-home/r1')) } '设计目录格式无效'
     Run-Case 'missing-screen' { [void][IO.Directory]::CreateDirectory((Join-Path $version 'P01-home/r02')) } '修订需要唯一主图'

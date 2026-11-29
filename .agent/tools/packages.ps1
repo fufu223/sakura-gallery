@@ -192,8 +192,17 @@ try {
     }
     Add-Type -AssemblyName System.Drawing
     $versions = @(Get-DesignFolders (Get-Item -LiteralPath (Join-Path $rootPath 'design/versions')) '^(V(?!000)[0-9]{3})-[a-z0-9]+(?:-[a-z0-9]+)*\z' @())
-    $imageCount = 0
-    foreach ($version in $versions) { $imageCount += Check-Version $version }
+    if ($versions.Count -ne 1) { throw '当前分支只能保留一个设计版本。' }
+    $version = $versions[0]
+    $evidenceRoot = Join-Path $rootPath 'verify/evidence'
+    if ([IO.Directory]::Exists($evidenceRoot)) {
+        foreach ($entry in Get-ChildItem -LiteralPath $evidenceRoot -Force) {
+            if (!$entry.PSIsContainer -or $entry.Name -cne $version.Name) {
+                throw "实机证据不属于当前设计版本：$($entry.Name)"
+            }
+        }
+    }
+    $imageCount = Check-Version $version
     "通过：$($catalog.packages.Count) 个在用分包，$($catalog.retired.Count) 个退役号，$($sourceFiles.Count) 个仓库文件，$($versions.Count) 个设计版本，$imageCount 个页面修订。"
     exit 0
 } catch {

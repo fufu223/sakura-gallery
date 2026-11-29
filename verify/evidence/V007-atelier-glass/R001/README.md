@@ -5,7 +5,7 @@
 ## 验证范围与产物哈希
 
 - 验证脚本：`.\verify\verify-atelier.ps1`（`ATELIER_RUN=verify/runs/atelier-07562c05`）
-- 目标构建：`dist\V003-cel\映集.exe`
+- 采集当时的发布路径：`dist\V003-cel\映集.exe`（历史记录，不是当前启动路径）
 - `EXE_SHA256`：`542EF2D2E94E7A16ED95EB2E41239F2B938675DEF1A4F968D57A0F5268660282`
 
 ## 分页实机截图

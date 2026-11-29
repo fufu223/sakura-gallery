@@ -3,7 +3,7 @@
 .SYNOPSIS
 在可交互的 Windows 桌面验收发布版私人藏馆，输出本次窗口截图的完整路径。
 .DESCRIPTION
-无参数启动发布程序。每次在 verify/runs 下建立唯一的临时数据目录，隔离个人记录、
+以 --studio 启动发布程序。每次在 verify/runs 下建立唯一的临时数据目录，隔离个人记录、
 工作台和媒体输入。先验收未配置的用户，再引导测试目录，最后关闭进程并重启验收。
 超时、错页、空白截图、存档或回跳不符都会抛错，已生成的证据留在本次目录。
 .EXAMPLE
@@ -14,7 +14,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $repoRoot 'dist\V003-cel\映集.exe'
+$exe = Join-Path $repoRoot 'dist\atelier\映集.exe'
 if (-not [IO.File]::Exists($exe)) { throw "找不到发布程序 $exe，请先完成发布。" }
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
@@ -142,7 +142,7 @@ function Start-Studio {
     $info.EnvironmentVariables['PRISMSHELF_DATA'] = $profileRoot
     $info.EnvironmentVariables['DSH_HOME'] = $workbenchRoot
     $info.EnvironmentVariables['PRISMSHELF_SOFTWARE_RENDER'] = '1'
-    $info.EnvironmentVariables.Remove('PRISMSHELF_CLASSIC')
+    $info.Arguments = '--studio'
     $script:appProcess = [Diagnostics.Process]::Start($info)
     $byPid = [Windows.Automation.PropertyCondition]::new($automation::ProcessIdProperty, $appProcess.Id)
     $byId = [Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty, 'StudioWindow')

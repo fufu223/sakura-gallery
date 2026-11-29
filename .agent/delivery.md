@@ -36,12 +36,12 @@
 # 从仓库根目录按验证范围选择命令
 powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\business.ps1 -Check
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-studio.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-atelier.ps1
 ```
 
-V003 默认使用[私人藏馆桌面验收](../verify/verify-studio.ps1)。脚本启动本版发布物，使用隔离目录，生成当前版本的运行截图。交付时记录发布路径、退出码与证据位置。[构建入口](../build.ps1) · [V003 实机证据](../verify/evidence/V003-cel/R001/README.md)
+当前版本默认使用[艺术室桌面验收](../verify/verify-atelier.ps1)。脚本启动本版发布物并在隔离目录保存截图。交付记录发布路径、退出码与证据位置。[构建入口](../build.ps1) · [V007 实机证据](../verify/evidence/V007-atelier-glass/R001/README.md)
 
-涉及经典模式行为的改动或用户指定的兼容性任务，可运行[经典模式专项回归](../verify/verify-ui.ps1)。该脚本进入 `--classic` 对应界面，依赖工作台画廊，滚动与焦点用例需要至少 43 张作品。
+涉及 `--studio` 的改动使用[私人藏馆专项回归](../verify/verify-studio.ps1)。涉及经典模式行为的改动或用户指定的兼容性任务，可运行[经典模式专项回归](../verify/verify-ui.ps1)。该脚本进入 `--classic` 对应界面，依赖工作台画廊，滚动与焦点用例需要至少 43 张作品。
 
 ## 交付前核对
 
