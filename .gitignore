@@ -8,5 +8,6 @@ verify/runs/
 
 # 本机工具缓存
 .vs/
+.idea/
 *.user
 *.suo

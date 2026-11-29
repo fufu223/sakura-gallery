@@ -16,6 +16,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\SakuraGallery.ico" />
+    <Resource Include="Assets\Frames\*.jpg" />
     <Resource Include="Assets\Fonts\*.otf" />
     <Resource Include="Assets\Fonts\*.ttf" />
     <Resource Include="Assets\Fonts\OFL-*.txt" />

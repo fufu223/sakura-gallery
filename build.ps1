@@ -1,5 +1,5 @@
 ﻿# 构建 Sakura Gallery 单文件版本。
-# 产物固定写入 dist/，不再产生 release-v2、release-final 这类并行目录。
+# 当前发布物归档在版本目录 dist/V003-cel/。
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 
@@ -8,8 +8,8 @@ dotnet publish (Join-Path $root 'PrismShelf.csproj') `
     -p:PublishSingleFile=true `
     -p:EnableSingleFileAnalyzer=false `
     -p:_RequiresILLinkPack=false `
-    -o (Join-Path $root 'dist') `
+    -o (Join-Path $root 'dist\V003-cel') `
     --nologo
 
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-Write-Host "已输出到 dist\映集.exe"
+Write-Host "已输出到 dist\V003-cel\映集.exe"

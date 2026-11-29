@@ -16,8 +16,9 @@ public static class ShelfCapture {
 }
 '@
 [void][ShelfCapture]::SetProcessDPIAware()
+$env:PRISMSHELF_CLASSIC='1'
 $repo=Split-Path -Parent $PSScriptRoot
-$app=Join-Path $repo 'dist\映集.exe'
+$app=Join-Path $repo 'dist\V003-cel\映集.exe'
 $testDir=Join-Path $PSScriptRoot ('runs\run-'+[guid]::NewGuid().ToString('N').Substring(0,8))
 $env:PRISMSHELF_DATA=$testDir
 [void][IO.Directory]::CreateDirectory($testDir)
@@ -29,7 +30,29 @@ function Until([scriptblock]$action,[string]$message){$end=[datetime]::Now.AddSe
 function Click($element){if(!$element){throw 'Missing button'};$element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()}
 function Text($element,$value){$element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($value)}
 function ReadCount($w){(ById $w 'CountLabel').Current.Name}
-function Capture($target,$filename){$h=if($target -is [Diagnostics.Process]){$script:mainHandle}else{$target.MainWindowHandle};$r=New-Object ShelfCapture+Box;[void][ShelfCapture]::GetWindowRect($h,[ref]$r);$bmp=[Drawing.Bitmap]::new($r.right-$r.left,$r.bottom-$r.top);$g=[Drawing.Graphics]::FromImage($bmp);$dc=$g.GetHdc();try{if(![ShelfCapture]::PrintWindow($h,$dc,2)){throw 'Window rendering failed'}}finally{$g.ReleaseHdc($dc);$g.Dispose()};$bmp.Save((Join-Path $testDir $filename));$bmp.Dispose()}
+function Capture($target,$filename) {
+    $r = New-Object ShelfCapture+Box
+    $deadline = [datetime]::UtcNow.AddSeconds(3)
+    do {
+        $h = if ($target -is [Diagnostics.Process]) {
+            $target.Refresh()
+            $target.MainWindowHandle
+        } else { $target.MainWindowHandle }
+        $ready = $h -ne [IntPtr]::Zero -and [ShelfCapture]::GetWindowRect($h,[ref]$r) -and $r.right -gt $r.left -and $r.bottom -gt $r.top
+        if (-not $ready) { Start-Sleep -Milliseconds 100 }
+    } while (-not $ready -and [datetime]::UtcNow -lt $deadline)
+    if (-not $ready) { throw "无法读取截图窗口尺寸：$filename" }
+    $bmp=[Drawing.Bitmap]::new($r.right-$r.left,$r.bottom-$r.top)
+    try {
+        $g=[Drawing.Graphics]::FromImage($bmp)
+        try {
+            $dc=$g.GetHdc()
+            try { if (-not [ShelfCapture]::PrintWindow($h,$dc,2)) { throw "窗口截图失败：$filename" } }
+            finally { $g.ReleaseHdc($dc) }
+        } finally { $g.Dispose() }
+        $bmp.Save((Join-Path $testDir $filename))
+    } finally { $bmp.Dispose() }
+}
 function CaptureMenu($option){
  if(!$option){return}
  $rect=$option.Current.BoundingRectangle

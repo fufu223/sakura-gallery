@@ -1,0 +1,86 @@
+<UserControl x:Class="PrismShelf.Features.Home.StudioHome"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:home="clr-namespace:PrismShelf.Features.Home" Foreground="#22212D" SizeChanged="ResizePage">
+  <UserControl.Resources><ResourceDictionary Source="HomePaper.xaml"/></UserControl.Resources>
+  <Grid Background="{StaticResource ShelfPaper}" ClipToBounds="True">
+    <Border Width="230" Height="158" CornerRadius="26" Background="#EFEAF9" HorizontalAlignment="Right"
+      VerticalAlignment="Center" Margin="0,0,-135,0" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+      <Border.RenderTransform><RotateTransform Angle="-24"/></Border.RenderTransform>
+    </Border>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <Grid x:Name="PageBody" Margin="46,16,46,18" MaxWidth="1520" VerticalAlignment="Center">
+        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid x:Name="Hero" Margin="0,8,0,22" VerticalAlignment="Center">
+          <Grid.ColumnDefinitions><ColumnDefinition x:Name="PlateColumn" Width="1.58*"/><ColumnDefinition x:Name="CopyColumn" Width="*"/></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Grid x:Name="Film" Height="370" Margin="10,13,22,13" RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform><RotateTransform Angle="-2.2"/></Grid.RenderTransform>
+            <Border CornerRadius="8" Background="#EDE8F3" Margin="7,9,-7,-9"/>
+            <Border CornerRadius="7" Background="White" Padding="5,5,5,0" BorderBrush="#E4DFE5" BorderThickness="1">
+              <Grid>
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="25"/></Grid.RowDefinitions>
+                <Grid ClipToBounds="True" Background="{StaticResource Sleeve}">
+                  <TextBlock x:Name="MissingArt" Text="本地番剧" FontSize="30" Foreground="#F3ECFB" Opacity="0.75"
+                    FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <home:ShelfArtwork x:Name="Art" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                  <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#F4FFFBF6" CornerRadius="8,0,0,0" Padding="12,6">
+                    <TextBlock x:Name="EdgeCaption" AutomationProperties.AutomationId="HomeFrameCaption" FontWeight="SemiBold" FontSize="14"/>
+                  </Border>
+                </Grid>
+                <Rectangle Grid.Row="1" Margin="10,0" Height="12" Fill="{StaticResource Perforations}"/>
+              </Grid>
+            </Border>
+            <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="-3,-4,0,0" CornerRadius="4" Padding="11,7" Background="#744EF1">
+              <StackPanel Orientation="Horizontal"><Ellipse Width="11" Height="11" Fill="White"/><Rectangle Width="12" Height="11" RadiusX="3" RadiusY="3" Fill="White" Margin="18,0,0,0"/></StackPanel>
+            </Border>
+          </Grid>
+          <StackPanel x:Name="HeroText" Grid.Column="1" VerticalAlignment="Center" Margin="30,0,8,0">
+            <TextBlock x:Name="Kicker" TextWrapping="Wrap" Foreground="#635C70" FontSize="17" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"/>
+            <Border Background="#BAB2C5" Width="64" Height="1" HorizontalAlignment="Left" Margin="0,8,0,15"/>
+            <TextBlock x:Name="WorkTitle" FontSize="52" FontWeight="Bold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="142"/>
+            <Button x:Name="Primary" AutomationProperties.AutomationId="HomePrimary" Style="{StaticResource ShelfPrimary}"
+              HorizontalAlignment="Left" MinWidth="156" Margin="0,18,0,0" Click="EnterPrimary"/>
+            <Grid Margin="0,15,0,0">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <ProgressBar x:Name="Progress" AutomationProperties.Name="样片播放进度" Visibility="Collapsed" Width="94" Height="5" Minimum="0" Maximum="18"
+                BorderThickness="0" Background="#E4DFEC" Foreground="#744EF1" Margin="0,0,10,0" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" x:Name="ResumeText" AutomationProperties.AutomationId="HomeTime" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#5C5667"/>
+            </Grid>
+          </StackPanel>
+        </Grid>
+        <Grid x:Name="Desk" Grid.Row="1">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Button x:Name="ReadCard" AutomationProperties.AutomationId="HomeRead" Style="{StaticResource ShelfCard}"
+            Height="95" Margin="0,0,10,0" Click="OpenReader">
+            <Grid ClipToBounds="True">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.35*"/><ColumnDefinition Width="26"/></Grid.ColumnDefinitions>
+              <Grid ClipToBounds="True" Background="#EFECF4">
+                <Viewbox Stretch="UniformToFill" Margin="0,-3,0,-4">
+                  <Canvas Width="192" Height="86">
+                    <Path Fill="#B6AFC4" Data="M-5,20 Q38,4 90,63 Q118,27 198,20 L202,75 Q141,62 91,87 Q47,57 -5,68Z"/>
+                    <Path Fill="#FCFAF7" Stroke="#D2CBD6" StrokeThickness="1" Data="M-5,11 Q45,1 90,63 Q132,21 196,12 L202,68 Q142,49 91,82 Q49,47 -5,62Z"/>
+                    <Path Stroke="#CAC3D1" StrokeThickness="1.4" Data="M5,24 Q37,22 62,43 M10,32 Q45,31 73,57 M9,40 Q41,38 68,55 M112,55 Q142,38 181,35 M112,61 Q144,43 177,43 M121,62 Q153,48 180,49"/>
+                  </Canvas>
+                </Viewbox>
+              </Grid>
+              <TextBlock x:Name="BookTitle" Grid.Column="1" Text="试读《雨棚下》" VerticalAlignment="Center" FontSize="19" FontWeight="Bold" Margin="15,0,4,0" TextWrapping="Wrap"/>
+              <TextBlock Grid.Column="2" Text="›" VerticalAlignment="Center" FontSize="28" Foreground="#595365"/>
+            </Grid>
+          </Button>
+          <Button x:Name="GalleryCard" Grid.Column="1" AutomationProperties.AutomationId="HomeGallery" Style="{StaticResource ShelfCard}"
+            Height="95" Margin="10,0,0,0" Click="OpenGallery">
+            <Grid ClipToBounds="True">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.35*"/><ColumnDefinition Width="26"/></Grid.ColumnDefinitions>
+              <Grid ClipToBounds="True" Background="{StaticResource Sleeve}"><home:ShelfArtwork x:Name="GalleryArt" Stretch="UniformToFill"/></Grid>
+              <TextBlock x:Name="GalleryTitle" Grid.Column="1" Text="查看分镜原画" VerticalAlignment="Center" FontSize="19" FontWeight="Bold" Margin="15,0,4,0" TextWrapping="Wrap"/>
+              <TextBlock Grid.Column="2" Text="›" VerticalAlignment="Center" FontSize="28" Foreground="#595365"/>
+            </Grid>
+          </Button>
+        </Grid>
+        <Button Grid.Row="2" AutomationProperties.AutomationId="HomeSources" Content="本地路径与存储　↗" Margin="0,8,0,0" Padding="6,4"
+          HorizontalAlignment="Right" Foreground="#62586F" Background="Transparent" Click="OpenPaths"/>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

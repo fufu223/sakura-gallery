@@ -1,0 +1,30 @@
+<Button x:Class="PrismShelf.Features.SceneGallery.SceneTile"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{DynamicResource SceneTileButton}" Background="White" Cursor="Hand"
+        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <Grid Background="#EBE8EE" ClipToBounds="True">
+      <TextBlock x:Name="ImageStatus" HorizontalAlignment="Center" VerticalAlignment="Center" Text="正在读取…" Foreground="#5D5865" FontSize="12"/>
+      <Image x:Name="Thumbnail" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <Border x:Name="Peg" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7" CornerRadius="8" Background="#DBFFFFFF" Width="17" Height="17">
+        <TextBlock x:Name="Check" Text="✓" Visibility="Collapsed" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" FontSize="12"/>
+      </Border>
+      <Canvas x:Name="FavoriteMark" Width="27" Height="36" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,0,7,0" Visibility="Collapsed">
+        <Path Fill="#7848E7" Stroke="#FFFFFF" Data="M1,1 L26,1 L26,33 L13,26 L1,33 Z"/>
+        <Ellipse Canvas.Left="9" Canvas.Top="6" Width="9" Height="9" Fill="White"/>
+      </Canvas>
+      <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#F1FFFFFF" CornerRadius="4" Margin="6" Padding="7,3" MaxWidth="210">
+        <TextBlock x:Name="Provenance" FontSize="11" Foreground="#39343E" TextTrimming="CharacterEllipsis"/>
+      </Border>
+    </Grid>
+    <StackPanel Grid.Row="1" Margin="8,5,8,6">
+      <TextBlock x:Name="Caption" Foreground="#26232B" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="TagCaption" FontSize="11" Foreground="#6244AE" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+    </StackPanel>
+  </Grid>
+</Button>

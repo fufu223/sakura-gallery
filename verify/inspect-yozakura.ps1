@@ -13,8 +13,9 @@ public static class YozCapture {
 }
 '@
 [void][YozCapture]::SetProcessDPIAware()
+$env:PRISMSHELF_CLASSIC='1'
 $repo = Split-Path -Parent $PSScriptRoot
-$app = Join-Path $repo 'dist\映集.exe'
+$app = Join-Path $repo 'dist\V003-cel\映集.exe'
 $run = Join-Path $PSScriptRoot ('runs\yoz-inspect-' + (Get-Date -Format 'HHmmss'))
 [void][IO.Directory]::CreateDirectory($run)
 $env:PRISMSHELF_DATA = $run

@@ -1,0 +1,211 @@
+<UserControl x:Class="PrismShelf.Features.Theater.TheaterView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:local="clr-namespace:PrismShelf.Features.Theater"
+  AutomationProperties.AutomationId="TheaterView" AutomationProperties.Name="沉浸放映台"
+  Focusable="True" InputMethod.IsInputMethodEnabled="False" KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="OnKey"
+  Background="#0C0B10" Foreground="#FAF8F7" FontFamily="Microsoft YaHei UI, Segoe UI">
+  <UserControl.Resources>
+    <SolidColorBrush x:Key="Iris" Color="#946BFF"/>
+    <SolidColorBrush x:Key="Paper" Color="#FAF8F7"/>
+    <SolidColorBrush x:Key="IrisSelection" Color="#594484"/>
+    <SolidColorBrush x:Key="DrawerRow" Color="#35313C"/>
+    <SolidColorBrush x:Key="DimInk" Color="#C4BDC9"/>
+    <SolidColorBrush x:Key="TheaterTipBackground" Color="#28232F"/>
+    <DrawingBrush x:Key="FilmEar" Viewport="0,0,28,10" ViewportUnits="Absolute" Stretch="Fill">
+      <DrawingBrush.Drawing>
+        <DrawingGroup>
+          <GeometryDrawing Brush="#845AFB" Geometry="M0,0 H28 V10 H0 Z"/>
+          <GeometryDrawing Brush="#FFF9FF" Geometry="M5,5 A2,2 0 1 0 9,5 A2,2 0 1 0 5,5 M19,5 A2,2 0 1 0 23,5 A2,2 0 1 0 19,5"/>
+        </DrawingGroup>
+      </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <Style x:Key="TheaterButton" TargetType="Button">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{StaticResource Paper}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="5" BorderBrush="{TemplateBinding BorderBrush}"/>
+              <Border x:Name="Hover" Background="{StaticResource Paper}" CornerRadius="5" Opacity="0"/>
+              <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Border x:Name="FocusLine" BorderBrush="#C3A8FF" CornerRadius="4" BorderThickness="2" Margin="1" Opacity="0"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Opacity" Value=".12"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Opacity" Value=".25"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusLine" Property="Opacity" Value="1"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".52"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Mono" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Consolas, Microsoft YaHei UI"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource DimInk}"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style x:Key="VolumeTrackButton" TargetType="RepeatButton">
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton">
+        <Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}"/>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </UserControl.Resources>
+  <Grid ClipToBounds="True">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <Grid x:Name="Stage" Grid.RowSpan="4" Background="#0C0B10" ClipToBounds="True" MouseLeftButtonUp="StageClick">
+      <Image x:Name="Sample" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <MediaElement x:Name="Film" LoadedBehavior="Manual" UnloadedBehavior="Manual" ScrubbingEnabled="True"
+        HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform" Visibility="Collapsed"
+        MediaOpened="FilmOpened" MediaFailed="FilmFailed" MediaEnded="FilmEnded"/>
+      <StackPanel x:Name="MessagePanel" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560" Margin="24">
+        <Border Width="28" Height="10" Background="{StaticResource FilmEar}" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+        <TextBlock x:Name="MessageTitle" FontSize="23" FontWeight="SemiBold" Text="正在打开影片"/>
+        <TextBlock x:Name="MessageDetail" Margin="0,9,0,0" TextWrapping="Wrap" Foreground="{StaticResource DimInk}" AutomationProperties.AutomationId="TheaterError"/>
+      </StackPanel>
+    </Grid>
+    <Border Grid.Row="2" Grid.RowSpan="2" Margin="0,-54,0,0" IsHitTestVisible="False">
+      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#000C0B10" Offset="0"/><GradientStop Color="#E60C0B10" Offset=".5"/><GradientStop Color="#FF0C0B10" Offset="1"/>
+      </LinearGradientBrush></Border.Background>
+    </Border>
+    <DockPanel Margin="0" LastChildFill="True">
+      <DockPanel.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#D9131218" Offset="0"/><GradientStop Color="#00131218" Offset="1"/>
+      </LinearGradientBrush></DockPanel.Background>
+      <Button DockPanel.Dock="Right" Style="{StaticResource TheaterButton}" Margin="8,10,20,10"
+        AutomationProperties.AutomationId="TheaterExit" AutomationProperties.Name="退出放映" ToolTip="退出放映 (Esc)" Click="ExitClick">
+        <Path Stroke="#FFFFFF" StrokeThickness="1.6" Data="M0,0 L15,15 M15,0 L0,15"/>
+      </Button>
+      <Grid DockPanel.Dock="Left" Width="30" Height="22" Margin="26,0,12,0">
+        <Border Background="#7548F0" CornerRadius="3" RenderTransformOrigin=".5,.5"><Border.RenderTransform><RotateTransform Angle="-7"/></Border.RenderTransform></Border>
+        <Border Width="28" Height="10" Background="{StaticResource FilmEar}" VerticalAlignment="Top"/>
+      </Grid>
+      <StackPanel Margin="0,10,0,12">
+        <TextBlock x:Name="FilmTitle" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="TheaterTitle"/>
+        <TextBlock x:Name="SourceKind" Foreground="#D7CFDF" FontSize="11" AutomationProperties.AutomationId="TheaterSource"/>
+      </StackPanel>
+    </DockPanel>
+    <Border x:Name="CaptionPlate" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24,0,24,12"
+      Padding="12,4" Background="#BC08080C" CornerRadius="5" IsHitTestVisible="False" Visibility="Collapsed">
+      <TextBlock x:Name="CaptionText" TextAlignment="Center" TextWrapping="Wrap" FontSize="19" Foreground="White" AutomationProperties.AutomationId="TheaterSubtitleText"/>
+    </Border>
+    <GroupBox x:Name="PreviewCard" Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Left"
+      Margin="24,0,0,6" Width="390" Visibility="Collapsed" IsHitTestVisible="False"
+      AutomationProperties.AutomationId="TheaterPreview" AutomationProperties.Name="指针分镜预览">
+      <GroupBox.Template><ControlTemplate TargetType="GroupBox"><Border Background="#F018161F" CornerRadius="6"
+        BorderThickness="1" BorderBrush="#776E81" Padding="5"><ContentPresenter/></Border></ControlTemplate></GroupBox.Template>
+      <StackPanel>
+        <DockPanel Margin="3,0,3,4">
+          <TextBlock Text="指针预览" FontSize="11" Foreground="{StaticResource DimInk}"/>
+          <TextBlock x:Name="PreviewTime" Style="{StaticResource Mono}" Foreground="White" HorizontalAlignment="Right" AutomationProperties.AutomationId="TheaterPreviewTime"/>
+        </DockPanel>
+        <UniformGrid Rows="1" Columns="3">
+          <local:FrameCell x:Name="BeforeCell"/>
+          <Border BorderBrush="#B99AFF" BorderThickness="2" CornerRadius="3"><local:FrameCell x:Name="PointerCell"/></Border>
+          <local:FrameCell x:Name="AfterCell"/>
+        </UniformGrid>
+      </StackPanel>
+    </GroupBox>
+    <Grid x:Name="TimelinePanel" Grid.Row="2" Margin="24,0" SizeChanged="TimelineSizeChanged">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="54"/></Grid.RowDefinitions>
+      <Canvas x:Name="MarkLayer" Margin="6,4,6,0" Height="46" Visibility="Collapsed"/>
+      <Slider x:Name="Timeline" Grid.Row="1" Minimum="0" Maximum="1" Focusable="True" Cursor="Hand" SmallChange="1" LargeChange="5"
+        AutomationProperties.AutomationId="TheaterTimeline" AutomationProperties.Name="播放时间轴（秒）"
+        PreviewMouseLeftButtonDown="RailDown" PreviewMouseLeftButtonUp="RailUp" MouseMove="RailMove"
+        MouseLeave="RailLeave" LostMouseCapture="RailLostCapture" ValueChanged="RailValueChanged">
+        <Slider.Template><ControlTemplate TargetType="Slider">
+          <Border x:Name="RailFocus" BorderBrush="Transparent" BorderThickness="1" Background="Transparent"/>
+          <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="RailFocus" Property="BorderBrush" Value="#BDA0FF"/></Trigger></ControlTemplate.Triggers>
+        </ControlTemplate></Slider.Template>
+      </Slider>
+      <Grid Grid.Row="1" Margin="6,0" IsHitTestVisible="False">
+        <Border Height="5" CornerRadius="2.5" Background="#69646F" Margin="0,0,0,12" VerticalAlignment="Bottom"/>
+        <Border x:Name="Played" Height="5" CornerRadius="2.5" Background="{StaticResource Iris}" Margin="0,0,0,12" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+        <Canvas>
+          <Border x:Name="HeadTag" Padding="6,1" Background="#794FDD" CornerRadius="7" Canvas.Top="6">
+            <TextBlock x:Name="HeadTime" Style="{StaticResource Mono}" Foreground="White" FontSize="11"/>
+          </Border>
+          <Ellipse x:Name="PlayHead" Width="13" Height="13" Canvas.Top="33" Fill="{StaticResource Iris}"/>
+          <Border x:Name="PointerHead" Width="2" Height="24" Canvas.Top="26" Background="White" Visibility="Collapsed"/>
+        </Canvas>
+      </Grid>
+    </Grid>
+    <Grid Grid.Row="3" Margin="20,0,22,12">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel Orientation="Horizontal">
+        <Button x:Name="PlayButton" Style="{StaticResource TheaterButton}" Width="39" Height="34" Padding="0"
+          AutomationProperties.AutomationId="TheaterPlayPause" ToolTip="播放 / 暂停 (Space)" Click="PlayClick">
+          <Path x:Name="PlayIcon" Fill="{StaticResource Paper}" Data="M0,0 L12,7 0,14 Z"/>
+        </Button>
+        <TextBlock x:Name="PositionLabel" Margin="5,0,0,0" Style="{StaticResource Mono}" Foreground="White" AutomationProperties.AutomationId="TheaterPosition"/>
+        <TextBlock Text=" / " Style="{StaticResource Mono}"/>
+        <TextBlock x:Name="DurationLabel" Style="{StaticResource Mono}" AutomationProperties.AutomationId="TheaterDuration"/>
+        <Button x:Name="MuteButton" Margin="12,0,0,0" Style="{StaticResource TheaterButton}" Padding="6" Click="MuteClick"
+          AutomationProperties.AutomationId="TheaterMute" AutomationProperties.Name="静音" ToolTipService.ShowOnDisabled="True">
+          <Path x:Name="SoundIcon" Width="19" Height="16" Stroke="White" StrokeThickness="1.5" Stretch="Uniform"/>
+        </Button>
+        <Slider x:Name="VolumeSlider" Width="65" Margin="4,0,0,0" Maximum="100" Minimum="0" Value="65" SmallChange="5" LargeChange="10"
+          IsMoveToPointEnabled="True" AutomationProperties.AutomationId="TheaterVolume" AutomationProperties.Name="音量百分比" ToolTipService.ShowOnDisabled="True" ValueChanged="VolumeChanged">
+          <Slider.Template><ControlTemplate TargetType="Slider"><Grid MinHeight="24" Background="Transparent">
+            <Track x:Name="PART_Track" VerticalAlignment="Center">
+              <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource VolumeTrackButton}" Background="{StaticResource Iris}" Command="{x:Static Slider.DecreaseLarge}"/></Track.DecreaseRepeatButton>
+              <Track.Thumb><Thumb Width="10" Height="14"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="White" Width="10" Height="10"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+              <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource VolumeTrackButton}" Background="#676370" Command="{x:Static Slider.IncreaseLarge}"/></Track.IncreaseRepeatButton>
+            </Track>
+          </Grid></ControlTemplate></Slider.Template>
+        </Slider>
+      </StackPanel>
+      <TextBlock x:Name="StatusLabel" Grid.Column="1" Margin="12,0" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+        VerticalAlignment="Center" Foreground="{StaticResource DimInk}" FontSize="11" AutomationProperties.AutomationId="TheaterStatus"/>
+      <StackPanel Grid.Column="2" Orientation="Horizontal">
+        <Button x:Name="CaptureButton" Style="{StaticResource TheaterButton}" ToolTip="截取当前帧 (S)"
+          AutomationProperties.AutomationId="TheaterCapture" AutomationProperties.Name="留影入册" Click="CaptureClick">
+          <StackPanel Orientation="Horizontal"><Border Width="28" Height="10" Margin="0,0,6,0" VerticalAlignment="Center" Background="{StaticResource FilmEar}"/><TextBlock Text="S 留影"/></StackPanel>
+        </Button>
+        <Button x:Name="SubtitleButton" Style="{StaticResource TheaterButton}" Content="字幕" Click="SubtitleClick" AutomationProperties.AutomationId="TheaterSubtitles"/>
+        <Button x:Name="EpisodesButton" Style="{StaticResource TheaterButton}" Content="选集  ⌄" Click="EpisodesClick" AutomationProperties.AutomationId="TheaterEpisodes"/>
+      </StackPanel>
+    </Grid>
+    <Border x:Name="Drawer" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="316" Margin="12,0,20,6"
+      Visibility="Collapsed" Padding="16,12" CornerRadius="7" BorderBrush="#7A7088" BorderThickness="1" Background="#F3221F29">
+      <DockPanel LastChildFill="True">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <Button x:Name="DrawerCloseButton" DockPanel.Dock="Right" Style="{StaticResource TheaterButton}" Content="×" Padding="8,1"
+            ToolTip="收起 (Esc)" AutomationProperties.Name="关闭浮层" AutomationProperties.AutomationId="TheaterDrawerClose" Click="CloseDrawerClick"/>
+          <TextBlock x:Name="DrawerTitle" Foreground="White" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="330">
+          <StackPanel>
+            <StackPanel x:Name="EpisodesPanel">
+              <TextBlock x:Name="EpisodeHint" Foreground="{StaticResource DimInk}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,7"/>
+              <StackPanel x:Name="EpisodeRows"/>
+            </StackPanel>
+            <StackPanel x:Name="SubtitlePanel" Visibility="Collapsed">
+              <TextBlock x:Name="SubtitleStatus" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource DimInk}" AutomationProperties.AutomationId="TheaterSubtitleStatus"/>
+              <WrapPanel>
+                <Button x:Name="ChooseSubtitle" Style="{StaticResource TheaterButton}" Background="#57418E" Content="选择 SRT…" Click="SelectSubtitleClick" AutomationProperties.AutomationId="TheaterChooseSubtitle"/>
+                <Button x:Name="ClearSubtitle" Style="{StaticResource TheaterButton}" Content="关闭字幕" Margin="6,0,0,0" Click="ClearSubtitleClick" AutomationProperties.AutomationId="TheaterClearSubtitle"/>
+              </WrapPanel>
+              <Border Height="1" Background="#514A5A" Margin="0,12,0,8"/>
+              <Button Style="{StaticResource TheaterButton}" Content="音轨 · 系统默认" IsEnabled="False" HorizontalAlignment="Left" Padding="0,2" AutomationProperties.AutomationId="TheaterAudioTracks"/>
+              <TextBlock Text="Windows 系统播放器仅提供默认音轨，无法选择内封字幕与音轨。" Foreground="{StaticResource DimInk}" FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

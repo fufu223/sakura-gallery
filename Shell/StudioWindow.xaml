@@ -1,0 +1,91 @@
+<Window x:Class="PrismShelf.Shell.StudioWindow"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="映集 · 私人藏馆" AutomationProperties.AutomationId="StudioWindow" Icon="/Assets/SakuraGallery.ico"
+  Width="1280" Height="820" MinWidth="790" MinHeight="560" WindowStartupLocation="CenterScreen"
+  Background="#FAF9FC" Foreground="#171C25" FontFamily="Microsoft YaHei UI, Segoe UI" WindowStyle="None">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" />
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <SolidColorBrush x:Key="Ink" Color="#191F28"/><SolidColorBrush x:Key="Muted" Color="#626973"/>
+    <SolidColorBrush x:Key="Page" Color="#FAF9FC"/><SolidColorBrush x:Key="Surface" Color="White"/>
+    <SolidColorBrush x:Key="Soft" Color="#F1EEF8"/><SolidColorBrush x:Key="Line" Color="#DDD9E6"/>
+    <SolidColorBrush x:Key="Tint" Color="#EEE8FF"/><SolidColorBrush x:Key="Accent" Color="#6745DF"/>
+    <SolidColorBrush x:Key="Action" Color="#643BDD"/><SolidColorBrush x:Key="OnAction" Color="White"/>
+    <Style x:Key="NavLink" TargetType="Button">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#424953"/>
+      <Setter Property="Padding" Value="13,12"/><Setter Property="FontSize" Value="14"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Grid Background="{TemplateBinding Background}"><ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+          <Border Name="Rule" Background="#6745DF" Height="3" Width="18" Visibility="Hidden" VerticalAlignment="Bottom" Margin="0,0,0,6"/>
+        </Grid><ControlTemplate.Triggers>
+          <Trigger Property="Tag" Value="active"><Setter TargetName="Rule" Property="Visibility" Value="Visible"/><Setter Property="FontWeight" Value="Bold"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#5431BB"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rule" Property="Visibility" Value="Visible"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+  <Grid x:Name="Root" ClipToBounds="True">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid x:Name="NavigationBar" Background="#FAF9FC" Height="57" MouseLeftButtonDown="DragBar">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Button x:Name="Brand" AutomationProperties.AutomationId="NavHome" AutomationProperties.Name="映集首页" Click="HomeClick" Style="{StaticResource NavLink}" Padding="24,4,20,4">
+        <StackPanel Orientation="Horizontal">
+          <Viewbox Width="34" Height="27" Margin="0,0,9,0">
+            <Canvas Width="40" Height="30">
+              <Path Fill="#DDD6FC" Stroke="#A694E5" StrokeThickness="1.2" Data="M17,4 L37,6 35,26 14,24 Z"/>
+              <Path Fill="#7047ED" Data="F0 M2,5 L24,2 27,24 5,27 Z M8,9 A2.5,2.5 0 1 0 13,9 A2.5,2.5 0 1 0 8,9 Z M17,7 L21,6.5 21.5,10.5 17.5,11 Z"/>
+            </Canvas>
+          </Viewbox>
+          <TextBlock Text="映集" FontWeight="Bold" FontSize="21" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <StackPanel Grid.Column="1" Orientation="Horizontal">
+        <Button x:Name="AnimeNav" AutomationProperties.AutomationId="NavTheater" Content="番剧" Click="AnimeClick" Style="{StaticResource NavLink}"/>
+        <Button x:Name="NovelNav" AutomationProperties.AutomationId="NavReader" Content="文库" Click="ReaderClick" Style="{StaticResource NavLink}"/>
+        <Button x:Name="GalleryNav" AutomationProperties.AutomationId="NavGallery" Content="画集" Click="GalleryClick" Style="{StaticResource NavLink}"/>
+        <Button x:Name="MusicNav" AutomationProperties.AutomationId="NavMusic" Content="原声" Click="MusicClick" Style="{StaticResource NavLink}"/>
+      </StackPanel>
+      <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,7,0">
+        <Button AutomationProperties.AutomationId="SearchButton" ToolTip="搜索藏馆 (Ctrl+K)" AutomationProperties.Name="搜索藏馆" Style="{StaticResource NavLink}" Click="SearchClick" Padding="9,8"><StackPanel Orientation="Horizontal"><Path Width="17" Height="17" Stretch="Uniform" Stroke="#343C47" StrokeThickness="1.6" Data="M 13 8 A 5 5 0 1 1 3 8 A 5 5 0 0 1 13 8 M 12 12 L 16 16"/><TextBlock Text="Ctrl K" FontFamily="Consolas" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel></Button>
+        <Button x:Name="PathsNav" AutomationProperties.AutomationId="NavPaths" Content="设置" Click="PathsClick" Style="{StaticResource NavLink}"/>
+        <Border Width="1" Height="16" Background="#D6D6D1" Margin="5,0"/>
+        <Button Style="{StaticResource NavLink}" Padding="11,8" AutomationProperties.Name="最小化" Click="MinClick"><Path Stroke="#333C47" Data="M 0 6 L 10 6"/></Button>
+        <Button Style="{StaticResource NavLink}" Padding="11,8" AutomationProperties.Name="最大化或还原" Click="MaxClick"><Rectangle Width="10" Height="9" Stroke="#333C47"/></Button>
+        <Button Style="{StaticResource NavLink}" Padding="11,8" AutomationProperties.Name="关闭窗口" Click="CloseClick"><Path Stroke="#333C47" Data="M 0 0 L 10 10 M 10 0 L 0 10"/></Button>
+      </StackPanel>
+    </Grid>
+    <ContentControl x:Name="Stage" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    <ContentControl x:Name="MiniHost" Grid.Row="2" HorizontalContentAlignment="Right" Background="#FAF9FC"/>
+    <Border x:Name="Notice" Grid.Row="1" Background="#F21D2630" CornerRadius="8" Padding="15,10" Margin="20" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed" MaxWidth="520">
+      <StackPanel Orientation="Horizontal"><TextBlock x:Name="NoticeText" AutomationProperties.AutomationId="StudioNotice" Foreground="White" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="340"/><Button x:Name="NoticeAction" Margin="12,0,0,0" Background="#F1F0EA" Foreground="#212630" Visibility="Collapsed" Click="NoticeClick"/></StackPanel>
+    </Border>
+    <Grid x:Name="SearchLayer" Background="#960D141F" Grid.RowSpan="3" Visibility="Collapsed" MouseLeftButtonDown="SearchBackdrop">
+      <Border Width="620" MaxHeight="510" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,64,0,8" Background="#FEFDFE" CornerRadius="12" Padding="17" BorderBrush="#DFDBE6" BorderThickness="1">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="38"/><ColumnDefinition/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+            <Path HorizontalAlignment="Center" VerticalAlignment="Center" Width="19" Height="19" Stretch="Uniform" Stroke="#252132" StrokeThickness="1.7" Data="M14,8 A6,6 0 1 1 2,8 A6,6 0 0 1 14,8 M12,12 L18,18"/>
+            <TextBox Grid.Column="1" x:Name="SearchBox" AutomationProperties.AutomationId="SearchBox" AutomationProperties.Name="输入作品或媒体名称" ToolTip="输入片名、分集、书名或曲名" FontSize="18" Padding="8" TextChanged="QueryChanged" KeyDown="SearchKeys"/>
+            <Button Grid.Column="2" Content="×" Style="{StaticResource NavLink}" Click="DismissSearch" AutomationProperties.Name="关闭搜索" Padding="8,2"/>
+          </Grid>
+          <TextBlock DockPanel.Dock="Bottom" Text="↑ ↓ 选择　 Enter 打开　 Esc 返回" Foreground="#625E6E" Margin="8,12,0,0" FontSize="12"/>
+          <Grid>
+            <ListBox x:Name="SearchList" AutomationProperties.AutomationId="SearchResults" BorderThickness="0" Background="Transparent" MinHeight="72" MouseLeftButtonUp="SearchHit" KeyDown="SearchKeys" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" Background="Transparent" CornerRadius="5" Padding="8,6" Margin="0,1"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#EDE7FD"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="#A6000000"/><Setter TargetName="Row" Property="BorderThickness" Value="0,0,0,1"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+              <ListBox.ItemTemplate><DataTemplate><Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition Width="58"/><ColumnDefinition/><ColumnDefinition Width="24"/></Grid.ColumnDefinitions>
+                <Border Background="#E6E1F2" Width="58" Height="32" CornerRadius="3" ClipToBounds="True"><Grid><TextBlock Text="{Binding Initial}" Foreground="#655887" HorizontalAlignment="Center" VerticalAlignment="Center"/><Image Source="{Binding Preview}" Stretch="UniformToFill"/></Grid></Border>
+                <TextBlock Grid.Column="1" Text="{Binding Kind}" Foreground="#61527F" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="12"/>
+                <TextBlock Grid.Column="2" Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="15"/>
+                <TextBlock Grid.Column="3" Text="›" Foreground="#584570" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="22"/>
+              </Grid></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="NoSearchHits" Text="没有匹配的作品" Foreground="#6B6575" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+          </Grid>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

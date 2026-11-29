@@ -27,6 +27,7 @@
 | 改动 | 最小验证与证据 |
 | --- | --- |
 | 文档、入口、业务索引 | 运行索引工具的 `-Check`，用相关编号实际读取一次，核对指向的源码符号或脚本。 |
+| 包号、责任路径、设计版本或页面修订 | 运行[分包校验](tools/packages.ps1)。修改校验逻辑时同时运行[分包正反例](tools/test-packages.ps1)，交付发布包时加 `-RequireOutputs`。 |
 | C#、XAML、资源、项目或构建参数 | 用下列发布命令构建。产物写入 `dist/`，记录退出码。 |
 | 可见交互、素材装载、设置恢复 | 构建后在可交互的 Windows 桌面运行界面回归。从相关业务章节补验新增或改变的场景。 |
 | 数据格式或兼容性 | 在 `PRISMSHELF_DATA` 隔离目录用旧数据和空目录分别验证读取、保存和重启。涉及写入失败时也验证恢复路径。 |
@@ -35,10 +36,12 @@
 # 从仓库根目录按验证范围选择命令
 powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\business.ps1 -Check
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-ui.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-studio.ps1
 ```
 
-界面回归使用隔离的个人数据目录，运行结果位于 `verify/runs/`。记录实际运行的检查、结果及未覆盖的场景。自动化需要发布产物、可交互桌面和可用的工作台画廊。滚动与焦点场景会用到第 43 张作品。环境不足时标明缺少的条件及已完成的验证。[构建入口](../build.ps1) · [界面回归](../verify/verify-ui.ps1)
+V003 默认使用[私人藏馆桌面验收](../verify/verify-studio.ps1)。脚本启动本版发布物，使用隔离目录，生成当前版本的运行截图。交付时记录发布路径、退出码与证据位置。[构建入口](../build.ps1) · [V003 实机证据](../verify/evidence/V003-cel/R001/README.md)
+
+涉及经典模式行为的改动或用户指定的兼容性任务，可运行[经典模式专项回归](../verify/verify-ui.ps1)。该脚本进入 `--classic` 对应界面，依赖工作台画廊，滚动与焦点用例需要至少 43 张作品。
 
 ## 交付前核对
 

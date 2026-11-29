@@ -1,0 +1,23 @@
+<UserControl x:Class="PrismShelf.Features.Reading.MiniPlayer"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="StudioMiniPlayer" AutomationProperties.Name="伴读播放器"
+             Loaded="OnLoaded" Unloaded="OnUnloaded" HorizontalAlignment="Right" Visibility="Collapsed">
+  <UserControl.Resources><ResourceDictionary Source="ShelfStyles.xaml"/></UserControl.Resources>
+  <Border CornerRadius="9" BorderBrush="{StaticResource ShelfLine}" BorderThickness="1" Padding="6" Background="#FFFCFB" Height="54">
+    <StackPanel Orientation="Horizontal">
+      <Grid Width="40" Height="40" Background="{StaticResource ShelfLavender}">
+        <TextBlock Text="♪" FontSize="21" Foreground="{StaticResource ShelfAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <Image x:Name="Art" Stretch="UniformToFill"/>
+      </Grid>
+      <Button Style="{StaticResource ShelfQuiet}" Click="OpenMusic" AutomationProperties.AutomationId="MiniOpenMusic" ToolTip="进入原声">
+        <StackPanel Width="125">
+          <TextBlock x:Name="Song" FontWeight="SemiBold" Foreground="{StaticResource ShelfInk}" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="伴读 · 进入原声 ›" Style="{StaticResource ShelfSmall}"/>
+        </StackPanel>
+      </Button>
+      <Button Content="Ⅱ" FontWeight="Bold" Click="Pause" AutomationProperties.AutomationId="MiniPause" AutomationProperties.Name="暂停伴读" ToolTip="暂停伴读" Style="{StaticResource ShelfQuiet}"/>
+      <Slider x:Name="Gain" Width="68" Margin="5,0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Style="{StaticResource ShelfSlider}" IsMoveToPointEnabled="True" AutomationProperties.Name="伴读音量" ValueChanged="ChangeVolume"/>
+    </StackPanel>
+  </Border>
+</UserControl>

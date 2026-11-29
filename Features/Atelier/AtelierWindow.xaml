@@ -1,0 +1,822 @@
+<Window x:Class="PrismShelf.Atelier.AtelierWindow"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:local="clr-namespace:PrismShelf.Atelier"
+  Title="映集 · 私人艺术藏馆" AutomationProperties.AutomationId="AtelierWindow"
+  Icon="/Assets/SakuraGallery.ico"
+  Width="1360" Height="860" MinWidth="960" MinHeight="620"
+  WindowStartupLocation="CenterScreen"
+  Background="#0B0F1A" Foreground="#F3F6FD"
+  FontFamily="Microsoft YaHei UI, Segoe UI" WindowStyle="None">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"/>
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <SolidColorBrush x:Key="CanvasBg" Color="#0B0F1A"/>
+    <SolidColorBrush x:Key="RailBg" Color="#EE0E1424"/>
+    <SolidColorBrush x:Key="CardBg" Color="#131B2E"/>
+    <SolidColorBrush x:Key="CardSoftBg" Color="#1A243C"/>
+    <SolidColorBrush x:Key="Hairline" Color="#24FFFFFF"/>
+    <SolidColorBrush x:Key="InkPrimary" Color="#F3F6FD"/>
+    <SolidColorBrush x:Key="InkSecondary" Color="#C4D0E3"/>
+    <SolidColorBrush x:Key="InkMuted" Color="#7D8CA6"/>
+    <SolidColorBrush x:Key="HoverSurface" Color="#1CFFFFFF"/>
+    <SolidColorBrush x:Key="PillStripBg" Color="#121A2D"/>
+    <SolidColorBrush x:Key="InputBg" Color="#131B2E"/>
+    <SolidColorBrush x:Key="DrawerBg" Color="#F5101624"/>
+
+    <SolidColorBrush x:Key="SkyCyan" Color="#38BDF8"/>
+    <SolidColorBrush x:Key="SkyBlue" Color="#2D74DA"/>
+    <SolidColorBrush x:Key="SakuraPink" Color="#FB7299"/>
+    <SolidColorBrush x:Key="CelViolet" Color="#8B74FF"/>
+
+    <LinearGradientBrush x:Key="PrismBrush" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#38BDF8" Offset="0"/>
+      <GradientStop Color="#7C6FFF" Offset="0.52"/>
+      <GradientStop Color="#FB7299" Offset="1"/>
+    </LinearGradientBrush>
+
+    <Style x:Key="BareButton" TargetType="Button">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <ContentPresenter/>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="14,8"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource CardSoftBg}"/>
+                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource SkyCyan}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="PrismPrimaryButton" TargetType="Button">
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="{StaticResource PrismBrush}"/>
+      <Setter Property="Padding" Value="18,9"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Box" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Box" Property="Opacity" Value="0.88"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="RouteTabButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="14,7"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Pill" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource HoverSurface}"/>
+                <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+              </Trigger>
+              <Trigger Property="Tag" Value="active">
+                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource CardBg}"/>
+                <Setter TargetName="Pill" Property="BorderBrush" Value="{StaticResource PrismBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="SegmentChipButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
+      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Chip" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource SkyCyan}"/>
+                <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+              </Trigger>
+              <Trigger Property="Tag" Value="active">
+                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource CardSoftBg}"/>
+                <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource SkyCyan}"/>
+                <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="RailActionButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Width" Value="54"/>
+      <Setter Property="Height" Value="50"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border x:Name="ActiveBar" Width="3" Height="22" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{StaticResource PrismBrush}" Visibility="Collapsed"/>
+              <Border x:Name="Box" Margin="6,2" CornerRadius="12" Background="{TemplateBinding Background}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource HoverSurface}"/>
+                <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+              </Trigger>
+              <Trigger Property="Tag" Value="active">
+                <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource CardSoftBg}"/>
+                <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="GhostIconButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Hit" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Hit" Property="Background" Value="{DynamicResource HoverSurface}"/>
+                <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="TextBox">
+      <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+      <Setter Property="Background" Value="{DynamicResource InputBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CaretBrush" Value="{StaticResource SkyCyan}"/>
+      <Setter Property="SelectionBrush" Value="{StaticResource SkyCyan}"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10">
+              <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Field" Property="BorderBrush" Value="{StaticResource SkyCyan}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="QuietScrollPage" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RepeatButton">
+            <Border Background="Transparent"/>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="7"/>
+      <Setter Property="MinHeight" Value="12"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent">
+              <Track x:Name="PART_Track" IsDirectionReversed="True">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Style="{StaticResource QuietScrollPage}" Command="ScrollBar.PageUpCommand"/>
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb>
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="Bar" Background="{DynamicResource InkMuted}" Opacity="0.32" CornerRadius="3" Margin="1.5"/>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bar" Property="Opacity" Value="0.65"/>
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Style="{StaticResource QuietScrollPage}" Command="ScrollBar.PageDownCommand"/>
+                </Track.IncreaseRepeatButton>
+              </Track>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="Orientation" Value="Horizontal">
+                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+                <Setter Property="Height" Value="4"/>
+                <Setter Property="Opacity" Value="0.65"/>
+                <Setter Property="Width" Value="Auto"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="AtelierFlowList" TargetType="ListBox">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+      <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+      <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+      <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel"/>
+      <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard"/>
+      <Setter Property="ItemContainerStyle">
+        <Setter.Value>
+          <Style TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                  <ContentPresenter/>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+          </Style>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <DataTemplate DataType="{x:Type local:TilesItem}">
+      <Grid Height="{Binding Height}" Margin="{Binding SideMargin}">
+        <ItemsControl ItemsSource="{Binding Tiles}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <Canvas/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemContainerStyle>
+            <Style TargetType="ContentPresenter">
+              <Setter Property="Canvas.Left" Value="{Binding Left}"/>
+              <Setter Property="Canvas.Top" Value="{Binding Top}"/>
+              <Setter Property="Width" Value="{Binding Width}"/>
+              <Setter Property="Height" Value="{Binding Height}"/>
+            </Style>
+          </ItemsControl.ItemContainerStyle>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <local:PieceTile Slot="{Binding}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:WallMoreItem}">
+      <Grid Height="{Binding Height}" Margin="{Binding SideMargin}">
+        <Button Content="{Binding Label}" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,10" Click="LoadMoreClick"/>
+      </Grid>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid x:Name="Root" Background="{DynamicResource CanvasBg}" ClipToBounds="True">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="74"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <Border Grid.Column="0" Background="{DynamicResource RailBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="0,14,0,14">
+        <Button DockPanel.Dock="Top" Style="{StaticResource BareButton}" HorizontalAlignment="Center" Margin="0,2,0,18" Click="BrandClick" ToolTip="回到展厅顶部">
+          <StackPanel HorizontalAlignment="Center">
+            <Border Width="40" Height="40" CornerRadius="12" Background="{DynamicResource CardSoftBg}" BorderBrush="{StaticResource PrismBrush}" BorderThickness="1.3">
+              <Path x:Name="RailBrandIcon" Width="22" Height="22" Stretch="Uniform" Stroke="{DynamicResource InkPrimary}" StrokeThickness="1.7"/>
+            </Border>
+            <TextBlock Text="映集" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+          </StackPanel>
+        </Button>
+
+        <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
+          <Button x:Name="ThemeToggleBtn" AutomationProperties.AutomationId="AtelierThemeToggle" Style="{StaticResource RailActionButton}" Click="ThemeToggleClick" ToolTip="切换星夜 / 晴空外观" Margin="0,0,0,4">
+            <StackPanel HorizontalAlignment="Center">
+              <Path x:Name="RailThemeIcon" Width="17" Height="17" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"/>
+              <TextBlock x:Name="RailThemeLabel" Text="晴空" FontSize="10" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="ShuffleRailBtn" AutomationProperties.AutomationId="AtelierShuffleRail" Style="{StaticResource RailActionButton}" Click="ShuffleClick" ToolTip="随机换展" Margin="0,0,0,4">
+            <StackPanel HorizontalAlignment="Center">
+              <Path x:Name="RailShuffleIcon" Width="17" Height="17" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"/>
+              <TextBlock Text="换展" FontSize="10" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="DrawerRailBtn" AutomationProperties.AutomationId="AtelierDrawerButton" Style="{StaticResource RailActionButton}" Click="OpenDrawerClick" ToolTip="收藏空间与图库配置 (Ctrl+O)">
+            <StackPanel HorizontalAlignment="Center">
+              <Path x:Name="RailFolderIcon" Width="17" Height="17" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"/>
+              <TextBlock Text="空间" FontSize="10" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center">
+          <Button x:Name="RailGalleryBtn" Tag="active" Style="{StaticResource RailActionButton}" Click="BrandClick" Margin="0,0,0,6">
+            <StackPanel HorizontalAlignment="Center">
+              <Path x:Name="RailGalleryIcon" Width="18" Height="18" Stretch="Uniform" Stroke="{StaticResource SkyCyan}" StrokeThickness="1.7"/>
+              <TextBlock Text="画集" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+          </Button>
+          <Button Style="{StaticResource RailActionButton}" Click="OpenDrawerClick" ToolTip="番剧馆（即将接入）" Margin="0,0,0,6">
+            <StackPanel HorizontalAlignment="Center">
+              <Path x:Name="RailAnimeIcon" Width="17" Height="17" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
+              <TextBlock Text="番剧" FontSize="10" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+          </Button>
+          <Button Style="{StaticResource RailActionButton}" Click="OpenDrawerClick" ToolTip="轻小说文库（即将接入）" Margin="0,0,0,6">
+            <StackPanel HorizontalAlignment="Center">
+              <Path x:Name="RailNovelIcon" Width="17" Height="17" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
+              <TextBlock Text="文库" FontSize="10" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+          </Button>
+          <Button Style="{StaticResource RailActionButton}" Click="OpenDrawerClick" ToolTip="原声唱片馆（即将接入）">
+            <StackPanel HorizontalAlignment="Center">
+              <Path x:Name="RailMusicIcon" Width="17" Height="17" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
+              <TextBlock Text="原声" FontSize="10" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Column="1" ClipToBounds="True">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="58"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+
+      <Grid Grid.RowSpan="2" Height="420" VerticalAlignment="Top" IsHitTestVisible="False" ClipToBounds="True">
+        <Grid.OpacityMask>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#FF000000" Offset="0"/>
+            <GradientStop Color="#88000000" Offset="0.55"/>
+            <GradientStop Color="#00000000" Offset="1"/>
+          </LinearGradientBrush>
+        </Grid.OpacityMask>
+        <Image x:Name="AmbientImage" Stretch="UniformToFill" Opacity="0.28">
+          <Image.Effect>
+            <BlurEffect Radius="54"/>
+          </Image.Effect>
+        </Image>
+      </Grid>
+
+      <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="DragBar">
+        <DockPanel Margin="26,0,12,0" VerticalAlignment="Center">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Grid Width="228" Margin="0,0,10,0">
+              <TextBox x:Name="SearchBox" AutomationProperties.AutomationId="AtelierSearchBox" AutomationProperties.Name="搜索画集、画师或标签" Padding="32,7,26,7" TextChanged="SearchChanged"/>
+              <Path x:Name="TopSearchIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.6" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False"/>
+              <TextBlock x:Name="SearchHint" Text="搜画集 / 画师 / 标签…" FontSize="12" Foreground="{DynamicResource InkMuted}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="33,0,26,0"/>
+              <Button x:Name="SearchClearBtn" Style="{StaticResource BareButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0" Visibility="Collapsed" Click="SearchClearClick">
+                <Path x:Name="SearchClearIcon" Width="10" Height="10" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.7"/>
+              </Button>
+            </Grid>
+            <Button Style="{StaticResource GhostIconButton}" AutomationProperties.Name="最小化" Click="MinClick">
+              <Path x:Name="WinMinIcon" Width="12" Height="12" Stretch="Uniform" Stroke="{DynamicResource InkSecondary}" StrokeThickness="1.5"/>
+            </Button>
+            <Button Style="{StaticResource GhostIconButton}" AutomationProperties.Name="最大化或还原" Click="MaxClick">
+              <Path x:Name="WinMaxIcon" Width="11" Height="11" Stretch="Uniform" Stroke="{DynamicResource InkSecondary}" StrokeThickness="1.5"/>
+            </Button>
+            <Button Style="{StaticResource GhostIconButton}" AutomationProperties.Name="关闭" Click="CloseWindowClick">
+              <Path x:Name="WinCloseIcon" Width="11" Height="11" Stretch="Uniform" Stroke="{DynamicResource InkSecondary}" StrokeThickness="1.5"/>
+            </Button>
+          </StackPanel>
+
+          <Border Background="{DynamicResource PillStripBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="4" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="RouteExhibitionBtn" AutomationProperties.AutomationId="RouteExhibition" Tag="active" Style="{StaticResource RouteTabButton}" Click="RouteExhibitionClick">
+                <StackPanel Orientation="Horizontal">
+                  <Path x:Name="TabExhibitionIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource SkyCyan}" Fill="{StaticResource SkyCyan}" StrokeThickness="1.2"/>
+                  <TextBlock Text="展厅" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="RouteCollectionsBtn" AutomationProperties.AutomationId="RouteCollections" Style="{StaticResource RouteTabButton}" Click="RouteCollectionsClick" Margin="2,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                  <Path x:Name="TabCollectionsIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
+                  <TextBlock Text="典藏目录" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="RouteFavoritesBtn" AutomationProperties.AutomationId="RouteFavorites" Style="{StaticResource RouteTabButton}" Click="RouteFavoritesClick" Margin="2,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                  <Path x:Name="TabFavoritesIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource SakuraPink}" Fill="{StaticResource SakuraPink}" StrokeThickness="1.3"/>
+                  <TextBlock Text="我的收藏" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                  <Border Background="#2DFB7299" CornerRadius="7" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="FavCountText" Text="0" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SakuraPink}"/>
+                  </Border>
+                </StackPanel>
+              </Button>
+              <Button x:Name="RouteExploreBtn" AutomationProperties.AutomationId="RouteExplore" Style="{StaticResource RouteTabButton}" Click="RouteExploreClick" Margin="2,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                  <Path x:Name="TabExploreIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
+                  <TextBlock Text="灵感探索" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+        </DockPanel>
+      </Grid>
+
+      <Grid Grid.Row="1" x:Name="RouteHost">
+        <!-- 路由 1：展厅（多主题视觉艺术墙 + 精选舞台） -->
+        <ListBox x:Name="ExhibitionList" AutomationProperties.AutomationId="AtelierExhibitionList" Style="{StaticResource AtelierFlowList}">
+          <ListBox.Resources>
+            <DataTemplate DataType="{x:Type local:HeroFlowItem}">
+              <Grid Height="{Binding Height}" Margin="{Binding SideMargin}">
+                <local:AtelierHero x:Name="HeroControl" Item="{Binding}" SlideChanged="HeroSlideChanged" Margin="0,6,0,18"/>
+              </Grid>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:ThemeStripItem}">
+              <StackPanel Margin="{Binding SideMargin}">
+                <DockPanel Margin="0,4,0,12">
+                  <TextBlock DockPanel.Dock="Right" Text="点击卡片切换展墙视觉主题" FontSize="12" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource PrismBrush}" Margin="0,0,10,0"/>
+                    <TextBlock Text="策展主题" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+                  </StackPanel>
+                </DockPanel>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Padding="0,0,0,8">
+                  <ItemsControl ItemsSource="{Binding Cards}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal"/>
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button AutomationProperties.AutomationId="{Binding AutomationId}" Tag="{Binding Id}" Style="{StaticResource BareButton}" Click="ThemeCardClick" Margin="0,0,12,0">
+                          <local:AtelierThemeCard ThemeData="{Binding}" IsSelected="{Binding IsSelected}"/>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </StackPanel>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:WallToolbarItem}">
+              <DockPanel Height="{Binding Height}" Margin="{Binding SideMargin}">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                  <Button AutomationProperties.AutomationId="WallModeBento" Tag="{Binding BentoTag}" Style="{StaticResource SegmentChipButton}" Content="交错画框墙" Click="WallModeBentoClick"/>
+                  <Button AutomationProperties.AutomationId="WallModeCel" Tag="{Binding CelTag}" Style="{StaticResource SegmentChipButton}" Content="斜切透卡墙" Click="WallModeCelClick" Margin="6,0,0,0"/>
+                  <Button AutomationProperties.AutomationId="AtelierShuffleBtn" Content="随机换展" Style="{StaticResource SegmentChipButton}" Click="ShuffleClick" Margin="10,0,0,0"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource SkyCyan}" Margin="0,0,10,0"/>
+                  <TextBlock Text="{Binding Title}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
+                  <Border Background="{DynamicResource CardSoftBg}" CornerRadius="8" Padding="8,2" Margin="10,0,10,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding CountText}" FontSize="11.5" Foreground="{StaticResource SkyCyan}" FontWeight="SemiBold"/>
+                  </Border>
+                  <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.Resources>
+        </ListBox>
+
+        <!-- 路由 2：典藏目录（78 个画集系列拼贴与详情钻取） -->
+        <Grid x:Name="CollectionsView" Visibility="Collapsed">
+          <Grid x:Name="CollectionsGridHost">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <DockPanel Grid.Row="0" Margin="26,10,26,16">
+              <StackPanel DockPanel.Dock="Right" x:Name="CollectionKindsPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
+              <StackPanel>
+                <TextBlock Text="典藏目录" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+                <TextBlock x:Name="CollectionsSummaryText" FontSize="12.5" Foreground="{DynamicResource InkMuted}" Margin="0,4,0,0"/>
+              </StackPanel>
+            </DockPanel>
+            <ListBox Grid.Row="1" x:Name="CollectionsList" AutomationProperties.AutomationId="AtelierCollectionsList" Style="{StaticResource AtelierFlowList}">
+              <ListBox.Resources>
+                <DataTemplate DataType="{x:Type local:CollectionRowItem}">
+                  <Grid Margin="{Binding SideMargin}">
+                    <ItemsControl ItemsSource="{Binding Cards}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <UniformGrid Columns="{Binding Columns}"/>
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button AutomationProperties.AutomationId="CollectionCard" Tag="{Binding Chapter}" Style="{StaticResource BareButton}" Click="CollectionCardClick" Margin="0,0,14,16">
+                            <local:AtelierCollectionCard Model="{Binding}"/>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.Resources>
+            </ListBox>
+          </Grid>
+
+          <Grid x:Name="CollectionDetailHost" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Margin="26,8,26,16" Padding="20,16" CornerRadius="14" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="立即鉴赏" Style="{StaticResource PrismPrimaryButton}" VerticalAlignment="Center" Click="DetailOpenFirstClick"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Button x:Name="CollectionBackBtn" AutomationProperties.AutomationId="CollectionBackBtn" Style="{StaticResource SegmentChipButton}" Click="CollectionBackClick" Margin="0,0,18,0">
+                    <StackPanel Orientation="Horizontal">
+                      <Path x:Name="DetailBackIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource InkPrimary}" StrokeThickness="1.7"/>
+                      <TextBlock Text="返回目录" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <StackPanel>
+                    <TextBlock x:Name="DetailEyebrow" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource SkyCyan}"/>
+                    <TextBlock x:Name="DetailTitle" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" Margin="0,2,0,2"/>
+                    <TextBlock x:Name="DetailByline" FontSize="12" Foreground="{DynamicResource InkMuted}"/>
+                  </StackPanel>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <ListBox Grid.Row="1" x:Name="CollectionDetailList" Style="{StaticResource AtelierFlowList}"/>
+          </Grid>
+        </Grid>
+
+        <!-- 路由 3：我的收藏（自定义个人展架） -->
+        <Grid x:Name="FavoritesView" Visibility="Collapsed">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <DockPanel Grid.Row="0" Margin="26,10,26,16">
+            <StackPanel DockPanel.Dock="Right" x:Name="ShelfTabsPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
+            <StackPanel>
+              <TextBlock Text="我的珍藏展架" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+              <TextBlock x:Name="FavoritesSummaryText" FontSize="12.5" Foreground="{DynamicResource InkMuted}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </DockPanel>
+          <ListBox Grid.Row="1" x:Name="FavoritesList" AutomationProperties.AutomationId="AtelierFavoritesList" Style="{StaticResource AtelierFlowList}"/>
+          <StackPanel x:Name="FavoritesEmpty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
+            <TextBlock Text="当前展架尚无收藏作品" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" HorizontalAlignment="Center"/>
+            <TextBlock Text="悬停任意画片点击右上角红心，或在鉴赏层选择所属展架" FontSize="13" Foreground="{DynamicResource InkMuted}" Margin="0,8,0,16" HorizontalAlignment="Center"/>
+            <Button Content="回到展厅挑选作品" Style="{StaticResource PrismPrimaryButton}" HorizontalAlignment="Center" Click="RouteExhibitionClick"/>
+          </StackPanel>
+        </Grid>
+
+        <!-- 路由 4：灵感探索（画师索引 + 标签云 + 实时过滤艺术墙） -->
+        <Grid x:Name="ExploreView" Visibility="Collapsed">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <DockPanel Grid.Row="0" Margin="26,10,26,10">
+            <Button x:Name="ExploreResetBtn" DockPanel.Dock="Right" Content="重置探索筛选" Style="{StaticResource SegmentChipButton}" Visibility="Collapsed" VerticalAlignment="Center" Click="ExploreResetClick"/>
+            <StackPanel>
+              <TextBlock Text="灵感探索" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+              <TextBlock x:Name="ExploreSummaryText" FontSize="12.5" Foreground="{DynamicResource InkMuted}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </DockPanel>
+          <ListBox Grid.Row="1" x:Name="ExploreList" AutomationProperties.AutomationId="AtelierExploreList" Style="{StaticResource AtelierFlowList}">
+            <ListBox.Resources>
+              <DataTemplate DataType="{x:Type local:ExploreArtistsItem}">
+                <StackPanel Margin="{Binding SideMargin}">
+                  <TextBlock Text="画师索引" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource InkSecondary}" Margin="0,4,0,10"/>
+                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Padding="0,0,0,8">
+                    <ItemsControl ItemsSource="{Binding Artists}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button AutomationProperties.AutomationId="ArtistCard" Tag="{Binding ActiveTag}" Style="{StaticResource SegmentChipButton}" Padding="10,8" Margin="0,0,10,0" Click="ArtistChipClick">
+                            <StackPanel Orientation="Horizontal">
+                              <local:AtelierArtistAvatar Artist="{Binding Avatar}" Width="34" Height="34"/>
+                              <StackPanel Margin="10,0,4,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}"/>
+                                <TextBlock Text="{Binding CountLabel}" FontSize="11" Foreground="{DynamicResource InkMuted}"/>
+                              </StackPanel>
+                            </StackPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </StackPanel>
+              </DataTemplate>
+              <DataTemplate DataType="{x:Type local:ExploreTagsItem}">
+                <StackPanel Margin="{Binding SideMargin}">
+                  <TextBlock Text="视觉标签星图" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource InkSecondary}" Margin="0,8,0,10"/>
+                  <ItemsControl ItemsSource="{Binding Tags}" Margin="0,0,0,14">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel/>
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button AutomationProperties.AutomationId="{Binding AutomationId}" Content="{Binding Display}" Tag="{Binding ActiveTag}" Style="{StaticResource SegmentChipButton}" Margin="0,0,8,8" Click="ExploreTagClick"/>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.Resources>
+          </ListBox>
+        </Grid>
+
+        <!-- 空状态 -->
+        <Grid x:Name="EmptyStage" AutomationProperties.AutomationId="AtelierEmpty" Background="{DynamicResource CanvasBg}" Visibility="Collapsed">
+          <Grid MaxWidth="1040" Margin="48,28" VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.15*"/>
+              <ColumnDefinition Width="0.85*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" CornerRadius="16" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" ClipToBounds="True" Height="440" Background="#0D1220">
+              <Grid>
+                <Image Source="pack://application:,,,/Assets/Frames/rain-2.jpg" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <Border Height="110" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                      <GradientStop Color="#00070C16" Offset="0"/>
+                      <GradientStop Color="#CC070C16" Offset="1"/>
+                    </LinearGradientBrush>
+                  </Border.Background>
+                  <TextBlock Text="WINDOW OF MEMORIES　·　雨停之前" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="12.5" Foreground="#DCE8FA" VerticalAlignment="Bottom" Margin="20,0,20,18"/>
+                </Border>
+              </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="48,0,0,0" VerticalAlignment="Center">
+              <Border Width="28" Height="3" CornerRadius="2" Background="{StaticResource PrismBrush}" HorizontalAlignment="Left" Margin="0,0,0,14"/>
+              <TextBlock Text="尚无入册画作" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="34" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,14"/>
+              <TextBlock x:Name="EmptyBody" Text="选择一个本地图片目录或数据集。映集将以只读方式呈现，为你搭建专属的二次元艺术藏馆。" FontSize="14" LineHeight="24" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" MaxWidth="360"/>
+              <Button AutomationProperties.AutomationId="AtelierPickFolder" Content="选择图片目录" Style="{StaticResource PrismPrimaryButton}" HorizontalAlignment="Left" Margin="0,26,0,0" Click="PickFolderClick"/>
+            </StackPanel>
+          </Grid>
+        </Grid>
+
+        <Border x:Name="LoadingBanner" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="24,14">
+          <TextBlock x:Name="LoadingText" Text="正在唤醒藏馆图库…" FontSize="13.5" Foreground="{DynamicResource InkPrimary}"/>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <!-- 右侧收藏空间配置抽屉 -->
+    <Grid x:Name="DrawerOverlay" Grid.ColumnSpan="2" AutomationProperties.AutomationId="AtelierDrawer" Visibility="Collapsed" Opacity="0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="388"/>
+      </Grid.ColumnDefinitions>
+      <Border Grid.Column="0" Background="#5A060912" MouseLeftButtonDown="DrawerBackdropClick"/>
+      <Border Grid.Column="1" Background="{DynamicResource DrawerBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1,0,0,0" Padding="28,24">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,22">
+            <Button x:Name="DrawerCloseBtn" DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierDrawerClose" AutomationProperties.Name="关闭收藏空间" Style="{StaticResource GhostIconButton}" Click="CloseDrawerClick"/>
+            <StackPanel>
+              <TextBlock Text="COLLECTION WORKSPACE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SkyCyan}" Margin="0,0,0,2"/>
+              <TextBlock Text="收藏空间与图源" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+            </StackPanel>
+          </DockPanel>
+          <TextBlock DockPanel.Dock="Bottom" Text="本地图片目录全程只读；收藏展架、偏好与缩略缓存独立保存在个人数据目录。" FontSize="11.5" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" Margin="0,16,0,0"/>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <TextBlock Text="当前画集图源" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,8"/>
+              <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,12">
+                <StackPanel>
+                  <TextBlock x:Name="DrawerSourceName" Text="尚未选择目录" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,4"/>
+                  <TextBlock x:Name="DrawerSourcePath" Text="请选择本地图片文件夹" FontSize="12" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+              <Grid Margin="0,0,0,24">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="10"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Button Grid.Column="0" AutomationProperties.AutomationId="AtelierDrawerPick" Content="选择图片目录" Style="{StaticResource PrismPrimaryButton}" Padding="14,9" Click="PickFolderClick"/>
+                <Button Grid.Column="2" AutomationProperties.AutomationId="AtelierDrawerRescan" Content="重新扫描" Padding="16,9" Click="RescanClick"/>
+              </Grid>
+
+              <Border Height="1" Background="{DynamicResource Hairline}" Margin="0,0,0,20"/>
+              <TextBlock Text="展品分级过滤" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,10"/>
+              <Grid Margin="0,0,0,24">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="8"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="RatingSafeBtn" AutomationProperties.AutomationId="AtelierRatingSafe" Grid.Column="0" Content="全年龄精选" Style="{StaticResource SegmentChipButton}" Padding="12,9" Click="RatingSafeClick"/>
+                <Button x:Name="RatingAllBtn" AutomationProperties.AutomationId="AtelierRatingAll" Grid.Column="2" Content="全部收录" Style="{StaticResource SegmentChipButton}" Padding="12,9" Click="RatingAllClick"/>
+              </Grid>
+
+              <Border Height="1" Background="{DynamicResource Hairline}" Margin="0,0,0,20"/>
+              <TextBlock Text="其余馆藏（规划中）" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,10"/>
+              <StackPanel>
+                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,8">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="敬请期待" FontSize="11.5" Foreground="{DynamicResource InkMuted}"/>
+                    <TextBlock Text="番剧放映馆" FontSize="13" Foreground="{DynamicResource InkSecondary}"/>
+                  </DockPanel>
+                </Border>
+                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,8">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="敬请期待" FontSize="11.5" Foreground="{DynamicResource InkMuted}"/>
+                    <TextBlock Text="轻小说文库" FontSize="13" Foreground="{DynamicResource InkSecondary}"/>
+                  </DockPanel>
+                </Border>
+                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" Padding="14,10">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="敬请期待" FontSize="11.5" Foreground="{DynamicResource InkMuted}"/>
+                    <TextBlock Text="原声唱片馆" FontSize="13" Foreground="{DynamicResource InkSecondary}"/>
+                  </DockPanel>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <local:AtelierLightbox x:Name="Lightbox" Grid.ColumnSpan="2"/>
+  </Grid>
+</Window>

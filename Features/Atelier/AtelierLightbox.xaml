@@ -1,0 +1,162 @@
+<UserControl x:Class="PrismShelf.Atelier.AtelierLightbox"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Background="#090C14" Opacity="0" Visibility="Collapsed" Focusable="True">
+  <UserControl.Resources>
+    <Style x:Key="DarkAction" TargetType="Button">
+      <Setter Property="Foreground" Value="#DCE6F5"/>
+      <Setter Property="Background" Value="#24FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#38FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Box" Property="Background" Value="#3CFFFFFF"/>
+                <Setter TargetName="Box" Property="BorderBrush" Value="#38BDF8"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+              <Trigger Property="Tag" Value="active">
+                <Setter TargetName="Box" Property="Background" Value="#4838BDF8"/>
+                <Setter TargetName="Box" Property="BorderBrush" Value="#38BDF8"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+              <Trigger Property="Tag" Value="fav">
+                <Setter TargetName="Box" Property="Background" Value="#40FB7299"/>
+                <Setter TargetName="Box" Property="BorderBrush" Value="#FB7299"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="DarkTagChip" TargetType="Button">
+      <Setter Property="Foreground" Value="#D2DDF0"/>
+      <Setter Property="Background" Value="#18FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#28FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="9,4"/>
+      <Setter Property="Margin" Value="0,0,6,6"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Chip" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Chip" Property="Background" Value="#3038BDF8"/>
+                <Setter TargetName="Chip" Property="BorderBrush" Value="#38BDF8"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="DarkGhost" TargetType="Button">
+      <Setter Property="Foreground" Value="#DCE6F5"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Hit" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="8">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Hit" Property="Background" Value="#26FFFFFF"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <Grid Grid.Column="0" Background="#090C14" MouseLeftButtonDown="CanvasMouseDown" MouseMove="CanvasMouseMove" MouseLeftButtonUp="CanvasMouseUp">
+      <ScrollViewer x:Name="PanScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" Background="Transparent">
+        <Grid x:Name="ImageHost" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Image x:Name="StageImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+        </Grid>
+      </ScrollViewer>
+      <Button x:Name="PrevBtn" AutomationProperties.AutomationId="AtelierLightboxPrev" AutomationProperties.Name="上一幅" Width="40" Height="54" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0" Background="#94090C14" BorderBrush="#33FFFFFF" BorderThickness="1" Style="{StaticResource DarkAction}" Padding="0" Click="PrevClick"/>
+      <Button x:Name="NextBtn" AutomationProperties.AutomationId="AtelierLightboxNext" AutomationProperties.Name="下一幅" Width="40" Height="54" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" Background="#94090C14" BorderBrush="#33FFFFFF" BorderThickness="1" Style="{StaticResource DarkAction}" Padding="0" Click="NextClick"/>
+      <Border VerticalAlignment="Top" Height="62" Padding="24,0,20,0">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#CC090C14" Offset="0"/>
+            <GradientStop Color="#00090C14" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.Background>
+        <DockPanel VerticalAlignment="Center">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="FavBtn" AutomationProperties.AutomationId="AtelierLightboxFav" Style="{StaticResource DarkAction}" Click="FavClick"/>
+            <Button x:Name="ZoomBtn" AutomationProperties.AutomationId="AtelierLightboxZoom" Style="{StaticResource DarkAction}" Margin="8,0,0,0" Click="ZoomClick"/>
+            <Button x:Name="InfoBtn" AutomationProperties.AutomationId="AtelierLightboxInfo" Style="{StaticResource DarkAction}" Margin="8,0,0,0" Click="InfoClick"/>
+            <Button x:Name="CloseBtn" AutomationProperties.AutomationId="AtelierLightboxClose" AutomationProperties.Name="关闭鉴赏" Margin="10,0,0,0" Style="{StaticResource DarkGhost}" Click="CloseClick"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock x:Name="HeaderNumeral" FontFamily="pack://application:,,,/Assets/Fonts/#Cormorant Garamond" FontSize="18" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <TextBlock x:Name="HeaderTitle" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="15" Foreground="White" TextTrimming="CharacterEllipsis" MaxWidth="460" VerticalAlignment="Center"/>
+            <TextBlock x:Name="HeaderCounter" FontFamily="pack://application:,,,/Assets/Fonts/#Cormorant Garamond" FontSize="15" Foreground="#9FB0C9" VerticalAlignment="Center" Margin="16,0,0,0"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+    </Grid>
+    <Border x:Name="InfoPanel" Grid.Column="1" Width="328" Background="#F0101624" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" Visibility="Collapsed" Padding="24">
+      <DockPanel>
+        <Button x:Name="RevealBtn" DockPanel.Dock="Bottom" AutomationProperties.AutomationId="AtelierLightboxReveal" Content="在资源管理器中定位" Style="{StaticResource DarkAction}" HorizontalAlignment="Stretch" Padding="14,10" Click="RevealClick"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,16">
+          <StackPanel>
+            <TextBlock x:Name="PanelEyebrow" FontFamily="pack://application:,,,/Assets/Fonts/#Cormorant Garamond" FontSize="12" Foreground="#38BDF8" Margin="0,0,0,6"/>
+            <TextBlock x:Name="PanelTitle" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="20" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" Margin="0,0,0,16"/>
+            <Border Height="1" Background="#1FFFFFFF" Margin="0,0,0,16"/>
+            <TextBlock Text="所属珍藏展架" FontSize="11" Foreground="#7E8FA8" Margin="0,0,0,8"/>
+            <StackPanel x:Name="ShelfBar" Orientation="Horizontal" Margin="0,0,0,16"/>
+            <TextBlock Text="画师" FontSize="11" Foreground="#7E8FA8" Margin="0,0,0,3"/>
+            <TextBlock x:Name="PanelAuthor" FontSize="14" Foreground="#EAF0F8" TextWrapping="Wrap" Margin="0,0,0,14"/>
+            <TextBlock Text="规格与文件" FontSize="11" Foreground="#7E8FA8" Margin="0,0,0,3"/>
+            <TextBlock x:Name="PanelSpecs" FontSize="13" Foreground="#DCE5F2" TextWrapping="Wrap" Margin="0,0,0,14"/>
+            <StackPanel x:Name="ScoreSection" Margin="0,0,0,14">
+              <TextBlock Text="收录评分" FontSize="11" Foreground="#7E8FA8" Margin="0,0,0,3"/>
+              <TextBlock x:Name="PanelScore" FontFamily="pack://application:,,,/Assets/Fonts/#Cormorant Garamond" FontSize="20" Foreground="#FFFFFF"/>
+            </StackPanel>
+            <StackPanel x:Name="TagsSection">
+              <TextBlock Text="标签（点击探索同类）" FontSize="11" Foreground="#7E8FA8" Margin="0,0,0,8"/>
+              <ItemsControl x:Name="TagList">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Content="{Binding Label}" Tag="{Binding Tag}" Style="{StaticResource DarkTagChip}" Click="TagChipClick"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

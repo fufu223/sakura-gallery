@@ -12,6 +12,13 @@
 | 鉴赏、翻页、缩放与标签草稿 | [Viewer](../Features/Viewer/Viewer.xaml.cs) | `Features/Viewer/` |
 | 夜樱画集、专属控件与编章 | [YozakuraView](../Features/Yozakura/YozakuraView.xaml.cs) · [YozakuraControls.cs](../Features/Yozakura/YozakuraControls.cs) | `Features/Yozakura/` |
 | 跨页面主题色、图形与样式 | [Theme.cs](../Presentation/Theme.cs) · [SakuraMark.cs](../Presentation/SakuraMark.cs) · [应用资源](../App.xaml) | `Presentation/` |
+| 私人藏馆导航、跨页搜索与留影归档 | [StudioWindow](../Shell/StudioWindow.xaml.cs) · [藏馆目录](../Shell/StudioWindow.Library.cs) | `Shell/` |
+| 场景首页、放映时间轴、画集鉴赏 | [首页](../Features/Home/StudioHome.xaml) · [放映](../Features/Theater/TheaterView.xaml.cs) · [画集](../Features/SceneGallery/SceneGalleryView.xaml.cs) | `Features/Home/`、`Features/Theater/`、`Features/SceneGallery/` |
+| 读写目录、个人记录和 PNG 溯源 | [路径页](../Features/Paths/PathsView.xaml.cs) · [存储](../Storage/StudioStore.cs) | `Features/Paths/`、`Storage/` |
+| EPUB、原声会话及作品版本关联 | [阅读与音乐](../Features/Reading/ReadingSession.cs) · [作品关联](../Features/Series/SeriesSession.cs) | `Features/Reading/`、`Features/Series/` |
+| 无边框画集原型、缩略缓存与鉴赏层 | [AtelierWindow](../Features/Atelier/AtelierWindow.xaml.cs) · [目录与主题](../Features/Atelier/AtelierCatalog.cs) · [本地展架](../Features/Atelier/AtelierStore.cs) | `Features/Atelier/` |
+
+各组件沿用现有目录。新增组件时先登记 `CMP` 号，再按下列依赖规则接线。移动已登记组件时沿用原号。[分包清单](packages.json) · [包号与迁移规则](packages.md)
 
 ## 放置与依赖规则
 

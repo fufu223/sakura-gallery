@@ -1,0 +1,106 @@
+<UserControl x:Class="PrismShelf.Features.Home.AnimeShelfView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:home="clr-namespace:PrismShelf.Features.Home"
+  Foreground="#24212E" SizeChanged="ResizeShelf">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="HomePaper.xaml"/></ResourceDictionary.MergedDictionaries>
+      <DataTemplate x:Key="Poster">
+        <Button Click="PickPoster" Style="{StaticResource ShelfCard}" Margin="0,4,15,12" Padding="4" ToolTip="{Binding Tooltip}"
+          Width="{Binding Tag.Width, RelativeSource={RelativeSource AncestorType=ItemsControl}}" AutomationProperties.AutomationId="{Binding Id}" AutomationProperties.Name="{Binding AccessibleName}">
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="8"/></Grid.RowDefinitions>
+            <Grid Background="{StaticResource Sleeve}" ClipToBounds="True" Height="{Binding Tag.Height, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+              <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center" Width="80" Opacity="0.3" Margin="0,0,0,32">
+                <Canvas Width="64" Height="42"><Rectangle Width="59" Height="38" RadiusX="4" RadiusY="4" Stroke="White" StrokeThickness="2"/><Path Stroke="White" StrokeThickness="2" Data="M 2,8 L 57,8 M 2,30 L 57,30 M 18,2 L 18,8 M 38,2 L 38,8 M 18,30 L 18,37 M 38,30 L 38,37"/></Canvas>
+              </Viewbox>
+              <home:ShelfArtwork Stretch="UniformToFill" Loaded="LoadCardArt"/>
+              <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#00161020" Offset="0.34"/><GradientStop Color="#DE160F20" Offset="1"/>
+              </LinearGradientBrush></Rectangle.Fill></Rectangle>
+              <StackPanel VerticalAlignment="Bottom" Margin="13,0,12,12">
+                <TextBlock Text="{Binding Title}" Foreground="White" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                  FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"/>
+                <TextBlock Text="{Binding Caption}" Foreground="#FFF9FC" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Grid>
+            <Border Grid.Row="1" CornerRadius="2" Height="3" Margin="7,1,7,0" Background="#E7E2EB">
+              <ProgressBar Minimum="0" Maximum="18" Value="{Binding SampleProgress, Mode=OneWay}" Visibility="{Binding SampleBar}" Background="Transparent" BorderThickness="0" Foreground="#744DF2"/>
+            </Border>
+          </Grid>
+        </Button>
+      </DataTemplate>
+      <DataTemplate x:Key="Episode">
+        <Button Margin="0,2,9,8" Padding="4" Click="PickEpisode" ToolTip="{Binding Tooltip}"
+          Width="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" AutomationProperties.AutomationId="{Binding Id}" AutomationProperties.Name="{Binding AccessibleName}">
+          <Button.Style><Style TargetType="Button" BasedOn="{StaticResource ShelfCard}">
+            <Style.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="BorderBrush" Value="#6943DA"/><Setter Property="BorderThickness" Value="2"/><Setter Property="Background" Value="#F4EFFF"/></DataTrigger></Style.Triggers>
+          </Style></Button.Style>
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="8"/><RowDefinition Height="65"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Rectangle Margin="8,0,8,2" Opacity="0.65" Fill="{StaticResource Perforations}"/>
+            <Grid Grid.Row="1" Background="{StaticResource Sleeve}" ClipToBounds="True">
+              <TextBlock Text="本地视频" Foreground="#E9E1F2" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+              <home:ShelfArtwork Stretch="UniformToFill" Loaded="LoadCardArt"/>
+            </Grid>
+            <StackPanel Grid.Row="2" Margin="7,5,7,4"><TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Caption}" Foreground="#665C72" FontSize="12" TextTrimming="CharacterEllipsis"/></StackPanel>
+          </Grid>
+        </Button>
+      </DataTemplate>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <Grid Background="{StaticResource ShelfPaper}" ClipToBounds="True">
+    <Border Width="210" Height="148" CornerRadius="23" Background="#EFE9F9" HorizontalAlignment="Right" VerticalAlignment="Center"
+      Margin="0,0,-137,0" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False"><Border.RenderTransform><RotateTransform Angle="-24"/></Border.RenderTransform></Border>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel x:Name="Body" Margin="42,17,42,20" MaxWidth="1520">
+        <WrapPanel>
+          <TextBlock AutomationProperties.AutomationId="AnimeLibrary" Text="番剧馆" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,18,6"/>
+          <Button x:Name="Back" AutomationProperties.AutomationId="AnimeBack" Content="‹　返回海报架" Style="{StaticResource ShelfPill}" Margin="0,0,8,6" Visibility="Collapsed" Click="BackToShelf"/>
+          <Button x:Name="Following" AutomationProperties.AutomationId="AnimeFollowing" Content="在追" Style="{StaticResource ShelfPill}" Margin="0,0,5,6" Click="ShowFollowing"/>
+          <Button x:Name="All" AutomationProperties.AutomationId="AnimeAll" Content="全部" Style="{StaticResource ShelfPill}" Margin="0,0,14,6" Click="ShowAll"/>
+          <Button AutomationProperties.AutomationId="AnimePaths" Content="选择番剧目录　⌄" Style="{StaticResource ShelfPill}" Margin="0,0,6,6" Click="OpenPaths"/>
+          <Button x:Name="ShelfSeries" AutomationProperties.AutomationId="OpenSeries" Content="作品关联" Style="{StaticResource ShelfPill}" Margin="0,0,0,6" Click="OpenSeries"/>
+        </WrapPanel>
+        <StackPanel x:Name="ShelfPanel" Margin="0,11,0,0">
+          <TextBlock x:Name="SourceCaption" Margin="2,0,0,12" Foreground="#685F74" TextTrimming="CharacterEllipsis"/>
+          <ItemsControl x:Name="Posters" ItemTemplate="{StaticResource Poster}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+          <TextBlock x:Name="EmptyHint" Text="还没有播放断点。打开「全部」挑选一部作品。" TextWrapping="Wrap" Margin="0,20" Foreground="#635A70" Visibility="Collapsed"/>
+          <StackPanel x:Name="PosterPaging" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8" Visibility="Collapsed">
+            <Button x:Name="PosterPrev" Content="‹" Style="{StaticResource ShelfPill}" AutomationProperties.Name="上一页海报" Click="PreviousPosters"/>
+            <TextBlock x:Name="PosterPage" VerticalAlignment="Center" Margin="14,0"/>
+            <Button x:Name="PosterNext" Content="›" Style="{StaticResource ShelfPill}" AutomationProperties.Name="下一页海报" Click="NextPosters"/>
+          </StackPanel>
+        </StackPanel>
+        <StackPanel x:Name="Details" Visibility="Collapsed" Margin="0,12,0,0">
+          <Grid x:Name="Hero">
+            <Grid.ColumnDefinitions><ColumnDefinition x:Name="ImageColumn" Width="1.75*"/><ColumnDefinition x:Name="ActionColumn" Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid x:Name="Banner" ClipToBounds="True" Background="{StaticResource Sleeve}" Height="256">
+              <TextBlock Text="本地视频封套" Foreground="#F3ECF8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <home:ShelfArtwork x:Name="BannerArt" Stretch="UniformToFill"/>
+            </Grid>
+            <StackPanel x:Name="ActionPanel" Grid.Column="1" VerticalAlignment="Center" Margin="24,0,0,0">
+              <TextBlock x:Name="ShowTitle" FontSize="36" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="SelectedCaption" Foreground="#63596E" TextWrapping="Wrap" Margin="0,5,0,10"/>
+              <Button x:Name="Play" AutomationProperties.AutomationId="AnimePlay" Style="{StaticResource ShelfPrimary}" HorizontalAlignment="Left" Click="PlaySelected"/>
+              <Button x:Name="DetailSeries" AutomationProperties.AutomationId="AnimeDetailSeries" Content="关联作品　›" Style="{StaticResource ShelfPill}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OpenSeries"/>
+            </StackPanel>
+          </Grid>
+          <DockPanel Margin="0,14,0,6">
+            <StackPanel x:Name="EpisodePaging" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+              <Button x:Name="EpisodePrev" Content="‹" Style="{StaticResource ShelfPill}" AutomationProperties.Name="上一组分集" Click="PreviousEpisodes"/>
+              <TextBlock x:Name="EpisodePage" VerticalAlignment="Center" Margin="10,0"/>
+              <Button x:Name="EpisodeNext" Content="›" Style="{StaticResource ShelfPill}" AutomationProperties.Name="下一组分集" Click="NextEpisodes"/>
+            </StackPanel>
+            <TextBlock x:Name="EpisodeLabel" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+          </DockPanel>
+          <ItemsControl x:Name="Episodes" ItemTemplate="{StaticResource Episode}" Tag="220">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

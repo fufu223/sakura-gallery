@@ -1,6 +1,12 @@
 # 映集 · Sakura Gallery
 
-一个 Windows 桌面图片客户端，用来收藏、浏览和整理生图工作台里的插画作品，也可以直接浏览本地图片文件夹。项目名仍是「映集」，界面品牌为 Sakura Gallery。
+映集是 Windows 桌面上的私人藏馆。本分支默认打开交互初版，内置《雨停之前》18 秒分镜供首次体验。点击首页「开始放映」，把指针移向时间轴，按 `S` 留影，再从画集返回原片。首次留影可先暂存，选择输出位置后完成保存。
+
+点击「设置」可分别指定番剧、EPUB、本地图片、音频、工作台索引，以及留影、彩页和个人记录的保存位置。`Ctrl+K` 搜索当前藏馆，`F5` 重新扫描，`F11` 切换专注显示。本地影音使用 Windows 系统解码器。个人进度、收藏和手记在选择个人记录目录后跨次保存。
+
+本版按 [V003 赛璐璐画片](design/versions/V003-cel/README.md) 实施，可[按页面查看实机效果与回归结果](verify/evidence/V003-cel/R001/README.md)。画集艺术室新版原型可通过 `.\run.ps1 -Atelier`（或 `--atelier`）进入，归档与验收见 [V004 画集艺术室客户端](design/versions/V004-atelier/README.md) 与 [V004 实机证据](verify/evidence/V004-atelier/R001/README.md)。历代方案、页面修订和原图哈希可从[设计归档](design/README.md)查看。贡献代码、文档、资源与验收脚本时按[全仓编号规则](.agent/packages.md)登记。
+
+原图片整理界面可通过 `dist\V003-cel\映集.exe --classic` 打开。以下旧版功能说明对应这一入口。
 
 只有一个项目、一份源码、一个构建输出位置，版本历史由 Git 记录。远端仓库：<https://github.com/fufu223/sakura-gallery>（私有）。
 
@@ -10,7 +16,7 @@
 .\run.cmd
 ```
 
-首次运行会自动构建。也可以直接双击 `dist\映集.exe`。发布版本面向 Windows x64，需要 .NET 8 Desktop Runtime。
+首次运行会自动构建。也可以直接双击 `dist\V003-cel\映集.exe`。发布版本面向 Windows x64，需要 .NET 8 Desktop Runtime。
 
 如果习惯 PowerShell 脚本，用 `.\run.ps1`；本机执行策略较严时，`run.cmd` 会代为绕过脚本签名限制。
 
@@ -30,7 +36,7 @@
 |---|---|
 | `App.xaml` / `App.xaml.cs` | WPF 应用入口与全局资源 |
 | `Shell/` | 主窗口、导航与跨页面操作 |
-| `Features/` | `Gallery` 普通画廊、`Viewer` 作品鉴赏、`Yozakura` 夜樱画集 |
+| `Features/` | `Home` / `Theater` / `SceneGallery` / `Reading` / `Series` / `Paths` 藏馆模块、`Atelier` 画集艺术室原型，以及经典 `Gallery` / `Viewer` / `Yozakura` |
 | `Catalog/` / `Storage/` / `Imaging/` | 素材目录读取、个人设置持久化、图像解码与缓存 |
 | `Presentation/` / `Assets/` | 跨页面主题与绘制、应用图标和字体 |
 | `dist/` | 唯一的构建输出，不纳入版本库 |
@@ -57,7 +63,7 @@
 等价的原始命令：
 
 ```powershell
-dotnet publish PrismShelf.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:EnableSingleFileAnalyzer=false -p:_RequiresILLinkPack=false -o dist
+dotnet publish PrismShelf.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:EnableSingleFileAnalyzer=false -p:_RequiresILLinkPack=false -o dist/V003-cel
 ```
 
 ## 版本管理
@@ -76,4 +82,4 @@ git tag -a v5.0 -m "画册版"
 
 - 构建产物只写 `dist/`，不提交进仓库。
 - `.ps1` 脚本必须保存为 **UTF-8 with BOM**。Windows PowerShell 5.1 没有 BOM 时会把中文按 ANSI 解析，直接报语法错误；用编辑器改完脚本后请确认编码。
-- 界面回归：`powershell -ExecutionPolicy Bypass -File .\verify\verify-ui.ps1`，截图写入 `verify/runs/`。
+- V003 默认运行 `powershell -ExecutionPolicy Bypass -File .\verify\verify-studio.ps1`。按本次运行生成的截图位于 `verify/runs/`，归档证据位于 `verify/evidence/V003-cel/`。经典模式专项回归的适用范围见[提交流程](.agent/delivery.md)。

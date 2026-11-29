@@ -1,0 +1,19 @@
+<UserControl x:Class="PrismShelf.Features.Theater.FrameCell"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  IsTabStop="False" Focusable="False" IsHitTestVisible="False">
+  <Grid Background="#101315" ClipToBounds="True" Margin="1">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="58"/>
+      <RowDefinition Height="20"/>
+    </Grid.RowDefinitions>
+    <Image x:Name="SampleFrame" Stretch="Uniform"/>
+    <MediaElement x:Name="FilmFrame" LoadedBehavior="Manual" UnloadedBehavior="Manual"
+      ScrubbingEnabled="True" IsMuted="True" Volume="0" Stretch="Uniform"
+      MediaOpened="VideoOpened" MediaFailed="VideoFailed"/>
+    <TextBlock x:Name="Hint" Background="#101315" Foreground="#C1BBB5" FontSize="10"
+      TextAlignment="Center" Padding="0,20,0,0" Visibility="Collapsed"/>
+    <TextBlock x:Name="Stamp" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+      Foreground="#EDE8DF" FontFamily="Consolas" FontSize="11"/>
+  </Grid>
+</UserControl>

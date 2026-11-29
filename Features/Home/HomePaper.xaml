@@ -1,0 +1,49 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <LinearGradientBrush x:Key="ShelfPaper" StartPoint="0.2,0" EndPoint="0.85,1">
+    <GradientStop Color="#FCFAF8"/>
+    <GradientStop Color="#FBF9FC" Offset="0.78"/>
+    <GradientStop Color="#F2EDF9" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="Sleeve" StartPoint="0,1" EndPoint="1,0">
+    <GradientStop Color="#463C61"/>
+    <GradientStop Color="#706585" Offset="0.55"/>
+    <GradientStop Color="#C0B6CF" Offset="1"/>
+  </LinearGradientBrush>
+  <DrawingBrush x:Key="Perforations" TileMode="Tile" ViewportUnits="Absolute" Viewport="0,0,31,12"
+    ViewboxUnits="Absolute" Viewbox="0,0,31,12" Stretch="Fill">
+    <DrawingBrush.Drawing>
+      <GeometryDrawing Brush="#DDD9E5">
+        <GeometryDrawing.Geometry><RectangleGeometry Rect="3,1,16,9" RadiusX="2.5" RadiusY="2.5"/></GeometryDrawing.Geometry>
+      </GeometryDrawing>
+    </DrawingBrush.Drawing>
+  </DrawingBrush>
+  <Style x:Key="ShelfPrimary" TargetType="Button" BasedOn="{StaticResource Primary}">
+    <Setter Property="Background" Value="#6542DB"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="FontSize" Value="18"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Padding" Value="24,13"/>
+  </Style>
+  <Style x:Key="ShelfCard" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Setter Property="Background" Value="#FCFAFA"/>
+    <Setter Property="Foreground" Value="#20202C"/>
+    <Setter Property="BorderBrush" Value="#DDD9E3"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="1"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+  </Style>
+  <Style x:Key="ShelfPill" TargetType="Button" BasedOn="{StaticResource PillButton}">
+    <Setter Property="Background" Value="#FFFCFD"/>
+    <Setter Property="Foreground" Value="#40394F"/>
+    <Setter Property="BorderBrush" Value="#E0DCE5"/>
+    <Style.Triggers>
+      <Trigger Property="Tag" Value="active">
+        <Setter Property="Background" Value="#6542DB"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+</ResourceDictionary>
