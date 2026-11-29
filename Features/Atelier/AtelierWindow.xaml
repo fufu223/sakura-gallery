@@ -174,7 +174,11 @@
             </Button>
           </StackPanel>
 
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+          <StackPanel x:Name="DetailContext" Visibility="Collapsed" VerticalAlignment="Center" MaxWidth="420">
+            <TextBlock x:Name="DetailContextTitle" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="DetailContextByline" FontSize="11" Foreground="{DynamicResource InkSecondary}" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+          <StackPanel x:Name="RouteTabs" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
             <Border CornerRadius="14" Background="{DynamicResource NavDockBg}" BorderBrush="{DynamicResource CardGlassBorder}" BorderThickness="1" Padding="4">
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="RouteExhibitionBtn" AutomationProperties.AutomationId="RouteExhibition" Tag="active" Style="{StaticResource RouteTabButton}" Click="RouteExhibitionClick">
@@ -218,7 +222,8 @@
         </DockPanel>
       </Border>
 
-      <Grid Grid.Row="1" x:Name="RouteHost">
+      <Grid Grid.Row="1">
+      <Grid x:Name="RouteHost">
         <!-- 路由 1：展厅（多主题视觉艺术墙 + 精选舞台） -->
         <ListBox x:Name="ExhibitionList" AutomationProperties.AutomationId="AtelierExhibitionList" Style="{StaticResource AtelierFlowList}">
           <ListBox.Resources>
@@ -501,6 +506,9 @@
           </Border.Background>
         </Border>
 
+      </Grid>
+      <local:AtelierLightbox x:Name="Lightbox"/>
+
         <!-- 顶部搜索实时下拉面板 -->
         <Grid x:Name="SearchDropdownOverlay" Panel.ZIndex="40" Visibility="Collapsed">
           <Border Background="#180A1224" MouseLeftButtonDown="SearchDropdownBackdropClick"/>
@@ -645,7 +653,6 @@
       </Border>
     </Grid>
 
-    <local:AtelierLightbox x:Name="Lightbox" Grid.ColumnSpan="2" Panel.ZIndex="80"/>
     </Grid>
   </Border>
 </Window>

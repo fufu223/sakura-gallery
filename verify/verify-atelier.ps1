@@ -25,6 +25,7 @@ namespace AtelierVerify {
         [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
         [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+        [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
     }
 }
 '@
@@ -135,6 +136,13 @@ try {
     $exhScroll.Scroll([Windows.Automation.ScrollAmount]::NoAmount, [Windows.Automation.ScrollAmount]::LargeIncrement)
     Start-Sleep -Milliseconds 1600
     $captured.Add((Save-Shot $hwnd '02-exhibition-wall-1280.png'))
+    $tile = Wait-For $proc { Find-Id $win 'AtelierTile' } '作品墙可见画片'
+    $tile.SetFocus()
+    if ([Windows.Automation.AutomationElement]::FocusedElement.Current.ProcessId -ne $proc.Id) { throw '画片未获得焦点。' }
+    [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    $null = Wait-For $proc { Find-Id $win 'AtelierLightboxClose' } '从作品墙进入详情'
+    Invoke-Id $proc $win 'AtelierLightboxClose'
+    $null = Wait-For $proc { Find-Id $win 'AtelierTile' } '返回作品墙'
 
     $exhScroll.SetScrollPercent(-1, 0)
     Start-Sleep -Milliseconds 300
@@ -169,15 +177,29 @@ try {
     $null = Wait-For $proc { Find-Id $win 'AtelierHeroOpen' } '回到展厅'
     Start-Sleep -Milliseconds 800
     Invoke-Id $proc $win 'AtelierHeroOpen'
-    $null = Wait-For $proc { Find-Id $win 'AtelierLightboxClose' } 'Lightbox 打开'
-    Start-Sleep -Milliseconds 350
-    Invoke-Id $proc $win 'AtelierLightboxInfo'
-    $null = Wait-For $proc { Find-Id $win 'AtelierLightboxReveal' } 'Lightbox 信息面板'
-    Start-Sleep -Milliseconds 1200
+    $null = Wait-For $proc { Find-Id $win 'AtelierLightboxReveal' } '详情默认显示信息卡'
+    $null = Wait-For $proc { (Find-Id $win 'RailGalleryBtn') -and (Find-Id $win 'AtelierSearchBox') -and -not (Find-Id $win 'AtelierHeroOpen') } '侧栏和顶栏可用，来源页面已收起'
+    $counter = Wait-For $proc { Find-Id $win 'AtelierLightboxCounter' } '当前图片序号'
+    $page = [int](($counter.Current.Name -split '/')[0].Trim())
+    $start = $page - 1 - (($page - 1) % 5)
+    $target = if ((Find-Id $win "AtelierFilmstripItem_$($start + 1)") -and $page -eq $start + 1) { $start + 1 } else { $start }
+    Invoke-Id $proc $win "AtelierFilmstripItem_$target"
+    $null = Wait-For $proc { (Find-Id $win 'AtelierLightboxCounter').Current.Name -match "^$($target + 1) /" } '点选缩略图后页码更新'
+    Invoke-Id $proc $win 'AtelierLightboxNext'
+    Invoke-Id $proc $win 'AtelierLightboxPrev'
+    $null = Wait-For $proc { (Find-Id $win "AtelierFilmstripItem_$target").Current.ItemStatus -eq '当前画作' } '主图翻页同步选中缩略图'
+    $groupNext = Find-Id $win 'AtelierFilmstripNext'
+    if ($groupNext.Current.IsEnabled) {
+        Invoke-Id $proc $win 'AtelierFilmstripNext'
+        $null = Wait-For $proc { Find-Id $win "AtelierFilmstripItem_$($start + 5)" } '浏览下一组缩略图'
+        Invoke-Id $proc $win 'AtelierFilmstripPrev'
+    }
+    Start-Sleep -Milliseconds 900
     $captured.Add((Save-Shot $hwnd '08-lightbox-1280.png'))
-
+    Invoke-Id $proc $win 'AtelierLightboxInfo'
+    $null = Wait-For $proc { -not (Find-Id $win 'AtelierLightboxReveal') } '信息卡收起'
     Invoke-Id $proc $win 'AtelierLightboxClose'
-    Start-Sleep -Milliseconds 350
+    $null = Wait-For $proc { Find-Id $win 'AtelierHeroOpen' } '返回展厅原位置'
 
     Invoke-Id $proc $win 'RailAnimeBtn'
     $null = Wait-For $proc { Find-Id $win 'AtelierDrawerClose' } '番剧占位触发抽屉置顶打开'
@@ -192,6 +214,25 @@ try {
     $null = Wait-For $proc { Find-Id $win 'AtelierSearchResults' } '搜索下拉结果'
     Start-Sleep -Milliseconds 1200
     $captured.Add((Save-Shot $hwnd '11-search-dropdown-1280.png'))
+    $valPat.SetValue('orange_eyes')
+    $results = Wait-For $proc { Find-Id $win 'AtelierSearchResults' } '可选搜索结果'
+    $itemType = [Windows.Automation.PropertyCondition]::new($automation::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem)
+    $pieceBadge = [Windows.Automation.PropertyCondition]::new($automation::NameProperty, '作品')
+    $items = $results.FindAll($descendants, $itemType)
+    $pieceIndex = 0
+    while ($pieceIndex -lt $items.Count -and -not $items[$pieceIndex].FindFirst($descendants, $pieceBadge)) { $pieceIndex++ }
+    if ($pieceIndex -ge $items.Count) { throw '搜索结果未包含可打开的作品。' }
+    $point = $items[$pieceIndex].GetClickablePoint()
+    $hit = $automation::FromPoint($point)
+    if ($hit.Current.ProcessId -ne $proc.Id) { throw '搜索结果被其他窗口遮挡。' }
+    $previousCursor = [Windows.Forms.Cursor]::Position
+    try {
+        [Windows.Forms.Cursor]::Position = [Drawing.Point]::new([int]$point.X, [int]$point.Y)
+        [AtelierVerify.Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+        [AtelierVerify.Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+    } finally { [Windows.Forms.Cursor]::Position = $previousCursor }
+    $null = Wait-For $proc { Find-Id $win 'AtelierLightboxClose' } '从作品搜索结果进入详情'
+    Invoke-Id $proc $win 'AtelierLightboxClose'
     $valPat.SetValue('')
     Start-Sleep -Milliseconds 200
     Invoke-Id $proc $win 'RouteExhibition'

@@ -1,39 +1,37 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 
 namespace PrismShelf.Atelier;
 
-/// <summary>全屏沉浸大图鉴赏层，支持红心收藏、展架归类、标签跳转与 1:1 拖拽缩放。</summary>
+/// <summary>画集壁纸详情页，提供原像素鉴赏、序列选图及个人珍藏操作。</summary>
 public partial class AtelierLightbox : UserControl
 {
-    private static readonly Brush SakuraPink = Frozen(Color.FromRgb(0xFB, 0x72, 0x99));
-    private static readonly Brush BrandSky = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
-
     private IReadOnlyList<AtelierPiece> list = [];
-    private AtelierChapter? chapter;
+    private IReadOnlyDictionary<string, AtelierChapter>? chapters;
     private AtelierStore? store;
     private int index;
     private bool zoomed;
-    private bool dragging;
     private Point dragOrigin;
     private double startOffsetX;
     private double startOffsetY;
     private CancellationTokenSource? loading;
-    private System.Windows.Shapes.Path? favPath;
-    private TextBlock? favText;
 
     public AtelierLightbox()
     {
         InitializeComponent();
-        InitVectorButtons();
-        SizeChanged += (_, _) => ApplyZoomLayout();
+        BackIcon.Data = AtelierIcons.BackArrow;
+        PrevIcon.Data = AtelierIcons.ChevronLeft;
+        NextIcon.Data = AtelierIcons.ChevronRight;
+        ZoomIcon.Data = AtelierIcons.ZoomIn;
+        InfoIcon.Data = AtelierIcons.InfoCard;
+        FavIcon.Data = AtelierIcons.HeartOutline;
+        Filmstrip.IndexRequested += SelectPage;
     }
 
     /// <summary>当用户在鉴赏层切换收藏或展架时触发。</summary>
@@ -42,17 +40,20 @@ public partial class AtelierLightbox : UserControl
     /// <summary>当用户在右侧信息面板点击标签时触发。</summary>
     public event EventHandler<string>? TagRequested;
 
+    /// <summary>当前页首次成功显示预览或高清位图时，在界面线程通知外壳更新柔焦背景。</summary>
+    internal event Action<BitmapSource>? PreviewChanged;
+
     /// <summary>当前是否处于打开状态。</summary>
     public bool IsOpen => Visibility == Visibility.Visible;
 
     /// <summary>绑定本地状态存储，用于读写红心收藏与自定义展架。</summary>
     internal void SetStore(AtelierStore? value) => store = value;
 
-    /// <summary>以指定作品打开鉴赏层，先显示已缓存缩略图再后台载入高清原图。</summary>
-    internal void Open(AtelierPiece piece, IReadOnlyList<AtelierPiece> items, AtelierChapter owner)
+    /// <summary>在给定画集序列中打开作品和信息卡，并以预览、高清两档依次显示当前页。</summary>
+    internal void Open(AtelierPiece piece, IReadOnlyList<AtelierPiece> items, IReadOnlyDictionary<string, AtelierChapter> owners)
     {
         list = items.Count > 0 ? items : [piece];
-        chapter = owner;
+        chapters = owners;
         index = 0;
         for (int i = 0; i < list.Count; i++)
         {
@@ -63,30 +64,32 @@ public partial class AtelierLightbox : UserControl
             }
         }
 
-        zoomed = false;
-        InfoPanel.Visibility = Visibility.Collapsed;
-        UpdateButtonStates();
+        InfoPanel.Visibility = Visibility.Visible;
+        UpdateCardLayout();
+        var navigation = list.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        PrevBtn.Visibility = navigation;
+        NextBtn.Visibility = navigation;
+        CounterBadge.Visibility = navigation;
+        Filmstrip.Visibility = navigation;
+        Filmstrip.SetSequence(list);
         Visibility = Visibility.Visible;
-        BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
         ShowCurrent();
         Focus();
     }
 
-    /// <summary>关闭鉴赏层并释放当前解码任务。</summary>
+    /// <summary>同步关闭详情，取消进行中的解码，清除显示的图像、缩略带和作品引用。</summary>
     public void Close()
     {
         if (!IsOpen) return;
         CancelLoad();
-        var anim = new DoubleAnimation(Opacity, 0, TimeSpan.FromMilliseconds(180));
-        anim.Completed += (_, _) =>
-        {
-            if (Opacity == 0)
-            {
-                Visibility = Visibility.Collapsed;
-                StageImage.Source = null;
-            }
-        };
-        BeginAnimation(OpacityProperty, anim);
+        Visibility = Visibility.Collapsed;
+        EndPan();
+        StageImage.Source = null;
+        TagList.ItemsSource = null;
+        ShelfBar.Children.Clear();
+        list = [];
+        chapters = null;
+        Filmstrip.SetSequence(list);
     }
 
     /// <summary>处理鉴赏快捷键：左右翻页、Z 切换缩放、I 切换信息、F 收藏、Esc 关闭。</summary>
@@ -118,104 +121,100 @@ public partial class AtelierLightbox : UserControl
         }
     }
 
-    private void InitVectorButtons()
+    private void Step(int delta) => SelectPage(index + delta);
+
+    private void SelectPage(int requestedIndex)
     {
-        PrevBtn.Content = AtelierIcons.CreateIcon(AtelierIcons.ChevronLeft, 18, Brushes.White, null, 1.8);
-        NextBtn.Content = AtelierIcons.CreateIcon(AtelierIcons.ChevronRight, 18, Brushes.White, null, 1.8);
-        CloseBtn.Content = AtelierIcons.CreateIcon(AtelierIcons.CloseCross, 15, Brushes.White, null, 1.8);
-
-        favPath = AtelierIcons.CreateIcon(AtelierIcons.HeartFilled, 13, Brushes.White, Brushes.Transparent, 1.7);
-        favText = new TextBlock { Text = "收藏", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        FavBtn.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { favPath, favText } };
-
-        ZoomBtn.Content = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children =
-            {
-                AtelierIcons.CreateIcon(AtelierIcons.ZoomIn, 13, Brushes.White, null, 1.6),
-                new TextBlock { Text = "1:1 (Z)", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center },
-            },
-        };
-
-        InfoBtn.Content = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children =
-            {
-                AtelierIcons.CreateIcon(AtelierIcons.InfoCard, 13, Brushes.White, null, 1.6),
-                new TextBlock { Text = "信息 (I)", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center },
-            },
-        };
-    }
-
-    private void Step(int delta)
-    {
-        if (list.Count <= 1) return;
-        index = (index + delta + list.Count) % list.Count;
-        zoomed = false;
-        UpdateButtonStates();
+        if (!IsOpen || list.Count <= 1) return;
+        int next = requestedIndex % list.Count;
+        if (next < 0) next += list.Count;
+        if (next == index) return;
+        index = next;
         ShowCurrent();
     }
 
-    private async void ShowCurrent()
+    private void ShowCurrent()
     {
         CancelLoad();
-        if (list.Count == 0 || chapter is null) return;
+        if (list.Count == 0) return;
         var piece = list[index];
-        HeaderNumeral.Text = chapter.Numeral;
-        HeaderTitle.Text = chapter.Title;
-        HeaderCounter.Text = list.Count > 1 ? $"{index + 1} / {list.Count}" : "";
-        PrevBtn.Visibility = list.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        NextBtn.Visibility = list.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (chapters is null || !chapters.TryGetValue(piece.FilePath, out var chapter)) return;
+        EndPan();
+        zoomed = false;
+        StageImage.Source = null;
+        ReadError.Visibility = Visibility.Collapsed;
+        ApplyZoomLayout();
+        PanScroller.ScrollToHome();
+        InfoScroller.ScrollToTop();
+        HeaderCounter.Text = $"{index + 1} / {list.Count}";
+        Filmstrip.SelectIndex(index);
         FillInfo(piece, chapter);
         UpdateButtonStates();
-        ApplyZoomLayout();
 
-        var token = (loading = new CancellationTokenSource()).Token;
+        loading = new CancellationTokenSource();
+        _ = LoadCurrentAsync(piece, loading.Token);
+    }
+
+    private async Task LoadCurrentAsync(AtelierPiece piece, CancellationToken token)
+    {
         try
         {
-            var preview = await AtelierThumbs.GetAsync(piece, AtelierThumbs.Large, token);
-            if (!token.IsCancellationRequested)
-            {
-                StageImage.Source = preview;
-                ApplyZoomLayout();
-            }
+            Display(await AtelierThumbs.GetAsync(piece, AtelierThumbs.Large, token));
         }
         catch (OperationCanceledException)
         {
             return;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException)
+        catch (Exception error) when (IsImageReadError(error))
         {
+            // 缩略图失败时仍尝试原文件，成功后同样需要通知窗口。
         }
 
         try
         {
-            var full = await AtelierThumbs.FullAsync(piece, 3200, token);
-            if (!token.IsCancellationRequested)
-            {
-                StageImage.Source = full;
-                ApplyZoomLayout();
-            }
+            token.ThrowIfCancellationRequested();
+            Display(await AtelierThumbs.FullAsync(piece, 3200, token));
         }
         catch (OperationCanceledException)
         {
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException)
+        catch (Exception error) when (IsImageReadError(error))
         {
+            if (!token.IsCancellationRequested && StageImage.Source is null)
+            {
+                ReadError.Visibility = Visibility.Visible;
+            }
+        }
+
+        void Display(BitmapSource image)
+        {
+            // 缓存可能同步命中，后台解码也可能在切页或关闭之后才完成。
+            token.ThrowIfCancellationRequested();
+            bool firstImage = StageImage.Source is null;
+            StageImage.Source = image;
+            ApplyZoomLayout();
+            if (firstImage) PreviewChanged?.Invoke(image);
         }
     }
+
+    private static bool IsImageReadError(Exception error) =>
+        error is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException;
 
     private void FillInfo(AtelierPiece piece, AtelierChapter owner)
     {
         PanelEyebrow.Text = $"{owner.Numeral} · {owner.Kind}";
         PanelTitle.Text = owner.Title;
         PanelAuthor.Text = piece.Author.Length > 0 ? piece.Author : "未署名";
-        string aspect = FormatAspect(piece.Width, piece.Height);
+        PanelDimensions.Text = piece.Width > 0 && piece.Height > 0
+            ? $"{piece.Width} × {piece.Height}  ·  {FormatAspect(piece.Width, piece.Height)}"
+            : "未知";
+        string format = Path.GetExtension(piece.FilePath).TrimStart('.').ToUpperInvariant();
         string size = FormatSize(piece.FilePath);
-        PanelSpecs.Text = $"{piece.Width} × {piece.Height} px　·　{aspect}" + (size.Length > 0 ? $"　·　{size}" : "");
-        ScoreSection.Visibility = piece.Score > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PanelFile.Text = string.Join("  ·  ", new[] { format, size }.Where(s => s.Length > 0));
+        PanelFile.ToolTip = Path.GetFileName(piece.FilePath);
+        var scoreVisibility = piece.Score > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ScoreLabel.Visibility = scoreVisibility;
+        PanelScore.Visibility = scoreVisibility;
         PanelScore.Text = piece.Score.ToString();
 
         var tags = piece.Tags.Take(24).Select(t => new TagChipItem(t, t.Replace('_', ' '))).ToList();
@@ -235,11 +234,8 @@ public partial class AtelierLightbox : UserControl
             var chip = new Button
             {
                 Content = shelf,
-                Style = (Style)Resources["DarkTagChip"],
-                Margin = new Thickness(0, 0, 6, 0),
-                BorderBrush = active ? BrandSky : Frozen(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
-                Background = active ? Frozen(Color.FromArgb(0x45, 0x32, 0x7F, 0xEA)) : Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF)),
-                Foreground = active ? Brushes.White : Frozen(Color.FromRgb(0xC8, 0xD4, 0xE6)),
+                Style = (Style)Resources["DetailChip"],
+                Tag = active ? "selected-shelf" : null,
             };
             chip.Click += (_, _) =>
             {
@@ -265,6 +261,7 @@ public partial class AtelierLightbox : UserControl
     private void ToggleZoom()
     {
         zoomed = !zoomed;
+        if (!zoomed) EndPan();
         UpdateButtonStates();
         ApplyZoomLayout();
     }
@@ -272,50 +269,71 @@ public partial class AtelierLightbox : UserControl
     private void ToggleInfo()
     {
         InfoPanel.Visibility = InfoPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        UpdateCardLayout();
         UpdateButtonStates();
-        Dispatcher.InvokeAsync(ApplyZoomLayout);
     }
 
     private void UpdateButtonStates()
     {
         bool fav = list.Count > 0 && (store?.IsFavorite(list[index].FilePath) ?? false);
-        FavBtn.Tag = fav ? "fav" : null;
-        if (favPath is not null)
+        FavText.Text = fav ? "已收藏" : "收藏";
+        AutomationProperties.SetName(FavBtn, FavText.Text);
+        if (fav)
         {
-            favPath.Stroke = fav ? SakuraPink : Brushes.White;
-            favPath.Fill = fav ? SakuraPink : Brushes.Transparent;
+            FavIcon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "SakuraPink");
+            FavIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "SakuraPink");
+        }
+        else
+        {
+            FavIcon.ClearValue(System.Windows.Shapes.Shape.FillProperty);
+            FavIcon.ClearValue(System.Windows.Shapes.Shape.StrokeProperty);
         }
 
-        if (favText is not null) favText.Text = fav ? "已收藏" : "收藏";
         ZoomBtn.Tag = zoomed ? "active" : null;
+        ZoomBtn.ToolTip = zoomed ? "适应窗口 (Z)" : "原像素 (Z)";
         InfoBtn.Tag = InfoPanel.Visibility == Visibility.Visible ? "active" : null;
+    }
+
+    private void BodySizeChanged(object sender, SizeChangedEventArgs e) => UpdateCardLayout();
+
+    private void UpdateCardLayout()
+    {
+        bool showInfo = InfoPanel.Visibility == Visibility.Visible;
+        bool stacked = DetailBody.ActualWidth is > 0 and < 640;
+        bool sideBySide = showInfo && !stacked;
+        CardColumn.MinWidth = sideBySide ? 216 : 0;
+        CardColumn.Width = sideBySide ? new GridLength(26, GridUnitType.Star) : new GridLength(0);
+        CompactCardRow.Height = showInfo && stacked ? new GridLength(0.85, GridUnitType.Star) : new GridLength(0);
+        Grid.SetColumn(InfoPanel, stacked ? 0 : 1);
+        Grid.SetRow(InfoPanel, stacked ? 1 : 0);
+        InfoPanel.Margin = stacked ? new Thickness(0, 10, 0, 0) : new Thickness(14, 0, 0, 0);
+    }
+
+    private void ViewportSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        Viewport.Clip = new RectangleGeometry(new Rect(new Point(), e.NewSize), 15, 15);
     }
 
     private void ApplyZoomLayout()
     {
-        if (StageImage.Source is BitmapSource bmp && zoomed)
+        var image = StageImage.Source as BitmapSource;
+        bool originalSize = zoomed && image is not null;
+        var scrolling = originalSize ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        PanScroller.HorizontalScrollBarVisibility = scrolling;
+        PanScroller.VerticalScrollBarVisibility = scrolling;
+        PanScroller.Cursor = originalSize ? Cursors.SizeAll : Cursors.Arrow;
+        if (zoomed && image is not null)
         {
-            PanScroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
-            PanScroller.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            ImageHost.Width = bmp.PixelWidth;
-            ImageHost.Height = bmp.PixelHeight;
-            StageImage.Width = bmp.PixelWidth;
-            StageImage.Height = bmp.PixelHeight;
-            StageImage.Stretch = Stretch.Fill;
-            PanScroller.Cursor = Cursors.SizeAll;
-            return;
+            // WPF 尺寸是 DIP；原像素模式需按当前屏幕缩放还原解码图的实际像素。
+            var dpi = VisualTreeHelper.GetDpi(StageImage);
+            StageImage.Width = image.PixelWidth / dpi.DpiScaleX;
+            StageImage.Height = image.PixelHeight / dpi.DpiScaleY;
         }
-
-        PanScroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
-        PanScroller.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
-        ImageHost.Width = double.NaN;
-        ImageHost.Height = double.NaN;
-        double availableW = Math.Max(200, PanScroller.ActualWidth > 0 ? PanScroller.ActualWidth : ActualWidth - (InfoPanel.Visibility == Visibility.Visible ? 328 : 0));
-        double availableH = Math.Max(200, PanScroller.ActualHeight > 0 ? PanScroller.ActualHeight : ActualHeight);
-        StageImage.Width = Math.Max(160, availableW - 88);
-        StageImage.Height = Math.Max(160, availableH - 96);
-        StageImage.Stretch = Stretch.Uniform;
-        PanScroller.Cursor = Cursors.Arrow;
+        else
+        {
+            StageImage.Width = double.NaN;
+            StageImage.Height = double.NaN;
+        }
     }
 
     private void CanvasMouseDown(object sender, MouseButtonEventArgs e)
@@ -327,27 +345,26 @@ public partial class AtelierLightbox : UserControl
             return;
         }
 
-        if (!zoomed) return;
-        dragging = true;
+        if (!zoomed || !ImageSurface.CaptureMouse()) return;
         dragOrigin = e.GetPosition(PanScroller);
         startOffsetX = PanScroller.HorizontalOffset;
         startOffsetY = PanScroller.VerticalOffset;
-        ((UIElement)sender).CaptureMouse();
+        e.Handled = true;
     }
 
     private void CanvasMouseMove(object sender, MouseEventArgs e)
     {
-        if (!dragging || !zoomed) return;
+        if (!ImageSurface.IsMouseCaptured) return;
         var pos = e.GetPosition(PanScroller);
         PanScroller.ScrollToHorizontalOffset(startOffsetX - (pos.X - dragOrigin.X));
         PanScroller.ScrollToVerticalOffset(startOffsetY - (pos.Y - dragOrigin.Y));
     }
 
-    private void CanvasMouseUp(object sender, MouseButtonEventArgs e)
+    private void CanvasMouseUp(object sender, MouseButtonEventArgs e) => EndPan();
+
+    private void EndPan()
     {
-        if (!dragging) return;
-        dragging = false;
-        ((UIElement)sender).ReleaseMouseCapture();
+        if (ImageSurface.IsMouseCaptured) ImageSurface.ReleaseMouseCapture();
     }
 
     private void PrevClick(object sender, RoutedEventArgs e) => Step(-1);
@@ -359,7 +376,7 @@ public partial class AtelierLightbox : UserControl
 
     private void TagChipClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string tag } && tag.Length > 0)
+        if (sender is Button { CommandParameter: string tag } && tag.Length > 0)
         {
             Close();
             TagRequested?.Invoke(this, tag);
@@ -390,7 +407,7 @@ public partial class AtelierLightbox : UserControl
                 ? $"{bytes / (1024.0 * 1024.0):0.00} MB"
                 : $"{Math.Max(1, bytes / 1024)} KB";
         }
-        catch (IOException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             return "";
         }
@@ -398,7 +415,6 @@ public partial class AtelierLightbox : UserControl
 
     private static string FormatAspect(int w, int h)
     {
-        if (w <= 0 || h <= 0) return "3:2";
         int gcd = Gcd(w, h);
         int rw = w / gcd;
         int rh = h / gcd;
@@ -410,13 +426,6 @@ public partial class AtelierLightbox : UserControl
     {
         while (b != 0) (a, b) = (b, a % b);
         return Math.Max(1, a);
-    }
-
-    private static Brush Frozen(Color color)
-    {
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
     }
 
     private sealed record TagChipItem(string Tag, string Label);

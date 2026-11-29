@@ -406,6 +406,7 @@ public partial class AtelierWindow
 
     private void ApplyCurrentGalleryFilter(string query)
     {
+        Lightbox.Close();
         activeSearchFilter = query;
         exhibitionLimit = PageStep;
         exploreLimit = PageStep;
@@ -415,11 +416,8 @@ public partial class AtelierWindow
 
     private void OpenSinglePieceLightbox(AtelierPiece piece)
     {
-        var owner = fullCollection.Chapters.FirstOrDefault(c =>
-            c.Pieces.Any(p => string.Equals(p.FilePath, piece.FilePath, StringComparison.OrdinalIgnoreCase)))
-            ?? fullCollection.Chapters.FirstOrDefault();
-        if (owner is null) return;
-        Lightbox.Open(piece, owner.Pieces, owner);
+        if (!chapterByPath.TryGetValue(piece.FilePath, out var owner)) return;
+        OpenDetail(piece, owner.Pieces, owner);
     }
 
     private async void LoadSearchThumbnailsAsync(IReadOnlyList<SearchDropdownItem> items)

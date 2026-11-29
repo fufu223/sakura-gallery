@@ -1,6 +1,6 @@
 # V007 · 画集梦幻磨砂玻璃视觉升级
 
-返回[设计归档](../../README.md) · 查看[V007 实机证据 R001](../../../verify/evidence/V007-atelier-glass/R001/README.md) · 原图哈希清单：[manifest.tsv](manifest.tsv)
+返回[设计归档](../../README.md) · 查看[V007 实机证据 R001](../../../verify/evidence/V007-atelier-glass/R001/README.md) · [R002（壁纸详情页）](../../../verify/evidence/V007-atelier-glass/R002/README.md) · 原图哈希清单：[manifest.tsv](manifest.tsv)
 
 ## 优化要点
 
@@ -21,3 +21,4 @@
 | P06 | 实时下拉搜索面板 | r01 | 磨砂下拉浮层与缩略图直达条目 | [P06 r01](P06-search-dropdown/r01/screen.png) |
 | P07 | 沉浸看图器 | r01 | 修复层级置顶全屏覆盖鉴赏与右侧信息面板 | [P07 r01](P07-lightbox/r01/screen.png) |
 | P08 | 星夜展厅深色外观 | r01 | 深靛星夜柔光背景、深透玻璃导轨与高亮蓝发光缩略图 | [P08 r01](P08-starlight-theme/r01/screen.png) |
+| P09 | 壁纸详情页 | r01 | 侧栏与顶栏常驻的嵌入式详情：主图配半透信息卡，底部同组画作缩略带 | [P09 r01](P09-wallpaper-detail/r01/screen.png) |

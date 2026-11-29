@@ -1,0 +1,90 @@
+<UserControl x:Class="PrismShelf.Atelier.AtelierFilmstrip"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Visibility="Collapsed" Focusable="False" IsTabStop="False" UseLayoutRounding="True">
+  <UserControl.Resources>
+    <Style x:Key="PageArrow" TargetType="Button">
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Glass" CornerRadius="14" Background="{DynamicResource NavDockBg}"
+              BorderBrush="{DynamicResource CardGlassBorder}" BorderThickness="1">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Glass" Property="Background" Value="{DynamicResource NavActiveBg}"/>
+                <Setter TargetName="Glass" Property="BorderBrush" Value="{DynamicResource BrandSky}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Glass" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+                <Setter TargetName="Glass" Property="BorderThickness" Value="2"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="FilmstripItem" TargetType="Button">
+      <Setter Property="Margin" Value="3,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="{DynamicResource CardSoftBg}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border CornerRadius="8" Background="{TemplateBinding Background}"
+                RenderOptions.BitmapScalingMode="HighQuality"/>
+              <Border x:Name="Rim" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource CardGlassBorder}"/>
+              <Border x:Name="FocusRing" Margin="3" CornerRadius="5" BorderThickness="1"
+                BorderBrush="{DynamicResource InkPrimary}" Visibility="Collapsed"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource BrandSky}"/>
+              </Trigger>
+              <Trigger Property="Tag" Value="active">
+                <Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource BrandSky}"/>
+                <Setter TargetName="Rim" Property="BorderThickness" Value="2.5"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+  <StackPanel>
+    <TextBlock Text="同组画作" Foreground="{DynamicResource InkPrimary}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <Button x:Name="PreviousPage" Style="{StaticResource PageArrow}" IsEnabled="False"
+        AutomationProperties.AutomationId="AtelierFilmstripPrev" AutomationProperties.Name="上一组画作"
+        ToolTip="上一组画作" Click="PreviousClick">
+        <Path Data="M 8,1 L 3,6 L 8,11" Stroke="{DynamicResource InkSecondary}" StrokeThickness="1.6"
+          StrokeStartLineCap="Round" StrokeLineJoin="Round" StrokeEndLineCap="Round"/>
+      </Button>
+      <UniformGrid x:Name="Thumbnails" Grid.Column="1" Rows="1" Margin="3,0" Height="64"
+        SizeChanged="ThumbnailsSizeChanged" Button.Click="ThumbnailClick"/>
+      <Button x:Name="NextPage" Grid.Column="2" Style="{StaticResource PageArrow}" IsEnabled="False"
+        AutomationProperties.AutomationId="AtelierFilmstripNext" AutomationProperties.Name="下一组画作"
+        ToolTip="下一组画作" Click="NextClick">
+        <Path Data="M 3,1 L 8,6 L 3,11" Stroke="{DynamicResource InkSecondary}" StrokeThickness="1.6"
+          StrokeStartLineCap="Round" StrokeLineJoin="Round" StrokeEndLineCap="Round"/>
+      </Button>
+    </Grid>
+  </StackPanel>
+</UserControl>

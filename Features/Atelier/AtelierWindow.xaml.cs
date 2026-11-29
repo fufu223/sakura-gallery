@@ -54,6 +54,9 @@ public partial class AtelierWindow : Window
 
     private AtelierCollection fullCollection = AtelierCollection.Empty;
     private AtelierChapter? openChapter;
+    private readonly Dictionary<string, AtelierChapter> chapterByPath = new(StringComparer.OrdinalIgnoreCase);
+    private BitmapSource? galleryBackdrop;
+    private IInputElement? detailReturnFocus;
     private CancellationTokenSource? scanToken;
 
     public AtelierWindow(string? initialDirectory = null, double? width = null, double? height = null)
@@ -85,6 +88,8 @@ public partial class AtelierWindow : Window
         Lightbox.SetStore(store);
         Lightbox.FavoriteChanged += (_, _) => OnFavoritesMutated();
         Lightbox.TagRequested += (_, tag) => JumpToExploreTag(tag);
+        Lightbox.PreviewChanged += SetAmbientImage;
+        Lightbox.IsVisibleChanged += DetailVisibilityChanged;
 
         InitVectorChrome();
         ApplyTheme(lightTheme);
@@ -248,13 +253,21 @@ public partial class AtelierWindow : Window
             RailThemeLabel.Text = "晴空";
         }
 
+        Resources["DetailCardBg"] = light
+            ? BuildGradient(Color.FromArgb(0xCB, 0xF4, 0xEC, 0xFF), Color.FromArgb(0xA8, 0xDA, 0xDE, 0xFF), Color.FromArgb(0xCA, 0xEC, 0xEF, 0xFF))
+            : BuildGradient(Color.FromArgb(0xC2, 0x32, 0x32, 0x54), Color.FromArgb(0xAC, 0x26, 0x32, 0x54), Color.FromArgb(0xBF, 0x38, 0x35, 0x55));
+        Resources["DetailVeil"] = light
+            ? BuildGradient(Color.FromArgb(0xB5, 0xB2, 0xA7, 0xE0), Color.FromArgb(0xB0, 0xA9, 0xB7, 0xEF), Color.FromArgb(0xD7, 0xE5, 0xD9, 0xF8))
+            : BuildGradient(Color.FromArgb(0xB5, 0x30, 0x2A, 0x56), Color.FromArgb(0xA0, 0x28, 0x37, 0x60), Color.FromArgb(0xB0, 0x4D, 0x41, 0x68));
         UpdateSearchCapsuleAppearance(SearchBox.IsKeyboardFocused);
         UpdateHeaderChromeState();
     }
 
     private async Task LoadDirectoryAsync(string directory)
     {
+        Lightbox.Close();
         CancelScan();
+        chapterByPath.Clear();
         currentDirectory = directory.Trim();
         UpdateDrawerControls();
 
@@ -283,6 +296,10 @@ public partial class AtelierWindow : Window
                 return;
             }
 
+            foreach (var chapter in fullCollection.Chapters)
+            {
+                foreach (var piece in chapter.Pieces) chapterByPath[piece.FilePath] = chapter;
+            }
             store.EnsureSeeded(fullCollection);
             activeThemeId = "all";
             activeCollectionKind = "全部";
@@ -326,6 +343,7 @@ public partial class AtelierWindow : Window
 
     private void SwitchRoute(GalleryRoute route)
     {
+        Lightbox.Close();
         CloseDrawer();
         CloseSearchDropdown();
         currentRoute = route;
@@ -665,6 +683,12 @@ public partial class AtelierWindow : Window
     private void HeroSlideChanged(object? sender, BitmapSource? bmp)
     {
         if (bmp is null) return;
+        galleryBackdrop = bmp;
+        if (!Lightbox.IsOpen) SetAmbientImage(bmp);
+    }
+
+    private void SetAmbientImage(BitmapSource bmp)
+    {
         if (AmbientFrontImage.Source is null)
         {
             AmbientBackImage.Source = bmp;
@@ -687,15 +711,40 @@ public partial class AtelierWindow : Window
     private void OnPieceOpen(object? sender, AtelierEventArgs e)
     {
         if (e.Piece is not { } piece || fullCollection.Chapters.Count == 0) return;
-        var owner = fullCollection.Chapters.FirstOrDefault(c => c.Pieces.Any(p => string.Equals(p.FilePath, piece.FilePath, StringComparison.OrdinalIgnoreCase)))
-            ?? fullCollection.Chapters[0];
+        if (!chapterByPath.TryGetValue(piece.FilePath, out var owner)) return;
         IReadOnlyList<AtelierPiece> sequence = currentRoute switch
         {
             GalleryRoute.Collections when openChapter is not null => openChapter.Pieces,
             GalleryRoute.Exhibition when activeThemeId != "all" && fullCollection.Themes.FirstOrDefault(t => t.Id == activeThemeId) is { } theme => theme.Pieces,
             _ => owner.Pieces,
         };
-        Lightbox.Open(piece, sequence, owner);
+        OpenDetail(piece, sequence, owner);
+    }
+
+    private void OpenDetail(AtelierPiece piece, IReadOnlyList<AtelierPiece> sequence, AtelierChapter owner)
+    {
+        CloseSearchDropdown();
+        if (!Lightbox.IsOpen) detailReturnFocus = Keyboard.FocusedElement;
+        DetailContextTitle.Text = owner.Title;
+        DetailContextByline.Text = owner.Byline;
+        Lightbox.Open(piece, sequence, chapterByPath);
+    }
+
+    private void DetailVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        bool open = Lightbox.IsOpen;
+        // 隐藏来源视图但保留其布局和滚动位置，让返回落在原位置。
+        RouteHost.Visibility = open ? Visibility.Hidden : Visibility.Visible;
+        RouteTabs.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+        DetailContext.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        AmbientVeil.SetResourceReference(Border.BackgroundProperty, open ? "DetailVeil" : "AmbientVeilBrush");
+        UpdateHeaderChromeState();
+        if (!open)
+        {
+            if (galleryBackdrop is not null) SetAmbientImage(galleryBackdrop);
+            if (detailReturnFocus is UIElement { IsVisible: true, Focusable: true } previous) previous.Focus();
+            detailReturnFocus = null;
+        }
     }
 
     private void OnPieceFavorite(object? sender, AtelierEventArgs e)
@@ -753,6 +802,7 @@ public partial class AtelierWindow : Window
 
     private void ShuffleClick(object sender, RoutedEventArgs e)
     {
+        Lightbox.Close();
         shuffleSeed = rng.Next(1, int.MaxValue);
         exhibitionLimit = PageStep;
         if (currentRoute != GalleryRoute.Exhibition) SwitchRoute(GalleryRoute.Exhibition);
@@ -785,7 +835,7 @@ public partial class AtelierWindow : Window
     {
         if (openChapter is { Pieces.Count: > 0 })
         {
-            Lightbox.Open(openChapter.Pieces[0], openChapter.Pieces, openChapter);
+            OpenDetail(openChapter.Pieces[0], openChapter.Pieces, openChapter);
         }
     }
 
@@ -872,8 +922,9 @@ public partial class AtelierWindow : Window
     private void UpdateHeaderChromeState()
     {
         if (TopHeaderBar is null) return;
-        TopHeaderBar.SetResourceReference(Border.BackgroundProperty, isHeaderScrolled ? "HeaderScrolledBg" : "HeaderBg");
-        TopHeaderBar.BorderThickness = new Thickness(0, 0, 0, isHeaderScrolled ? 1 : 0);
+        bool scrolled = isHeaderScrolled && !Lightbox.IsOpen;
+        TopHeaderBar.SetResourceReference(Border.BackgroundProperty, scrolled ? "HeaderScrolledBg" : "HeaderBg");
+        TopHeaderBar.BorderThickness = new Thickness(0, 0, 0, scrolled ? 1 : 0);
         UpdateHeaderStatus();
     }
 
@@ -1009,12 +1060,6 @@ public partial class AtelierWindow : Window
 
     private void WindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (Lightbox.IsOpen)
-        {
-            if (Lightbox.HandleKey(e.Key)) e.Handled = true;
-            return;
-        }
-
         if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
         {
             FocusSearchAndOpenDropdown();
@@ -1034,6 +1079,14 @@ public partial class AtelierWindow : Window
         {
             OpenDrawer();
             e.Handled = true;
+        }
+        else if (Lightbox.IsOpen)
+        {
+            if (Keyboard.Modifiers == ModifierKeys.None && !SearchBox.IsKeyboardFocused &&
+                SearchDropdownOverlay.Visibility != Visibility.Visible && DrawerOverlay.Visibility != Visibility.Visible)
+            {
+                e.Handled = Lightbox.HandleKey(e.Key);
+            }
         }
         else if (e.Key == Key.Home && Keyboard.Modifiers == ModifierKeys.None && !SearchBox.IsKeyboardFocused)
         {
