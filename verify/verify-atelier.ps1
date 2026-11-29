@@ -2,16 +2,28 @@
 <#
 .SYNOPSIS
 在 Windows 桌面运行画集艺术室原型（--atelier）并截取多路由、双外观与 1280×800 / 1920×1080 实机截图。
+.PARAMETER NovelBooks
+指定含两本 EPUB 的样本目录，其中至少一本有多章。脚本使用副本测试书架和续读。
+.PARAMETER NovelImportUrl
+在文库回归中从该作品页在线导入一本 EPUB。
+.PARAMETER NovelOnly
+只运行文库回归，需要指定 NovelBooks。
 #>
 [CmdletBinding()]
-param()
+param(
+    [string] $NovelBooks,
+    [string] $NovelImportUrl,
+    [switch] $NovelOnly
+)
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $repoRoot 'dist\V003-cel\映集.exe'
 $dataset = 'F:\DSH\workspace\datasets'
 if (-not [IO.File]::Exists($exe)) { throw "找不到发布程序 $exe，请先执行 build.ps1。" }
-if (-not [IO.Directory]::Exists($dataset)) { throw "找不到数据集目录 $dataset。" }
+if (-not $NovelOnly -and -not [IO.Directory]::Exists($dataset)) { throw "找不到数据集目录 $dataset。" }
+if ($NovelOnly -and -not $NovelBooks) { throw '请用 -NovelBooks 指定含测试 EPUB 的目录。' }
+if (-not $NovelOnly -and ($NovelBooks -or $NovelImportUrl)) { throw '文库参数需配合 -NovelOnly 使用。' }
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 if (-not ('AtelierVerify.Native' -as [type])) {
@@ -122,6 +134,106 @@ function Stop-Atelier($Proc) {
 }
 
 $captured = [Collections.Generic.List[string]]::new()
+
+function Wait-Chapter($Proc, $Win, [int]$Chapter) {
+    $null = Wait-For $Proc {
+        $count = Find-Id $Win 'AtelierNovelChapterCount'
+        $saved = Find-Id $Win 'AtelierNovelSavedProgress'
+        if ($count -and $count.Current.Name -like "第 $Chapter / *" -and $saved -and $saved.Current.Name -eq '已保存阅读进度') { $saved }
+    } "正文和进度已保存（第 $Chapter 章）"
+}
+
+function Test-NovelShelf {
+    $books = @(Get-ChildItem -LiteralPath $NovelBooks -File -Filter '*.epub')
+    if ($books.Count -ne 2) { throw '-NovelBooks 应包含两本 EPUB，其中至少一本有多章。' }
+    $emptyGallery = Join-Path $runRoot 'empty-gallery'
+    $shelf = Join-Path $runRoot 'epub'
+    $null = New-Item -ItemType Directory -Path $emptyGallery, $shelf
+    $settings = Join-Path $profileRoot 'atelier.json'
+    $argsList = @('--atelier', '--dir', $emptyGallery, '--width', '1280', '--height', '800')
+    $proc, $win, $hwnd = Start-Atelier $argsList $profileRoot
+    try {
+        Invoke-Id $proc $win 'RailNovelBtn'
+        $null = Wait-For $proc {
+            $summary = Find-Id $win 'AtelierNovelSummary'
+            if ($summary -and $summary.Current.Name -eq '尚未设置 EPUB 目录') { $summary }
+        } '空配置文库入口'
+    } finally { Stop-Atelier $proc }
+
+    foreach ($book in $books) { Copy-Item -LiteralPath $book.FullName -Destination $shelf }
+    $before = @(Get-ChildItem -LiteralPath $shelf -File | Get-FileHash | ForEach-Object Hash)
+    # 预置目录模拟上次选择，在隔离目录验证书架及续读，避免原生文件夹对话框依赖桌面焦点。
+    @{ NovelDirectory = $shelf; LightTheme = $true } | ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding UTF8
+    $proc, $win, $hwnd = Start-Atelier $argsList $profileRoot
+    try {
+        Invoke-Id $proc $win 'RailNovelBtn'
+        $cardId = [Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty, 'AtelierNovelBook')
+        $cards = Wait-For $proc {
+            $items = $win.FindAll($descendants, $cardId)
+            if ($items.Count -eq 2) { ,$items }
+        } '两本 EPUB 书卡'
+        $captured.Add((Save-Shot $hwnd '11-novel-shelf-sky.png'))
+        $titles = @($cards | ForEach-Object { $_.Current.Name })
+        $multiTitle = $null
+        foreach ($title in $titles) {
+            $name = [Windows.Automation.PropertyCondition]::new($automation::NameProperty, $title)
+            $query = [Windows.Automation.AndCondition]::new($cardId, $name)
+            $card = Wait-For $proc { $win.FindFirst($descendants, $query) } "书卡 $title"
+            $card.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            Wait-Chapter $proc $win 1
+            $next = Find-Id $win 'AtelierNovelNext'
+            if ($next.Current.IsEnabled) {
+                $multiTitle = $title
+                Invoke-Id $proc $win 'AtelierNovelNext'
+                Wait-Chapter $proc $win 2
+                $captured.Add((Save-Shot $hwnd '12-novel-reading-sky.png'))
+                Invoke-Id $proc $win 'AtelierThemeToggle'
+                Start-Sleep -Milliseconds 350
+                $captured.Add((Save-Shot $hwnd '13-novel-reading-starlight.png'))
+            }
+            Invoke-Id $proc $win 'AtelierNovelBack'
+        }
+        if (-not $multiTitle) { throw '样本没有可切换章节的 EPUB。' }
+        Invoke-Id $proc $win 'RailGalleryBtn'
+        $null = Wait-For $proc { Find-Id $win 'AtelierPickFolder' } '返回画集空态'
+        Invoke-Id $proc $win 'RailNovelBtn'
+        $null = Wait-For $proc { Find-Id $win 'AtelierNovelBook' } '再次进入书架'
+    } finally { Stop-Atelier $proc }
+
+    $proc, $win, $hwnd = Start-Atelier $argsList $profileRoot
+    try {
+        Invoke-Id $proc $win 'RailNovelBtn'
+        $name = [Windows.Automation.PropertyCondition]::new($automation::NameProperty, $multiTitle)
+        $query = [Windows.Automation.AndCondition]::new($cardId, $name)
+        $card = Wait-For $proc { $win.FindFirst($descendants, $query) } '重启恢复文库目录'
+        $card.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Wait-Chapter $proc $win 2
+        Invoke-Id $proc $win 'AtelierNovelPrevious'
+        Wait-Chapter $proc $win 1
+        Invoke-Id $proc $win 'AtelierNovelBack'
+        if ($NovelImportUrl) {
+            $address = Wait-For $proc { Find-Id $win 'AtelierNovelAddress' } '作品页地址输入框'
+            $address.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($NovelImportUrl)
+            Invoke-Id $proc $win 'AtelierNovelFetch'
+            $null = Wait-For $proc {
+                $progress = Find-Id $win 'AtelierNovelProgress'
+                if ($progress.Current.Name -like '抓取失败：*') { throw $progress.Current.Name }
+                if ($progress.Current.Name -like '已收入书架：*') { $progress }
+            } '在线作品导入 EPUB' 180
+            if (@(Get-ChildItem -LiteralPath $shelf -File -Filter '*.epub').Count -ne 3) { throw '未生成第三本 EPUB。' }
+        }
+    } finally { Stop-Atelier $proc }
+    $after = @(Get-ChildItem -LiteralPath $shelf -File -Filter '*.epub' | Get-FileHash | ForEach-Object Hash)
+    if (@($before | Where-Object { $_ -notin $after }).Count -gt 0) { throw '已有 EPUB 内容发生变化。' }
+    Write-Host 'NOVELS=PASS'
+}
+
+if ($NovelOnly) {
+    Test-NovelShelf
+    Write-Host "ATELIER_RUN=$runRoot"
+    $captured | ForEach-Object { Write-Host "SHOT=$_" }
+    return
+}
 
 # 1. 全量数据集 1280x800 多路由与双主题验收
 $proc, $win, $hwnd = Start-Atelier @('--atelier', '--dir', $dataset, '--width', '1280', '--height', '800') $profileRoot

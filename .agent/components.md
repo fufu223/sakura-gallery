@@ -17,6 +17,7 @@
 | 读写目录、个人记录和 PNG 溯源 | [路径页](../Features/Paths/PathsView.xaml.cs) · [存储](../Storage/StudioStore.cs) | `Features/Paths/`、`Storage/` |
 | EPUB、原声会话及作品版本关联 | [阅读与音乐](../Features/Reading/ReadingSession.cs) · [作品关联](../Features/Series/SeriesSession.cs) | `Features/Reading/`、`Features/Series/` |
 | 无边框画集原型、缩略缓存与鉴赏层 | [AtelierWindow](../Features/Atelier/AtelierWindow.xaml.cs) · [目录与主题](../Features/Atelier/AtelierCatalog.cs) · [本地展架](../Features/Atelier/AtelierStore.cs) | `Features/Atelier/` |
+| 轻小说书架、在线作品导入、内置阅读 | [书架](../Features/Novels/NovelShelf.cs) · [导入](../Features/Novels/NovelImport.cs) · [阅读器](../Features/Novels/NovelReaderView.xaml.cs) | `Features/Novels/` |
 
 各组件沿用现有目录。新增组件时先登记 `CMP` 号，再按下列依赖规则接线。移动已登记组件时沿用原号。[分包清单](packages.json) · [包号与迁移规则](packages.md)
 

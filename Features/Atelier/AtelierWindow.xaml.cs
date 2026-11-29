@@ -10,6 +10,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using PrismShelf.Features.Novels;
 
 namespace PrismShelf.Atelier;
 
@@ -28,6 +29,7 @@ public partial class AtelierWindow : Window
         Collections,
         Favorites,
         Explore,
+        Novel,
     }
 
     private readonly AtelierStore store;
@@ -53,6 +55,9 @@ public partial class AtelierWindow : Window
     private bool isHeaderScrolled;
 
     private AtelierCollection fullCollection = AtelierCollection.Empty;
+    private CancellationTokenSource? novelScan;
+    private CancellationTokenSource? novelFetch;
+    private bool novelLoaded;
     private AtelierChapter? openChapter;
     private readonly Dictionary<string, AtelierChapter> chapterByPath = new(StringComparer.OrdinalIgnoreCase);
     private BitmapSource? galleryBackdrop;
@@ -124,7 +129,12 @@ public partial class AtelierWindow : Window
             UpdateDrawerControls();
             await LoadDirectoryAsync(currentDirectory);
         };
-        Closed += (_, _) => CancelScan();
+        Closed += (_, _) =>
+        {
+            CancelScan();
+            novelFetch?.Cancel();
+            novelScan?.Cancel();
+        };
     }
 
     private void InitVectorChrome()
@@ -337,7 +347,7 @@ public partial class AtelierWindow : Window
         FavoritesView.Visibility = Visibility.Collapsed;
         ExploreView.Visibility = Visibility.Collapsed;
         EmptyBody.Text = message ?? "选择一个本地图片目录或数据集。映集将以只读方式呈现，为你搭建专属的二次元艺术藏馆。";
-        EmptyStage.Visibility = Visibility.Visible;
+        EmptyStage.Visibility = currentRoute == GalleryRoute.Novel ? Visibility.Collapsed : Visibility.Visible;
         UpdateFavBadge();
     }
 
@@ -351,8 +361,26 @@ public partial class AtelierWindow : Window
         RouteCollectionsBtn.Tag = route == GalleryRoute.Collections ? "active" : null;
         RouteFavoritesBtn.Tag = route == GalleryRoute.Favorites ? "active" : null;
         RouteExploreBtn.Tag = route == GalleryRoute.Explore ? "active" : null;
+        RailGalleryBtn.Tag = route != GalleryRoute.Novel ? "active" : null;
+        RailNovelBtn.Tag = route == GalleryRoute.Novel ? "active" : null;
 
-        if (fullCollection.Chapters.Count == 0) return;
+        if (route == GalleryRoute.Novel)
+        {
+            ShowNovelRoute();
+            return;
+        }
+        NovelView.Visibility = Visibility.Collapsed;
+        NovelReaderHost.Content = null;
+        SetNovelHeader(false);
+
+        if (fullCollection.Chapters.Count == 0)
+        {
+            if (scanToken is null || LoadingBanner.Visibility == Visibility.Collapsed)
+            {
+                EmptyStage.Visibility = Visibility.Visible;
+            }
+            return;
+        }
         EmptyStage.Visibility = Visibility.Collapsed;
         ExhibitionList.Visibility = route == GalleryRoute.Exhibition ? Visibility.Visible : Visibility.Collapsed;
         CollectionsView.Visibility = route == GalleryRoute.Collections ? Visibility.Visible : Visibility.Collapsed;
@@ -888,6 +916,189 @@ public partial class AtelierWindow : Window
     private void RouteFavoritesClick(object sender, RoutedEventArgs e) => SwitchRoute(GalleryRoute.Favorites);
     private void RouteExploreClick(object sender, RoutedEventArgs e) => SwitchRoute(GalleryRoute.Explore);
 
+    private void RailNovelClick(object sender, RoutedEventArgs e)
+    {
+        if (currentRoute == GalleryRoute.Novel)
+        {
+            ReturnToNovelShelf();
+        }
+        else
+        {
+            SwitchRoute(GalleryRoute.Novel);
+        }
+    }
+
+    private void SetNovelHeader(bool visible)
+    {
+        NovelHeader.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        RouteTabs.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+        SearchCapsule.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ShowNovelRoute()
+    {
+        ExhibitionList.Visibility = Visibility.Collapsed;
+        CollectionsView.Visibility = Visibility.Collapsed;
+        FavoritesView.Visibility = Visibility.Collapsed;
+        ExploreView.Visibility = Visibility.Collapsed;
+        EmptyStage.Visibility = Visibility.Collapsed;
+        bool reading = NovelReaderHost.Content is not null;
+        NovelView.Visibility = reading ? Visibility.Collapsed : Visibility.Visible;
+        SetNovelHeader(true);
+        if (!novelLoaded)
+        {
+            novelLoaded = true;
+            _ = LoadNovelShelfAsync();
+        }
+        Dispatcher.InvokeAsync(RefreshHeaderTransition, DispatcherPriority.Loaded);
+    }
+
+    private async Task LoadNovelShelfAsync()
+    {
+        novelScan?.Cancel();
+        string folder = store.NovelDirectory;
+        NovelShelfList.ItemsSource = null;
+        NovelEmpty.Visibility = Visibility.Collapsed;
+        if (!Directory.Exists(folder))
+        {
+            NovelSummaryText.Text = folder.Length == 0 ? "尚未设置 EPUB 目录" : "已选目录不可用 · " + folder;
+            NovelEmpty.Visibility = Visibility.Visible;
+            return;
+        }
+        using var work = new CancellationTokenSource();
+        novelScan = work;
+        NovelSummaryText.Text = "正在扫描书架…";
+        try
+        {
+            List<NovelShelfEntry> items = await Task.Run(() => NovelShelf.Scan(folder, work.Token), work.Token);
+            if (!work.IsCancellationRequested)
+            {
+                NovelShelfList.ItemsSource = items;
+                NovelSummaryText.Text = $"{items.Count} 本 · {folder}";
+                NovelEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+        catch (OperationCanceledException) when (work.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (!work.IsCancellationRequested)
+            {
+                NovelSummaryText.Text = "扫描失败：" + ex.Message;
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(novelScan, work))
+            {
+                novelScan = null;
+            }
+        }
+    }
+
+    private async void NovelRefreshClick(object sender, RoutedEventArgs e) => await LoadNovelShelfAsync();
+
+    private async void NovelFolderClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "选择轻小说 EPUB 书架目录" };
+        if (Directory.Exists(store.NovelDirectory))
+        {
+            dialog.InitialDirectory = store.NovelDirectory;
+        }
+        if (dialog.ShowDialog(this) == true)
+        {
+            bool saved = store.SelectNovelDirectory(dialog.FolderName);
+            NovelProgressText.Text = saved ? "已选择本地书架。" : "目录仅在当前窗口生效，未能写入本地设置。";
+            await LoadNovelShelfAsync();
+        }
+    }
+
+    private void NovelCardClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: NovelShelfEntry entry })
+        {
+            return;
+        }
+        NovelView.Visibility = Visibility.Collapsed;
+        NovelReaderHost.Content = new NovelReaderView(entry, store.GetNovelChapter(entry.File),
+            chapter => store.SetNovelChapter(entry.File, chapter), ReturnToNovelShelf);
+    }
+
+    private void ReturnToNovelShelf()
+    {
+        NovelReaderHost.Content = null;
+        NovelView.Visibility = Visibility.Visible;
+        RailNovelBtn.Focus();
+    }
+
+    private void NovelCancelClick(object sender, RoutedEventArgs e) => novelFetch?.Cancel();
+
+    private async void NovelFetchClick(object sender, RoutedEventArgs e)
+    {
+        if (novelFetch is not null)
+        {
+            return;
+        }
+        if (!Uri.TryCreate(NovelAddressBox.Text.Trim(), UriKind.Absolute, out Uri? uri) || uri.Scheme is not ("http" or "https"))
+        {
+            NovelProgressText.Text = "请输入完整的作品页地址。";
+            return;
+        }
+        if (NovelSources.Match(uri) is null)
+        {
+            NovelProgressText.Text = "暂不支持这个来源，目前支持 カクヨム 与青空文库。";
+            return;
+        }
+        string folder = store.NovelDirectory;
+        if (!Directory.Exists(folder))
+        {
+            NovelProgressText.Text = "请先选择可用的 EPUB 书架目录。";
+            return;
+        }
+        using var work = new CancellationTokenSource();
+        novelFetch = work;
+        var progress = new Progress<string>(line =>
+        {
+            if (ReferenceEquals(novelFetch, work) && !work.IsCancellationRequested)
+            {
+                NovelProgressText.Text = line;
+            }
+        });
+        NovelSetBusy(true);
+        try
+        {
+            NovelImportResult result = await NovelImport.FetchAsync(uri, folder, progress, work.Token);
+            await LoadNovelShelfAsync();
+            NovelProgressText.Text = $"已收入书架：{Path.GetFileName(result.Path)} · {result.Work.TotalCharacters:N0} 字";
+        }
+        catch (OperationCanceledException) when (work.IsCancellationRequested)
+        {
+            NovelProgressText.Text = "已取消抓取。";
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            NovelProgressText.Text = "抓取失败：" + ex.Message;
+        }
+        finally
+        {
+            novelFetch = null;
+            NovelSetBusy(false);
+        }
+    }
+
+    private void NovelSetBusy(bool busy)
+    {
+        NovelFetchBtn.IsEnabled = !busy;
+        NovelFolderBtn.IsEnabled = !busy;
+        NovelCancelBtn.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        NovelAddressBox.IsEnabled = !busy;
+        if (busy)
+        {
+            NovelProgressText.Text = "正在抓取…";
+        }
+    }
+
     private void ThemeToggleClick(object sender, RoutedEventArgs e)
     {
         ApplyTheme(!lightTheme);
@@ -1060,7 +1271,7 @@ public partial class AtelierWindow : Window
 
     private void WindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
+        if (currentRoute != GalleryRoute.Novel && e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
         {
             FocusSearchAndOpenDropdown();
             e.Handled = true;
@@ -1088,7 +1299,7 @@ public partial class AtelierWindow : Window
                 e.Handled = Lightbox.HandleKey(e.Key);
             }
         }
-        else if (e.Key == Key.Home && Keyboard.Modifiers == ModifierKeys.None && !SearchBox.IsKeyboardFocused)
+        else if (currentRoute != GalleryRoute.Novel && e.Key == Key.Home && Keyboard.Modifiers == ModifierKeys.None && !SearchBox.IsKeyboardFocused)
         {
             GetScroller(ExhibitionList)?.ScrollToVerticalOffset(0);
             e.Handled = true;

@@ -62,6 +62,26 @@ internal sealed class AtelierStore
         }
     }
 
+    /// <summary>获取轻小说文库所选的本地目录，未选择时返回空字符串。</summary>
+    internal string NovelDirectory => data.NovelDirectory ?? "";
+
+    /// <summary>记录文库目录。返回 false 时，目录仅在当前窗口生效。</summary>
+    internal bool SelectNovelDirectory(string directory)
+    {
+        data.NovelDirectory = directory;
+        return TrySave();
+    }
+
+    /// <summary>读取该 EPUB 最后打开的零基章节，首次阅读时返回零。</summary>
+    internal int GetNovelChapter(string file) => data.NovelChapters.GetValueOrDefault(file);
+
+    /// <summary>保存该 EPUB 的零基章节。返回 false 时，本次进度仍在当前窗口可用。</summary>
+    internal bool SetNovelChapter(string file, int chapter)
+    {
+        data.NovelChapters[file] = chapter;
+        return TrySave();
+    }
+
     public IReadOnlyList<string> FavoritePaths => data.Favorites;
 
     /// <summary>首次使用且收藏为空时，从当前画集挑选不同章节的精选作品预置三个个人展架。</summary>
@@ -131,16 +151,32 @@ internal sealed class AtelierStore
         Save();
     }
 
-    public void Save()
+    public void Save() => TrySave();
+
+    private bool TrySave()
     {
-        if (!persistWrites) return;
+        if (!persistWrites)
+        {
+            return false;
+        }
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, JsonSerializer.Serialize(data));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(data));
+            File.Move(temporary, path, overwrite: true);
+            return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            try
+            {
+                File.Delete(temporary);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+            }
+            return false;
         }
     }
 
@@ -152,6 +188,7 @@ internal sealed class AtelierStore
             var loaded = JsonSerializer.Deserialize<AtelierState>(File.ReadAllText(path)) ?? new();
             loaded.Favorites ??= [];
             loaded.Shelves = new Dictionary<string, string>(loaded.Shelves ?? [], StringComparer.OrdinalIgnoreCase);
+            loaded.NovelChapters = new Dictionary<string, int>(loaded.NovelChapters ?? [], StringComparer.OrdinalIgnoreCase);
             return loaded;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
@@ -175,6 +212,8 @@ internal sealed class AtelierStore
         public bool IncludeAllRatings { get; set; }
         public bool LightTheme { get; set; } = true;
         public bool CelWallMode { get; set; }
+        public string? NovelDirectory { get; set; }
+        public Dictionary<string, int> NovelChapters { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public bool Seeded { get; set; }
         public List<string> Favorites { get; set; } = [];
         public Dictionary<string, string> Shelves { get; set; } = new(StringComparer.OrdinalIgnoreCase);

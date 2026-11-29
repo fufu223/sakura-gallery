@@ -17,6 +17,16 @@
 | [BIZ-STUDIO-GALLERY](#biz-studio-gallery) | 画片、收藏、手记、原像素、翻图与回原章 |
 | [BIZ-STUDIO-READING](#biz-studio-reading) | EPUB、原声、伴读、歌词和音频焦点 |
 | [BIZ-STUDIO-SERIES](#biz-studio-series) | 作品关联、版本候选、手动改绑与撤销 |
+| [BIZ-ATELIER-NOVELS](#biz-atelier-novels) | 艺术室、轻小说文库、EPUB 书架、抓取、内置阅读、续读 |
+
+## BIZ-ATELIER-NOVELS
+
+**画集艺术室的轻小说文库**
+
+- `--atelier` 左侧「文库」打开独立书架。选择本地 EPUB 目录后扫描其顶层，展示封面、书名、作者和章数。单本读取失败时保留带提示的书卡。[窗口](../Features/Atelier/AtelierWindow.xaml.cs) · [书架](../Features/Novels/NovelShelf.cs)
+- 点书卡在同一窗口打开内置阅读器。目录与前后章按钮切换正文并显示内嵌插画，返回可继续浏览书架，晴空和星夜使用艺术室现有外观。进度按 EPUB 完整路径保存最后成功载入的章节，书架目录和进度均保存在本机 `atelier.json`，可用 `PRISMSHELF_DATA` 隔离。[阅读器](../Features/Novels/NovelReaderView.xaml) · [本地设置](../Features/Atelier/AtelierStore.cs)
+- 粘贴カクヨム作品地址或青空文库正文页地址可抓取公开正文并将新 EPUB 写入所选书架目录。提交完整文件前可取消，同名书自动加序号，现有 EPUB 保持原样。[导入](../Features/Novels/NovelImport.cs) · [来源](../Features/Novels/NovelSources.cs)
+- 验收：从艺术室入口打开两册本地 EPUB，切章、切换双外观、返回书架和画集，重启验证续读。可用 `-NovelOnly -NovelBooks` 执行专项桌面回归。[验证脚本](../verify/verify-atelier.ps1)
 
 ## BIZ-STUDIO-HOME
 
