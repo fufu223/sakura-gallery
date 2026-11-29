@@ -28,8 +28,8 @@ internal sealed class AtelierEventArgs(RoutedEvent routedEvent, AtelierPiece? pi
 }
 
 /// <summary>
-/// 画集中的单张画片。支持圆角交错框与 45° 斜切透卡两种外框、
-/// 全息棱镜悬停描边、右上角独立红心收藏按钮与底部画师规格浮层。
+/// 画集中的单张画片。统一 12px 圆角（或 12px 斜切透卡），
+/// 克制的天青悬停边框、右上角红心收藏按钮与底部画师规格浮层。
 /// </summary>
 public sealed class PieceTile : Border
 {
@@ -39,18 +39,17 @@ public sealed class PieceTile : Border
 
     internal static Func<string, bool>? FavoriteLookup { get; set; }
 
-    private static readonly Brush Placeholder = Frozen(Color.FromRgb(0x16, 0x1D, 0x2F));
+    private static readonly Brush Placeholder = Frozen(Color.FromRgb(0xE2, 0xEB, 0xF6));
     private static readonly Brush SakuraPink = Frozen(Color.FromRgb(0xFB, 0x72, 0x99));
-    private static readonly Brush SkyCyan = Frozen(Color.FromRgb(0x56, 0xD8, 0xF2));
-    private static readonly Brush PrismRim = BuildPrismBrush();
+    private static readonly Brush BrandSky = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
 
     private readonly Image image = new() { Stretch = Stretch.UniformToFill, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5) };
     private readonly ScaleTransform zoom = new(1, 1);
-    private readonly Border roundedRim = new() { BorderBrush = PrismRim, BorderThickness = new Thickness(1.6), CornerRadius = new CornerRadius(10), Opacity = 0, IsHitTestVisible = false };
-    private readonly Path chamferRim = new() { Stroke = PrismRim, StrokeThickness = 1.6, Opacity = 0, IsHitTestVisible = false };
+    private readonly Border roundedRim = new() { BorderBrush = BrandSky, BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(12), Opacity = 0, IsHitTestVisible = false };
+    private readonly Path chamferRim = new() { Stroke = BrandSky, StrokeThickness = 1.5, Opacity = 0, IsHitTestVisible = false };
     private readonly Border celPunch;
     private readonly Border caption = new() { Opacity = 0, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, Padding = new Thickness(14, 34, 14, 11) };
-    private readonly TextBlock badgeText = new() { Foreground = SkyCyan, FontSize = 10.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 2) };
+    private readonly TextBlock badgeText = new() { Foreground = Frozen(Color.FromRgb(0xB8, 0xD8, 0xFA)), FontSize = 10.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 2) };
     private readonly TextBlock captionText = new() { Foreground = Brushes.White, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Border heartButton;
     private readonly Path heartPath;
@@ -69,12 +68,11 @@ public sealed class PieceTile : Border
         image.RenderTransform = zoom;
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
 
-        caption.Background = new LinearGradientBrush(Color.FromArgb(0, 8, 10, 18), Color.FromArgb(0xD8, 8, 10, 18), 90);
+        caption.Background = new LinearGradientBrush(Color.FromArgb(0, 10, 15, 28), Color.FromArgb(0xD4, 10, 15, 28), 90);
         caption.Child = new StackPanel { Children = { badgeText, captionText } };
 
-        // V003 演进来的赛璐璐片耳微章，仅在斜切透卡模式下出现。
         var punchStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        punchStack.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = SkyCyan, Margin = new Thickness(0, 0, 5, 0) });
+        punchStack.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = BrandSky, Margin = new Thickness(0, 0, 5, 0) });
         punchStack.Children.Add(new Border { Width = 12, Height = 4, CornerRadius = new CornerRadius(2), Background = Frozen(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)) });
         celPunch = new Border
         {
@@ -82,9 +80,9 @@ public sealed class PieceTile : Border
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(10, 10, 0, 0),
             Padding = new Thickness(8, 5, 8, 5),
-            CornerRadius = new CornerRadius(9),
-            Background = Frozen(Color.FromArgb(0x9A, 0x0B, 0x10, 0x1E)),
-            BorderBrush = Frozen(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)),
+            CornerRadius = new CornerRadius(8),
+            Background = Frozen(Color.FromArgb(0x8C, 0x0C, 0x13, 0x22)),
+            BorderBrush = Frozen(Color.FromArgb(0x32, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1),
             IsHitTestVisible = false,
             Visibility = Visibility.Collapsed,
@@ -94,14 +92,14 @@ public sealed class PieceTile : Border
         heartPath = AtelierIcons.CreateIcon(AtelierIcons.HeartFilled, 14, Brushes.White, Brushes.Transparent, 1.7);
         heartButton = new Border
         {
-            Width = 32,
-            Height = 32,
-            CornerRadius = new CornerRadius(16),
+            Width = 30,
+            Height = 30,
+            CornerRadius = new CornerRadius(15),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 10, 10, 0),
-            Background = Frozen(Color.FromArgb(0x98, 0x0B, 0x10, 0x1E)),
-            BorderBrush = Frozen(Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF)),
+            Background = Frozen(Color.FromArgb(0x8C, 0x0C, 0x13, 0x22)),
+            BorderBrush = Frozen(Color.FromArgb(0x32, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1),
             Opacity = 0,
             Cursor = Cursors.Hand,
@@ -182,7 +180,7 @@ public sealed class PieceTile : Border
         {
             image.Source = await AtelierThumbs.GetAsync(piece, slot.Edge, token);
             if (token.IsCancellationRequested) return;
-            image.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            image.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         }
         catch (OperationCanceledException)
         {
@@ -198,13 +196,13 @@ public sealed class PieceTile : Border
         bool chamfered = Data?.Chamfered ?? false;
         if (chamfered)
         {
-            var geo = AtelierIcons.BuildChamferGeometry(size, 14);
+            var geo = AtelierIcons.BuildChamferGeometry(size, 12);
             Clip = geo;
             chamferRim.Data = geo;
         }
         else
         {
-            Clip = new RectangleGeometry(new Rect(size), 10, 10);
+            Clip = new RectangleGeometry(new Rect(size), 12, 12);
         }
     }
 
@@ -214,8 +212,8 @@ public sealed class PieceTile : Border
         RaiseEvent(new AtelierEventArgs(AtelierEvents.FavoriteEvent, slot.Piece) { Source = this });
         RefreshFavorite();
         var pop = new DoubleAnimationUsingKeyFrames();
-        pop.KeyFrames.Add(new EasingDoubleKeyFrame(1.28, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(110))));
-        pop.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(240))));
+        pop.KeyFrames.Add(new EasingDoubleKeyFrame(1.25, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(100))));
+        pop.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(220))));
         heartScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
         heartScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
     }
@@ -224,7 +222,7 @@ public sealed class PieceTile : Border
     {
         heartPath.Stroke = isFavorite ? SakuraPink : Brushes.White;
         heartPath.Fill = isFavorite ? SakuraPink : Brushes.Transparent;
-        heartButton.BorderBrush = isFavorite ? Frozen(Color.FromArgb(0x90, 0xFB, 0x72, 0x99)) : Frozen(Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF));
+        heartButton.BorderBrush = isFavorite ? Frozen(Color.FromArgb(0x90, 0xFB, 0x72, 0x99)) : Frozen(Color.FromArgb(0x32, 0xFF, 0xFF, 0xFF));
         heartButton.Opacity = isFavorite || hovered ? 1 : 0;
     }
 
@@ -239,9 +237,9 @@ public sealed class PieceTile : Border
     {
         hovered = on;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var time = TimeSpan.FromMilliseconds(on ? 240 : 180);
-        zoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(on ? 1.045 : 1, time) { EasingFunction = ease });
-        zoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(on ? 1.045 : 1, time) { EasingFunction = ease });
+        var time = TimeSpan.FromMilliseconds(on ? 220 : 170);
+        zoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(on ? 1.035 : 1, time) { EasingFunction = ease });
+        zoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(on ? 1.035 : 1, time) { EasingFunction = ease });
         caption.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, time) { EasingFunction = ease });
         roundedRim.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, time) { EasingFunction = ease });
         chamferRim.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, time) { EasingFunction = ease });
@@ -251,21 +249,6 @@ public sealed class PieceTile : Border
     private void Open()
     {
         if (Data is { } slot) RaiseEvent(new AtelierEventArgs(AtelierEvents.OpenEvent, slot.Piece) { Source = this });
-    }
-
-    private static Brush BuildPrismBrush()
-    {
-        var brush = new LinearGradientBrush(
-            new GradientStopCollection
-            {
-                new(Color.FromRgb(0x38, 0xBD, 0xF8), 0),
-                new(Color.FromRgb(0x8B, 0x74, 0xFF), 0.5),
-                new(Color.FromRgb(0xFB, 0x72, 0x99), 1),
-            },
-            new Point(0, 0),
-            new Point(1, 1));
-        brush.Freeze();
-        return brush;
     }
 
     private static Brush Frozen(Color color)

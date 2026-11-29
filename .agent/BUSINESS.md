@@ -51,7 +51,7 @@
 
 - 画集汇总选定的本地图库、工作台索引、留影与彩页，并附原创分镜。大图双击锚点缩放、拖拽平移，键盘与边缘入口翻图。收藏状态与作品手记按标识保存，留影回原片，含来源的彩页可回原章。[画集](../Features/SceneGallery/SceneGalleryView.xaml.cs)
 - 墙上可按来源筛选、多选作品并追加标签。批量操作返回每张图片实际新增的标签，撤销时保留此前存在的标签。
-- `--atelier`（或 `PRISMSHELF_ATELIER=1`）进入画集艺术室原型：只读读取 `manifest.jsonl` 或文件夹，包含「展厅 / 典藏目录 / 我的收藏 / 灵感探索」四路由、星夜/晴空双外观、定制矢量图标与本地展架持久化。[画集原型](../Features/Atelier/AtelierWindow.xaml.cs) · [V004 设计归档](../design/versions/V004-atelier/README.md) · [原型验收](../verify/verify-atelier.ps1)
+- `--atelier`（或 `PRISMSHELF_ATELIER=1`）进入画集艺术室原型：只读读取 `manifest.jsonl` 或文件夹，包含「展厅 / 典藏目录 / 我的收藏 / 灵感探索」四路由、默认「晴空蓝白」/一键切换「星夜展厅」、定制矢量图标与本地展架持久化。[画集原型](../Features/Atelier/AtelierWindow.xaml.cs) · [V005 设计归档](../design/versions/V005-atelier-polish/README.md) · [原型验收](../verify/verify-atelier.ps1)
 - 验收：从墙打开、翻图、返回，检查当前画片位置；收藏、写手记并重启；从已保存的留影回放。
 
 ## BIZ-STUDIO-READING

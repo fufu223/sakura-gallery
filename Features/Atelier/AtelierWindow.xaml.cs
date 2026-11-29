@@ -12,8 +12,8 @@ using Microsoft.Win32;
 namespace PrismShelf.Atelier;
 
 /// <summary>
-/// 映集画集私人艺术藏馆主窗口。采用左侧细轨 + 顶部分路由胶囊导航（展厅 / 典藏目录 / 我的收藏 / 灵感探索），
-/// 支持星夜展厅与晴空透卡双外观实时切换、交错画框与斜切透卡两种艺术墙排版。
+/// 映集画集私人艺术藏馆主窗口。采用左侧一级导轨 + 顶部分路由标签（展厅 / 典藏目录 / 我的收藏 / 灵感探索），
+/// 默认使用日系晴空蓝白外观，支持一键切换星夜展厅深色模式、交错画框与斜切透卡两种艺术墙排版。
 /// </summary>
 public partial class AtelierWindow : Window
 {
@@ -37,6 +37,7 @@ public partial class AtelierWindow : Window
     private bool includeAllRatings;
     private bool lightTheme;
     private bool celWallMode;
+    private bool showAllExploreTags;
     private GalleryRoute currentRoute = GalleryRoute.Exhibition;
     private string activeThemeId = "all";
     private string activeCollectionKind = "全部";
@@ -139,37 +140,43 @@ public partial class AtelierWindow : Window
         lightTheme = light;
         if (light)
         {
-            Resources["CanvasBg"] = Frozen(Color.FromRgb(0xEF, 0xF4, 0xFA));
-            Resources["RailBg"] = Frozen(Color.FromArgb(0xF4, 0xF7, 0xFA, 0xFE));
+            Resources["CanvasBg"] = Frozen(Color.FromRgb(0xF4, 0xF8, 0xFD));
+            Resources["RailBg"] = Frozen(Color.FromRgb(0xFA, 0xFC, 0xFF));
             Resources["CardBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0xE4, 0xEE, 0xFA));
-            Resources["Hairline"] = Frozen(Color.FromRgb(0xD6, 0xE2, 0xEF));
-            Resources["InkPrimary"] = Frozen(Color.FromRgb(0x16, 0x20, 0x33));
-            Resources["InkSecondary"] = Frozen(Color.FromRgb(0x41, 0x51, 0x6B));
-            Resources["InkMuted"] = Frozen(Color.FromRgb(0x66, 0x75, 0x8C));
-            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x12, 0x16, 0x20, 0x33));
-            Resources["PillStripBg"] = Frozen(Color.FromRgb(0xE3, 0xEC, 0xF6));
+            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0xE6, 0xF0, 0xFC));
+            Resources["Hairline"] = Frozen(Color.FromRgb(0xDC, 0xE7, 0xF5));
+            Resources["InkPrimary"] = Frozen(Color.FromRgb(0x1E, 0x2D, 0x42));
+            Resources["InkSecondary"] = Frozen(Color.FromRgb(0x4D, 0x60, 0x7B));
+            Resources["InkMuted"] = Frozen(Color.FromRgb(0x7B, 0x8F, 0xA9));
+            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x10, 0x1E, 0x2D, 0x42));
+            Resources["PillStripBg"] = Frozen(Color.FromRgb(0xEB, 0xF2, 0xFC));
             Resources["InputBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["DrawerBg"] = Frozen(Color.FromArgb(0xFA, 0xFF, 0xFF, 0xFF));
+            Resources["DrawerBg"] = Frozen(Color.FromArgb(0xFC, 0xFF, 0xFF, 0xFF));
+            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x32, 0x7F, 0xEA));
+            Resources["BrandSky"] = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
+            Resources["BrandTint"] = Frozen(Color.FromRgb(0xE6, 0xF0, 0xFC));
             AmbientImage.Opacity = 0.14;
             RailThemeIcon.Data = AtelierIcons.Moon;
             RailThemeLabel.Text = "星夜";
         }
         else
         {
-            Resources["CanvasBg"] = Frozen(Color.FromRgb(0x0B, 0x0F, 0x1A));
-            Resources["RailBg"] = Frozen(Color.FromArgb(0xEE, 0x0E, 0x14, 0x24));
-            Resources["CardBg"] = Frozen(Color.FromRgb(0x13, 0x1B, 0x2E));
-            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0x1A, 0x24, 0x3C));
-            Resources["Hairline"] = Frozen(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF));
-            Resources["InkPrimary"] = Frozen(Color.FromRgb(0xF3, 0xF6, 0xFD));
-            Resources["InkSecondary"] = Frozen(Color.FromRgb(0xC4, 0xD0, 0xE3));
-            Resources["InkMuted"] = Frozen(Color.FromRgb(0x7D, 0x8C, 0xA6));
-            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF));
-            Resources["PillStripBg"] = Frozen(Color.FromRgb(0x12, 0x1A, 0x2D));
-            Resources["InputBg"] = Frozen(Color.FromRgb(0x13, 0x1B, 0x2E));
-            Resources["DrawerBg"] = Frozen(Color.FromArgb(0xF5, 0x10, 0x16, 0x24));
-            AmbientImage.Opacity = 0.28;
+            Resources["CanvasBg"] = Frozen(Color.FromRgb(0x0C, 0x11, 0x1E));
+            Resources["RailBg"] = Frozen(Color.FromRgb(0x10, 0x17, 0x28));
+            Resources["CardBg"] = Frozen(Color.FromRgb(0x15, 0x1E, 0x33));
+            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0x1C, 0x2A, 0x45));
+            Resources["Hairline"] = Frozen(Color.FromRgb(0x22, 0x32, 0x4F));
+            Resources["InkPrimary"] = Frozen(Color.FromRgb(0xEF, 0xF4, 0xFC));
+            Resources["InkSecondary"] = Frozen(Color.FromRgb(0xB8, 0xC7, 0xDE));
+            Resources["InkMuted"] = Frozen(Color.FromRgb(0x77, 0x8B, 0xA8));
+            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            Resources["PillStripBg"] = Frozen(Color.FromRgb(0x13, 0x1C, 0x30));
+            Resources["InputBg"] = Frozen(Color.FromRgb(0x15, 0x1E, 0x33));
+            Resources["DrawerBg"] = Frozen(Color.FromArgb(0xF6, 0x10, 0x17, 0x28));
+            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
+            Resources["BrandSky"] = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
+            Resources["BrandTint"] = Frozen(Color.FromRgb(0x1C, 0x2F, 0x4E));
+            AmbientImage.Opacity = 0.26;
             RailThemeIcon.Data = AtelierIcons.Sun;
             RailThemeLabel.Text = "晴空";
         }
@@ -286,8 +293,8 @@ public partial class AtelierWindow : Window
 
     private double WorkspaceInnerWidth(out double margin)
     {
-        margin = 26;
-        double hostWidth = RouteHost.ActualWidth > 200 ? RouteHost.ActualWidth : Math.Max(700, ActualWidth - 74);
+        margin = 24;
+        double hostWidth = RouteHost.ActualWidth > 200 ? RouteHost.ActualWidth : Math.Max(700, ActualWidth - 76);
         return Math.Max(460, hostWidth - margin * 2 - 8);
     }
 
@@ -314,26 +321,25 @@ public partial class AtelierWindow : Window
             var allCover = fullCollection.Featured.FirstOrDefault()?.Piece ?? fullCollection.AllPieces[0];
             var cards = new List<AtelierThemeCardModel>
             {
-                new("all", "全部展品", "ALL ARCHIVES", "#38BDF8", allCover, fullCollection.PieceCount, activeThemeId == "all"),
+                new("all", "全部展品", "", "#327FEA", allCover, fullCollection.PieceCount, activeThemeId == "all"),
             };
             foreach (var t in fullCollection.Themes)
             {
-                cards.Add(new AtelierThemeCardModel(t.Id, t.Title, t.Subtitle, t.AccentHex, t.Cover, t.Pieces.Count, activeThemeId == t.Id));
+                cards.Add(new AtelierThemeCardModel(t.Id, t.Title, "", t.AccentHex, t.Cover, t.Pieces.Count, activeThemeId == t.Id));
             }
 
             items.Add(new ThemeStripItem { Margin = margin, Cards = cards });
         }
 
-        var (wallTitle, wallSub, basePieces) = ResolveExhibitionPieces();
+        var (wallTitle, basePieces) = ResolveExhibitionPieces();
         var filtered = ApplySearch(basePieces, query);
         if (shuffleSeed > 0) filtered = ShufflePieces(filtered, shuffleSeed);
 
         items.Add(new WallToolbarItem
         {
-            Height = 58,
+            Height = 54,
             Margin = margin,
             Title = query.Length > 0 ? $"检索：{query}" : wallTitle,
-            Subtitle = query.Length > 0 ? "搜索匹配展品" : wallSub,
             Count = filtered.Count,
             CelMode = celWallMode,
         });
@@ -351,14 +357,14 @@ public partial class AtelierWindow : Window
         }
     }
 
-    private (string Title, string Subtitle, IReadOnlyList<AtelierPiece> Pieces) ResolveExhibitionPieces()
+    private (string Title, IReadOnlyList<AtelierPiece> Pieces) ResolveExhibitionPieces()
     {
         if (activeThemeId != "all" && fullCollection.Themes.FirstOrDefault(t => t.Id == activeThemeId) is { } theme)
         {
-            return (theme.Title, theme.Subtitle, theme.Pieces);
+            return (theme.Title, theme.Pieces);
         }
 
-        return ("视觉艺术墙", "按策展视觉节奏编排", fullCollection.AllPieces);
+        return ("视觉艺术墙", fullCollection.AllPieces);
     }
 
     private void RebuildCollectionsGrid()
@@ -423,12 +429,13 @@ public partial class AtelierWindow : Window
 
         CollectionsGridHost.Visibility = Visibility.Collapsed;
         CollectionDetailHost.Visibility = Visibility.Visible;
-        DetailEyebrow.Text = $"{openChapter.Numeral}  ·  {openChapter.Kind.ToUpperInvariant()}";
+        DetailEyebrow.Text = $"{openChapter.Numeral} · {openChapter.Kind}";
         DetailTitle.Text = openChapter.Title;
         DetailByline.Text = openChapter.Byline;
 
         double inner = WorkspaceInnerWidth(out double margin);
         CollectionDetailList.ItemsSource = AtelierWallBuilder.BuildWall(openChapter.Pieces, inner, margin, celWallMode, openChapter.Pieces.Count);
+        Dispatcher.InvokeAsync(() => GetScroller(CollectionDetailList)?.ScrollToVerticalOffset(0), DispatcherPriority.Loaded);
     }
 
     private void RebuildFavorites()
@@ -502,12 +509,17 @@ public partial class AtelierWindow : Window
 
         if (fullCollection.TopTags.Count > 0)
         {
+            var mapped = fullCollection.TopTags
+                .Select(t => new AtelierTagChipModel(t.Tag, t.Label, t.Count, string.Equals(t.Tag, activeExploreTag, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            int cap = showAllExploreTags ? mapped.Count : Math.Min(18, mapped.Count);
             items.Add(new ExploreTagsItem
             {
                 Margin = margin,
-                Tags = fullCollection.TopTags
-                    .Select(t => new AtelierTagChipModel(t.Tag, t.Label, t.Count, string.Equals(t.Tag, activeExploreTag, StringComparison.OrdinalIgnoreCase)))
-                    .ToList(),
+                FeaturedTags = mapped.Take(6).ToList(),
+                SecondaryTags = mapped.Skip(6).Take(Math.Max(0, cap - 6)).ToList(),
+                HasMoreTags = !showAllExploreTags && mapped.Count > 18,
+                ShowAllTags = showAllExploreTags && mapped.Count > 18,
             });
         }
 
@@ -698,6 +710,12 @@ public partial class AtelierWindow : Window
             exploreLimit = PageStep;
             RebuildExplore();
         }
+    }
+
+    private void ToggleAllTagsClick(object sender, RoutedEventArgs e)
+    {
+        showAllExploreTags = !showAllExploreTags;
+        RebuildExplore();
     }
 
     private void ExploreResetClick(object sender, RoutedEventArgs e)

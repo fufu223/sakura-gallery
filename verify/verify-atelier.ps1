@@ -180,7 +180,7 @@ try {
     Start-Sleep -Milliseconds 350
     Invoke-Id $proc $win 'AtelierThemeToggle'
     Start-Sleep -Milliseconds 1200
-    $captured.Add((Save-Shot $hwnd '09-sky-theme-1280.png'))
+    $captured.Add((Save-Shot $hwnd '09-starlight-theme-1280.png'))
 } finally {
     Stop-Atelier $proc
 }

@@ -11,7 +11,7 @@ using System.Windows.Threading;
 namespace PrismShelf.Atelier;
 
 /// <summary>
-/// 展厅顶部的浮层精选舞台。使用定制二次元斜角箭头、棱镜徽章、红心收藏按钮与底部五格缩略图轮播条，
+/// 展厅顶部的浮层精选舞台。使用定制矢量斜角箭头、克制深透徽章、天青主按钮与五格缩略图轮播条，
 /// 并向主窗口广播当前主图用于驱动背景环境光晕。
 /// </summary>
 public sealed class AtelierHero : Border
@@ -24,10 +24,11 @@ public sealed class AtelierHero : Border
     public event EventHandler<BitmapSource?>? SlideChanged;
 
     private static readonly FontFamily DisplayFont = new(new Uri("pack://application:,,,/"), "./Assets/Fonts/#Noto Serif SC, Microsoft YaHei UI");
-    private static readonly Brush StageBlack = Frozen(Color.FromRgb(0x0D, 0x12, 0x20));
-    private static readonly Brush SkyCyan = Frozen(Color.FromRgb(0x38, 0xBD, 0xF8));
+    private static readonly Brush StageBlack = Frozen(Color.FromRgb(0x0D, 0x15, 0x26));
+    private static readonly Brush BrandBlue = Frozen(Color.FromRgb(0x32, 0x7F, 0xEA));
+    private static readonly Brush BrandSky = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
     private static readonly Brush SakuraPink = Frozen(Color.FromRgb(0xFB, 0x72, 0x99));
-    private static readonly Brush PrismBrush = BuildPrismBrush();
+    private static readonly Brush PrimaryGradient = BuildPrimaryBrush();
 
     private readonly Grid stage = new() { Background = StageBlack, ClipToBounds = true };
     private readonly Image backImage = new() { Stretch = Stretch.UniformToFill, RenderTransformOrigin = new Point(0.5, 0.5) };
@@ -36,8 +37,8 @@ public sealed class AtelierHero : Border
 
     private readonly TextBlock badgeText = new() { FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock titleText = new() { FontFamily = DisplayFont, FontSize = 34, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left, TextWrapping = TextWrapping.Wrap, MaxWidth = 620, Margin = new Thickness(0, 8, 0, 10) };
-    private readonly TextBlock authorText = new() { FontSize = 12.5, Foreground = Frozen(Color.FromRgb(0xE8, 0xF0, 0xFC)) };
-    private readonly TextBlock specText = new() { FontSize = 12, Foreground = Frozen(Color.FromRgb(0xB8, 0xC9, 0xE2)) };
+    private readonly TextBlock authorText = new() { FontSize = 12, Foreground = Frozen(Color.FromRgb(0xE8, 0xF0, 0xFC)) };
+    private readonly TextBlock specText = new() { FontSize = 12, Foreground = Frozen(Color.FromRgb(0xC2, 0xD2, 0xE8)) };
     private readonly Button openButton;
     private readonly Button favButton;
     private readonly Path favIcon;
@@ -58,7 +59,7 @@ public sealed class AtelierHero : Border
     {
         CornerRadius = new CornerRadius(16);
         BorderThickness = new Thickness(1);
-        BorderBrush = Frozen(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF));
+        BorderBrush = Frozen(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
         ClipToBounds = true;
 
         RenderOptions.SetBitmapScalingMode(backImage, BitmapScalingMode.HighQuality);
@@ -74,9 +75,9 @@ public sealed class AtelierHero : Border
                 EndPoint = new Point(0, 1),
                 GradientStops =
                 {
-                    new GradientStop(Color.FromArgb(0x00, 0x08, 0x0B, 0x16), 0),
-                    new GradientStop(Color.FromArgb(0x88, 0x08, 0x0B, 0x16), 0.62),
-                    new GradientStop(Color.FromArgb(0xE0, 0x08, 0x0B, 0x16), 1),
+                    new GradientStop(Color.FromArgb(0x00, 0x0A, 0x10, 0x1E), 0),
+                    new GradientStop(Color.FromArgb(0x88, 0x0A, 0x10, 0x1E), 0.62),
+                    new GradientStop(Color.FromArgb(0xE0, 0x0A, 0x10, 0x1E), 1),
                 },
             },
         };
@@ -89,8 +90,8 @@ public sealed class AtelierHero : Border
                 EndPoint = new Point(0.65, 0.3),
                 GradientStops =
                 {
-                    new GradientStop(Color.FromArgb(0xA4, 0x08, 0x0B, 0x16), 0),
-                    new GradientStop(Color.FromArgb(0x00, 0x08, 0x0B, 0x16), 1),
+                    new GradientStop(Color.FromArgb(0xA4, 0x0A, 0x10, 0x1E), 0),
+                    new GradientStop(Color.FromArgb(0x00, 0x0A, 0x10, 0x1E), 1),
                 },
             },
         };
@@ -98,17 +99,17 @@ public sealed class AtelierHero : Border
         var badgePill = new Border
         {
             HorizontalAlignment = HorizontalAlignment.Left,
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(11, 5, 12, 5),
-            Background = Frozen(Color.FromArgb(0x98, 0x12, 0x18, 0x29)),
-            BorderBrush = PrismBrush,
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(10, 4, 11, 4),
+            Background = Frozen(Color.FromArgb(0x90, 0x0D, 0x15, 0x26)),
+            BorderBrush = Frozen(Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1),
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 Children =
                 {
-                    AtelierIcons.CreateIcon(AtelierIcons.Sparkle, 12, SkyCyan, SkyCyan, 1.2),
+                    AtelierIcons.CreateIcon(AtelierIcons.Sparkle, 11, BrandSky, BrandSky, 1.2),
                     new Border { Width = 6 },
                     badgeText,
                 },
@@ -118,7 +119,7 @@ public sealed class AtelierHero : Border
         var metaRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 18) };
         metaRow.Children.Add(new Border
         {
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 4, 10, 4),
             Background = Frozen(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
             Margin = new Thickness(0, 0, 8, 0),
@@ -126,13 +127,13 @@ public sealed class AtelierHero : Border
         });
         metaRow.Children.Add(new Border
         {
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 4, 10, 4),
             Background = Frozen(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF)),
             Child = specText,
         });
 
-        openButton = CreatePrismButton("立即鉴赏", "AtelierHeroOpen");
+        openButton = CreatePrimaryButton("立即鉴赏", "AtelierHeroOpen");
         openButton.Click += (_, _) => OpenCurrent();
 
         favIcon = AtelierIcons.CreateIcon(AtelierIcons.HeartFilled, 14, Brushes.White, Brushes.Transparent, 1.7);
@@ -253,12 +254,12 @@ public sealed class AtelierHero : Border
                 Width = 0,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Bottom,
-                Background = PrismBrush,
+                Background = BrandSky,
             };
             var grid = new Grid { Children = { img, bar } };
             var card = new Border
             {
-                Width = 78,
+                Width = 76,
                 Height = 46,
                 CornerRadius = new CornerRadius(7),
                 ClipToBounds = true,
@@ -364,12 +365,12 @@ public sealed class AtelierHero : Border
         {
             bool active = i == slideIndex;
             var (frame, _, progress) = thumbCards[i];
-            frame.BorderBrush = active ? PrismBrush : Frozen(Color.FromArgb(0x45, 0xFF, 0xFF, 0xFF));
+            frame.BorderBrush = active ? BrandBlue : Frozen(Color.FromArgb(0x45, 0xFF, 0xFF, 0xFF));
             frame.Opacity = active ? 1.0 : 0.72;
             progress.BeginAnimation(WidthProperty, null);
             if (active)
             {
-                progress.BeginAnimation(WidthProperty, new DoubleAnimation(0, 78, TimeSpan.FromSeconds(7)));
+                progress.BeginAnimation(WidthProperty, new DoubleAnimation(0, 76, TimeSpan.FromSeconds(7)));
             }
             else
             {
@@ -413,15 +414,15 @@ public sealed class AtelierHero : Border
         var button = new Button
         {
             Content = stack,
-            Padding = new Thickness(16, 10, 18, 10),
+            Padding = new Thickness(16, 9, 18, 9),
             Cursor = Cursors.Hand,
-            Template = BuildGlassButtonTemplate(10),
+            Template = BuildGlassButtonTemplate(9),
         };
         AutomationProperties.SetAutomationId(button, "AtelierHeroFav");
         return button;
     }
 
-    private static Button CreatePrismButton(string text, string automationId)
+    private static Button CreatePrimaryButton(string text, string automationId)
     {
         var button = new Button
         {
@@ -429,9 +430,9 @@ public sealed class AtelierHero : Border
             Foreground = Brushes.White,
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
-            Padding = new Thickness(22, 10, 22, 10),
+            Padding = new Thickness(22, 9, 22, 9),
             Cursor = Cursors.Hand,
-            Template = BuildPrismButtonTemplate(),
+            Template = BuildPrimaryButtonTemplate(),
         };
         AutomationProperties.SetAutomationId(button, automationId);
         return button;
@@ -442,24 +443,24 @@ public sealed class AtelierHero : Border
         var button = new Button
         {
             Width = 38,
-            Height = 52,
+            Height = 50,
             HorizontalAlignment = align,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = margin,
             Cursor = Cursors.Hand,
             Content = AtelierIcons.CreateIcon(icon, 18, Brushes.White, null, 1.8),
-            Template = BuildGlassButtonTemplate(12),
+            Template = BuildGlassButtonTemplate(10),
         };
         AutomationProperties.SetAutomationId(button, automationId);
         AutomationProperties.SetName(button, name);
         return button;
     }
 
-    private static ControlTemplate BuildPrismButtonTemplate()
+    private static ControlTemplate BuildPrimaryButtonTemplate()
     {
         var frame = new FrameworkElementFactory(typeof(Border), "Frame");
-        frame.SetValue(Border.BackgroundProperty, PrismBrush);
-        frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+        frame.SetValue(Border.BackgroundProperty, PrimaryGradient);
+        frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
         presenter.SetValue(ContentPresenter.MarginProperty, new TemplateBindingExtension(Control.PaddingProperty));
         presenter.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -475,7 +476,7 @@ public sealed class AtelierHero : Border
     {
         var frame = new FrameworkElementFactory(typeof(Border), "Frame");
         frame.SetValue(Border.BackgroundProperty, Frozen(Color.FromArgb(0x76, 0x0B, 0x10, 0x1F)));
-        frame.SetValue(Border.BorderBrushProperty, Frozen(Color.FromArgb(0x45, 0xFF, 0xFF, 0xFF)));
+        frame.SetValue(Border.BorderBrushProperty, Frozen(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)));
         frame.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
@@ -486,18 +487,17 @@ public sealed class AtelierHero : Border
 
         var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
         hover.Setters.Add(new Setter(Border.BackgroundProperty, Frozen(Color.FromArgb(0xAA, 0x14, 0x1D, 0x35)), "Frame"));
-        hover.Setters.Add(new Setter(Border.BorderBrushProperty, SkyCyan, "Frame"));
+        hover.Setters.Add(new Setter(Border.BorderBrushProperty, BrandSky, "Frame"));
         return new ControlTemplate(typeof(Button)) { VisualTree = frame, Triggers = { hover } };
     }
 
-    private static Brush BuildPrismBrush()
+    private static Brush BuildPrimaryBrush()
     {
         var brush = new LinearGradientBrush(
             new GradientStopCollection
             {
-                new(Color.FromRgb(0x38, 0xBD, 0xF8), 0),
-                new(Color.FromRgb(0x7C, 0x6F, 0xFF), 0.52),
-                new(Color.FromRgb(0xFB, 0x72, 0x99), 1),
+                new(Color.FromRgb(0x32, 0x7F, 0xEA), 0),
+                new(Color.FromRgb(0x58, 0xA6, 0xFF), 1),
             },
             new Point(0, 0),
             new Point(1, 1));

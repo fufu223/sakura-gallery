@@ -4,7 +4,7 @@
 
 点击「设置」可分别指定番剧、EPUB、本地图片、音频、工作台索引，以及留影、彩页和个人记录的保存位置。`Ctrl+K` 搜索当前藏馆，`F5` 重新扫描，`F11` 切换专注显示。本地影音使用 Windows 系统解码器。个人进度、收藏和手记在选择个人记录目录后跨次保存。
 
-本版按 [V003 赛璐璐画片](design/versions/V003-cel/README.md) 实施，可[按页面查看实机效果与回归结果](verify/evidence/V003-cel/R001/README.md)。画集艺术室新版原型可通过 `.\run.ps1 -Atelier`（或 `--atelier`）进入，归档与验收见 [V004 画集艺术室客户端](design/versions/V004-atelier/README.md) 与 [V004 实机证据](verify/evidence/V004-atelier/R001/README.md)。历代方案、页面修订和原图哈希可从[设计归档](design/README.md)查看。贡献代码、文档、资源与验收脚本时按[全仓编号规则](.agent/packages.md)登记。
+本版按 [V003 赛璐璐画片](design/versions/V003-cel/README.md) 实施，可[按页面查看实机效果与回归结果](verify/evidence/V003-cel/R001/README.md)。画集艺术室新版原型可通过 `.\run.ps1 -Atelier`（或 `--atelier`）进入，当前最新打磨归档与验收见 [V005 画集视觉统一打磨](design/versions/V005-atelier-polish/README.md) 与 [V005 实机证据](verify/evidence/V005-atelier-polish/R001/README.md)（初版见 [V004](design/versions/V004-atelier/README.md)）。历代方案、页面修订和原图哈希可从[设计归档](design/README.md)查看。贡献代码、文档、资源与验收脚本时按[全仓编号规则](.agent/packages.md)登记。
 
 原图片整理界面可通过 `dist\V003-cel\映集.exe --classic` 打开。以下旧版功能说明对应这一入口。
 

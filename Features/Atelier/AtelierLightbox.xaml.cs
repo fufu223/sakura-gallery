@@ -14,7 +14,7 @@ namespace PrismShelf.Atelier;
 public partial class AtelierLightbox : UserControl
 {
     private static readonly Brush SakuraPink = Frozen(Color.FromRgb(0xFB, 0x72, 0x99));
-    private static readonly Brush SkyCyan = Frozen(Color.FromRgb(0x38, 0xBD, 0xF8));
+    private static readonly Brush BrandSky = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
 
     private IReadOnlyList<AtelierPiece> list = [];
     private AtelierChapter? chapter;
@@ -209,7 +209,7 @@ public partial class AtelierLightbox : UserControl
 
     private void FillInfo(AtelierPiece piece, AtelierChapter owner)
     {
-        PanelEyebrow.Text = $"{owner.Numeral} · {owner.Kind.ToUpperInvariant()}";
+        PanelEyebrow.Text = $"{owner.Numeral} · {owner.Kind}";
         PanelTitle.Text = owner.Title;
         PanelAuthor.Text = piece.Author.Length > 0 ? piece.Author : "未署名";
         string aspect = FormatAspect(piece.Width, piece.Height);
@@ -237,8 +237,8 @@ public partial class AtelierLightbox : UserControl
                 Content = shelf,
                 Style = (Style)Resources["DarkTagChip"],
                 Margin = new Thickness(0, 0, 6, 0),
-                BorderBrush = active ? SkyCyan : Frozen(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
-                Background = active ? Frozen(Color.FromArgb(0x45, 0x38, 0xBD, 0xF8)) : Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF)),
+                BorderBrush = active ? BrandSky : Frozen(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
+                Background = active ? Frozen(Color.FromArgb(0x45, 0x32, 0x7F, 0xEA)) : Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF)),
                 Foreground = active ? Brushes.White : Frozen(Color.FromRgb(0xC8, 0xD4, 0xE6)),
             };
             chip.Click += (_, _) =>

@@ -267,7 +267,7 @@ internal static class AtelierCatalog
 
         var allPieces = Ranked(pieces);
         var featured = PickFeatured(chapters);
-        var themes = BuildThemes(allPieces);
+        var themes = BuildThemes(allPieces, featured);
         var artists = BuildArtists(allPieces);
         var topTags = BuildTopTags(allPieces);
         return new AtelierCollection(chapters, featured, themes, artists, topTags, allPieces);
@@ -312,10 +312,11 @@ internal static class AtelierCatalog
         return rank;
     }
 
-    private static IReadOnlyList<AtelierThemeBucket> BuildThemes(IReadOnlyList<AtelierPiece> allPieces)
+    private static IReadOnlyList<AtelierThemeBucket> BuildThemes(IReadOnlyList<AtelierPiece> allPieces, IReadOnlyList<AtelierFeatured> featured)
     {
         int minCount = allPieces.Count <= 12 ? 2 : 4;
         var usedCovers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (featured.Count > 0) usedCovers.Add(featured[0].Piece.FilePath);
         var themes = new List<AtelierThemeBucket>();
 
         foreach (var spec in ThemeSpecs)

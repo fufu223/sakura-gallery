@@ -173,7 +173,7 @@ internal sealed class AtelierStore
     {
         public string Directory { get; set; } = "";
         public bool IncludeAllRatings { get; set; }
-        public bool LightTheme { get; set; }
+        public bool LightTheme { get; set; } = true;
         public bool CelWallMode { get; set; }
         public bool Seeded { get; set; }
         public List<string> Favorites { get; set; } = [];

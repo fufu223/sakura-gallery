@@ -20,12 +20,12 @@
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Box" Property="Background" Value="#3CFFFFFF"/>
-                <Setter TargetName="Box" Property="BorderBrush" Value="#38BDF8"/>
+                <Setter TargetName="Box" Property="BorderBrush" Value="#62A8F5"/>
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
               <Trigger Property="Tag" Value="active">
-                <Setter TargetName="Box" Property="Background" Value="#4838BDF8"/>
-                <Setter TargetName="Box" Property="BorderBrush" Value="#38BDF8"/>
+                <Setter TargetName="Box" Property="Background" Value="#48327FEA"/>
+                <Setter TargetName="Box" Property="BorderBrush" Value="#62A8F5"/>
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
               <Trigger Property="Tag" Value="fav">
@@ -55,8 +55,8 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Chip" Property="Background" Value="#3038BDF8"/>
-                <Setter TargetName="Chip" Property="BorderBrush" Value="#38BDF8"/>
+                <Setter TargetName="Chip" Property="Background" Value="#30327FEA"/>
+                <Setter TargetName="Chip" Property="BorderBrush" Value="#62A8F5"/>
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
             </ControlTemplate.Triggers>
@@ -114,33 +114,33 @@
             <Button x:Name="CloseBtn" AutomationProperties.AutomationId="AtelierLightboxClose" AutomationProperties.Name="关闭鉴赏" Margin="10,0,0,0" Style="{StaticResource DarkGhost}" Click="CloseClick"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock x:Name="HeaderNumeral" FontFamily="pack://application:,,,/Assets/Fonts/#Cormorant Garamond" FontSize="18" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,12,0"/>
-            <TextBlock x:Name="HeaderTitle" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="15" Foreground="White" TextTrimming="CharacterEllipsis" MaxWidth="460" VerticalAlignment="Center"/>
-            <TextBlock x:Name="HeaderCounter" FontFamily="pack://application:,,,/Assets/Fonts/#Cormorant Garamond" FontSize="15" Foreground="#9FB0C9" VerticalAlignment="Center" Margin="16,0,0,0"/>
+            <TextBlock x:Name="HeaderNumeral" FontSize="14" FontWeight="SemiBold" Foreground="#62A8F5" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBlock x:Name="HeaderTitle" FontSize="14.5" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis" MaxWidth="460" VerticalAlignment="Center"/>
+            <TextBlock x:Name="HeaderCounter" FontSize="13" Foreground="#9FB0C9" VerticalAlignment="Center" Margin="14,0,0,0"/>
           </StackPanel>
         </DockPanel>
       </Border>
     </Grid>
-    <Border x:Name="InfoPanel" Grid.Column="1" Width="328" Background="#F0101624" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" Visibility="Collapsed" Padding="24">
+    <Border x:Name="InfoPanel" Grid.Column="1" Width="328" Background="#F0101728" BorderBrush="#22324F" BorderThickness="1,0,0,0" Visibility="Collapsed" Padding="24">
       <DockPanel>
         <Button x:Name="RevealBtn" DockPanel.Dock="Bottom" AutomationProperties.AutomationId="AtelierLightboxReveal" Content="在资源管理器中定位" Style="{StaticResource DarkAction}" HorizontalAlignment="Stretch" Padding="14,10" Click="RevealClick"/>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,16">
           <StackPanel>
-            <TextBlock x:Name="PanelEyebrow" FontFamily="pack://application:,,,/Assets/Fonts/#Cormorant Garamond" FontSize="12" Foreground="#38BDF8" Margin="0,0,0,6"/>
-            <TextBlock x:Name="PanelTitle" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="20" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" Margin="0,0,0,16"/>
-            <Border Height="1" Background="#1FFFFFFF" Margin="0,0,0,16"/>
-            <TextBlock Text="所属珍藏展架" FontSize="11" Foreground="#7E8FA8" Margin="0,0,0,8"/>
+            <TextBlock x:Name="PanelEyebrow" FontSize="11.5" FontWeight="SemiBold" Foreground="#62A8F5" Margin="0,0,0,6"/>
+            <TextBlock x:Name="PanelTitle" FontSize="19" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" Margin="0,0,0,16"/>
+            <Border Height="1" Background="#22324F" Margin="0,0,0,16"/>
+            <TextBlock Text="所属珍藏展架" FontSize="11.5" Foreground="#7D91AE" Margin="0,0,0,8"/>
             <StackPanel x:Name="ShelfBar" Orientation="Horizontal" Margin="0,0,0,16"/>
-            <TextBlock Text="画师" FontSize="11" Foreground="#7E8FA8" Margin="0,0,0,3"/>
+            <TextBlock Text="画师" FontSize="11.5" Foreground="#7D91AE" Margin="0,0,0,3"/>
             <TextBlock x:Name="PanelAuthor" FontSize="14" Foreground="#EAF0F8" TextWrapping="Wrap" Margin="0,0,0,14"/>
-            <TextBlock Text="规格与文件" FontSize="11" Foreground="#7E8FA8" Margin="0,0,0,3"/>
+            <TextBlock Text="规格与文件" FontSize="11.5" Foreground="#7D91AE" Margin="0,0,0,3"/>
             <TextBlock x:Name="PanelSpecs" FontSize="13" Foreground="#DCE5F2" TextWrapping="Wrap" Margin="0,0,0,14"/>
             <StackPanel x:Name="ScoreSection" Margin="0,0,0,14">
-              <TextBlock Text="收录评分" FontSize="11" Foreground="#7E8FA8" Margin="0,0,0,3"/>
-              <TextBlock x:Name="PanelScore" FontFamily="pack://application:,,,/Assets/Fonts/#Cormorant Garamond" FontSize="20" Foreground="#FFFFFF"/>
+              <TextBlock Text="收录评分" FontSize="11.5" Foreground="#7D91AE" Margin="0,0,0,3"/>
+              <TextBlock x:Name="PanelScore" FontSize="18" FontWeight="SemiBold" Foreground="#FFFFFF"/>
             </StackPanel>
             <StackPanel x:Name="TagsSection">
-              <TextBlock Text="标签（点击探索同类）" FontSize="11" Foreground="#7E8FA8" Margin="0,0,0,8"/>
+              <TextBlock Text="标签（点击探索同类）" FontSize="11.5" Foreground="#7D91AE" Margin="0,0,0,8"/>
               <ItemsControl x:Name="TagList">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>

@@ -26,7 +26,6 @@ internal sealed class ThemeStripItem : FlowItem
 internal sealed class WallToolbarItem : FlowItem
 {
     public required string Title { get; init; }
-    public required string Subtitle { get; init; }
     public required int Count { get; init; }
     public required bool CelMode { get; init; }
     public string BentoTag => CelMode ? "" : "active";
@@ -54,10 +53,16 @@ internal sealed record AtelierArtistChipModel(string Name, AtelierPiece Avatar, 
     public string ActiveTag => IsSelected ? "active" : "";
 }
 
-/// <summary>灵感探索视觉标签云项。</summary>
+/// <summary>灵感探索视觉标签云项，区分精选标签与次级标签。</summary>
 internal sealed class ExploreTagsItem : FlowItem
 {
-    public required IReadOnlyList<AtelierTagChipModel> Tags { get; init; }
+    public required IReadOnlyList<AtelierTagChipModel> FeaturedTags { get; init; }
+    public required IReadOnlyList<AtelierTagChipModel> SecondaryTags { get; init; }
+    public required bool HasMoreTags { get; init; }
+    public required bool ShowAllTags { get; init; }
+    public string ToggleLabel => ShowAllTags ? "收起部分标签" : "展开全部标签";
+    public Visibility ToggleVisibility => HasMoreTags || ShowAllTags ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility SecondaryVisibility => SecondaryTags.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 }
 
 /// <summary>灵感探索标签条目。</summary>
