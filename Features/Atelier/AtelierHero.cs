@@ -156,9 +156,9 @@ public sealed class AtelierHero : Border
         editorial.Children.Add(metaRow);
         editorial.Children.Add(actions);
 
-        prevButton = CreateChevronButton(AtelierIcons.ChevronLeft, "AtelierHeroPrev", "上一幅推荐", HorizontalAlignment.Left, new Thickness(16, 0, 0, 0));
+        prevButton = CreateChevronButton(AtelierIcons.ChevronLeft, "AtelierHeroPrev", "上一幅推荐", HorizontalAlignment.Left, new Thickness(16, 96, 0, 0));
         prevButton.Click += (_, _) => Step(-1);
-        nextButton = CreateChevronButton(AtelierIcons.ChevronRight, "AtelierHeroNext", "下一幅推荐", HorizontalAlignment.Right, new Thickness(0, 0, 16, 0));
+        nextButton = CreateChevronButton(AtelierIcons.ChevronRight, "AtelierHeroNext", "下一幅推荐", HorizontalAlignment.Right, new Thickness(0, 96, 16, 0));
         nextButton.Click += (_, _) => Step(1);
 
         stage.Children.Add(backImage);
@@ -171,7 +171,13 @@ public sealed class AtelierHero : Border
         stage.Children.Add(nextButton);
         Child = stage;
 
-        SizeChanged += (_, e) => Clip = new RectangleGeometry(new Rect(e.NewSize), 16, 16);
+        SizeChanged += (_, e) =>
+        {
+            Clip = new RectangleGeometry(new Rect(e.NewSize), 16, 16);
+            double top = Math.Clamp((e.NewSize.Height - 190) * 0.56, 20, 136);
+            prevButton.Margin = new Thickness(16, top, 0, 0);
+            nextButton.Margin = new Thickness(0, top, 16, 0);
+        };
         timer.Tick += (_, _) => Step(1);
         MouseEnter += (_, _) => timer.Stop();
         MouseLeave += (_, _) => RestartTimer();
@@ -211,7 +217,6 @@ public sealed class AtelierHero : Border
     private void ApplyItem()
     {
         if (Data is not { } data) return;
-        Height = data.Height;
         bool sameSlides = slides.Count == data.Slides.Count &&
             (slides.Count == 0 || (slides[0].Piece.FilePath == data.Slides[0].Piece.FilePath && slides[^1].Piece.FilePath == data.Slides[^1].Piece.FilePath));
         slides = data.Slides;
@@ -442,14 +447,15 @@ public sealed class AtelierHero : Border
     {
         var button = new Button
         {
-            Width = 38,
-            Height = 50,
+            Width = 40,
+            Height = 40,
+            Padding = new Thickness(0),
             HorizontalAlignment = align,
-            VerticalAlignment = VerticalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top,
             Margin = margin,
             Cursor = Cursors.Hand,
-            Content = AtelierIcons.CreateIcon(icon, 18, Brushes.White, null, 1.8),
-            Template = BuildGlassButtonTemplate(10),
+            Content = AtelierIcons.CreateIcon(icon, 16, Brushes.White, null, 2.1),
+            Template = BuildGlassButtonTemplate(20),
         };
         AutomationProperties.SetAutomationId(button, automationId);
         AutomationProperties.SetName(button, name);

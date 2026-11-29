@@ -178,6 +178,18 @@ try {
 
     Invoke-Id $proc $win 'AtelierLightboxClose'
     Start-Sleep -Milliseconds 350
+
+    $searchEl = Wait-For $proc { Find-Id $win 'AtelierSearchBox' } '顶部搜索框'
+    $valPat = $searchEl.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+    $valPat.SetValue('Wall')
+    $null = Wait-For $proc { Find-Id $win 'AtelierSearchResults' } '搜索下拉结果'
+    Start-Sleep -Milliseconds 1200
+    $captured.Add((Save-Shot $hwnd '11-search-dropdown-1280.png'))
+    $valPat.SetValue('')
+    Start-Sleep -Milliseconds 200
+    Invoke-Id $proc $win 'RouteExhibition'
+    Start-Sleep -Milliseconds 400
+
     Invoke-Id $proc $win 'AtelierThemeToggle'
     Start-Sleep -Milliseconds 1200
     $captured.Add((Save-Shot $hwnd '09-starlight-theme-1280.png'))

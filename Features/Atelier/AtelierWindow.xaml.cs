@@ -44,9 +44,11 @@ public partial class AtelierWindow : Window
     private string activeShelf = "全部珍藏";
     private string activeArtist = "";
     private string activeExploreTag = "";
+    private string activeSearchFilter = "";
     private int exhibitionLimit = PageStep;
     private int exploreLimit = PageStep;
     private int shuffleSeed;
+    private bool isHeaderScrolled;
 
     private AtelierCollection fullCollection = AtelierCollection.Empty;
     private AtelierChapter? openChapter;
@@ -93,6 +95,7 @@ public partial class AtelierWindow : Window
 
         AddHandler(AtelierEvents.OpenEvent, new EventHandler<AtelierEventArgs>(OnPieceOpen));
         AddHandler(AtelierEvents.FavoriteEvent, new EventHandler<AtelierEventArgs>(OnPieceFavorite));
+        RouteHost.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(RouteScrollChanged));
         PreviewKeyDown += WindowPreviewKeyDown;
         SizeChanged += (_, _) =>
         {
@@ -127,6 +130,7 @@ public partial class AtelierWindow : Window
 
         TopSearchIcon.Data = AtelierIcons.Search;
         SearchClearIcon.Data = AtelierIcons.CloseCross;
+        HeaderStatusClearIcon.Data = AtelierIcons.CloseCross;
         WinMinIcon.Data = AtelierIcons.WinMin;
         WinMaxIcon.Data = AtelierIcons.WinMax;
         WinCloseIcon.Data = AtelierIcons.CloseCross;
@@ -155,6 +159,18 @@ public partial class AtelierWindow : Window
             Resources["BrandBlue"] = Frozen(Color.FromRgb(0x32, 0x7F, 0xEA));
             Resources["BrandSky"] = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
             Resources["BrandTint"] = Frozen(Color.FromRgb(0xE6, 0xF0, 0xFC));
+            Resources["HeaderBg"] = Frozen(Color.FromArgb(0xEC, 0xF8, 0xFB, 0xFF));
+            Resources["HeaderScrolledBg"] = Frozen(Color.FromRgb(0xFA, 0xFC, 0xFF));
+            Resources["HeaderBorderBrush"] = Frozen(Color.FromRgb(0xD4, 0xE3, 0xF6));
+            Resources["NavDockBg"] = Frozen(Color.FromRgb(0xE7, 0xF0, 0xFC));
+            Resources["NavActiveBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["NavActiveBorder"] = Frozen(Color.FromRgb(0xCF, 0xE0, 0xF6));
+            Resources["SearchBg"] = Frozen(Color.FromRgb(0xED, 0xF4, 0xFC));
+            Resources["SearchFocusBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["KeycapBg"] = Frozen(Color.FromRgb(0xDF, 0xEB, 0xFA));
+            Resources["DropdownBg"] = Frozen(Color.FromArgb(0xFC, 0xFF, 0xFF, 0xFF));
+            Resources["HeaderShadowStartColor"] = Color.FromArgb(0x1E, 0x1E, 0x2D, 0x42);
+            Resources["HeaderShadowMidColor"] = Color.FromArgb(0x08, 0x1E, 0x2D, 0x42);
             AmbientImage.Opacity = 0.14;
             RailThemeIcon.Data = AtelierIcons.Moon;
             RailThemeLabel.Text = "星夜";
@@ -176,10 +192,25 @@ public partial class AtelierWindow : Window
             Resources["BrandBlue"] = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
             Resources["BrandSky"] = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
             Resources["BrandTint"] = Frozen(Color.FromRgb(0x1C, 0x2F, 0x4E));
+            Resources["HeaderBg"] = Frozen(Color.FromArgb(0xE6, 0x0F, 0x17, 0x28));
+            Resources["HeaderScrolledBg"] = Frozen(Color.FromArgb(0xF7, 0x0E, 0x15, 0x26));
+            Resources["HeaderBorderBrush"] = Frozen(Color.FromRgb(0x23, 0x34, 0x52));
+            Resources["NavDockBg"] = Frozen(Color.FromRgb(0x15, 0x1F, 0x35));
+            Resources["NavActiveBg"] = Frozen(Color.FromRgb(0x21, 0x33, 0x56));
+            Resources["NavActiveBorder"] = Frozen(Color.FromRgb(0x36, 0x55, 0x88));
+            Resources["SearchBg"] = Frozen(Color.FromRgb(0x15, 0x1F, 0x35));
+            Resources["SearchFocusBg"] = Frozen(Color.FromRgb(0x1A, 0x28, 0x45));
+            Resources["KeycapBg"] = Frozen(Color.FromRgb(0x1E, 0x2D, 0x4B));
+            Resources["DropdownBg"] = Frozen(Color.FromArgb(0xFA, 0x12, 0x1B, 0x2E));
+            Resources["HeaderShadowStartColor"] = Color.FromArgb(0x52, 0x04, 0x08, 0x14);
+            Resources["HeaderShadowMidColor"] = Color.FromArgb(0x1A, 0x04, 0x08, 0x14);
             AmbientImage.Opacity = 0.26;
             RailThemeIcon.Data = AtelierIcons.Sun;
             RailThemeLabel.Text = "晴空";
         }
+
+        UpdateSearchCapsuleAppearance(SearchBox.IsKeyboardFocused);
+        UpdateHeaderChromeState();
     }
 
     private async Task LoadDirectoryAsync(string directory)
@@ -218,12 +249,14 @@ public partial class AtelierWindow : Window
             activeCollectionKind = "全部";
             activeArtist = "";
             activeExploreTag = "";
+            activeSearchFilter = "";
             exhibitionLimit = PageStep;
             exploreLimit = PageStep;
             openChapter = null;
 
             EmptyStage.Visibility = Visibility.Collapsed;
             UpdateFavBadge();
+            UpdateHeaderStatus();
             SwitchRoute(currentRoute);
         }
         catch (OperationCanceledException)
@@ -254,6 +287,7 @@ public partial class AtelierWindow : Window
 
     private void SwitchRoute(GalleryRoute route)
     {
+        CloseSearchDropdown();
         currentRoute = route;
         RouteExhibitionBtn.Tag = route == GalleryRoute.Exhibition ? "active" : null;
         RouteCollectionsBtn.Tag = route == GalleryRoute.Collections ? "active" : null;
@@ -268,6 +302,7 @@ public partial class AtelierWindow : Window
         ExploreView.Visibility = route == GalleryRoute.Explore ? Visibility.Visible : Visibility.Collapsed;
 
         RebuildActiveRoute(preserveScroll: false);
+        Dispatcher.InvokeAsync(RefreshHeaderTransition, DispatcherPriority.Loaded);
     }
 
     private void RebuildActiveRoute(bool preserveScroll)
@@ -304,7 +339,7 @@ public partial class AtelierWindow : Window
         double offset = preserveScroll ? (GetScroller(ExhibitionList)?.VerticalOffset ?? 0) : 0;
 
         var items = new List<FlowItem>();
-        string query = SearchBox.Text.Trim();
+        string query = activeSearchFilter;
         bool showHero = query.Length == 0;
         if (showHero && fullCollection.Featured.Count > 0)
         {
@@ -398,7 +433,7 @@ public partial class AtelierWindow : Window
             CollectionKindsPanel.Children.Add(btn);
         }
 
-        var chapters = fullCollection.FilterChapters(SearchBox.Text, activeCollectionKind);
+        var chapters = fullCollection.FilterChapters(activeSearchFilter, activeCollectionKind);
         CollectionsSummaryText.Text = $"{chapters.Count} 个系列　·　{chapters.Sum(c => c.Pieces.Count)} 幅作品";
 
         double inner = WorkspaceInnerWidth(out double margin);
@@ -417,6 +452,7 @@ public partial class AtelierWindow : Window
         }
 
         CollectionsList.ItemsSource = rows;
+        Dispatcher.InvokeAsync(RefreshHeaderTransition, DispatcherPriority.Loaded);
     }
 
     private void RebuildCollectionDetail()
@@ -435,7 +471,11 @@ public partial class AtelierWindow : Window
 
         double inner = WorkspaceInnerWidth(out double margin);
         CollectionDetailList.ItemsSource = AtelierWallBuilder.BuildWall(openChapter.Pieces, inner, margin, celWallMode, openChapter.Pieces.Count);
-        Dispatcher.InvokeAsync(() => GetScroller(CollectionDetailList)?.ScrollToVerticalOffset(0), DispatcherPriority.Loaded);
+        Dispatcher.InvokeAsync(() =>
+        {
+            GetScroller(CollectionDetailList)?.ScrollToVerticalOffset(0);
+            RefreshHeaderTransition();
+        }, DispatcherPriority.Loaded);
     }
 
     private void RebuildFavorites()
@@ -475,7 +515,7 @@ public partial class AtelierWindow : Window
         var filtered = allFavs
             .Where(p => activeShelf == "全部珍藏" || string.Equals(store.GetShelf(p.FilePath), activeShelf, StringComparison.Ordinal))
             .ToList();
-        filtered = ApplySearch(filtered, SearchBox.Text.Trim()).ToList();
+        filtered = ApplySearch(filtered, activeSearchFilter).ToList();
 
         FavoritesSummaryText.Text = $"已珍藏 {allFavs.Count} 幅作品 · 当前展示「{activeShelf}」{filtered.Count} 幅";
         if (filtered.Count == 0)
@@ -493,7 +533,7 @@ public partial class AtelierWindow : Window
     private void RebuildExplore()
     {
         double inner = WorkspaceInnerWidth(out double margin);
-        string query = SearchBox.Text.Trim();
+        string query = activeSearchFilter;
         var items = new List<FlowItem>();
 
         if (fullCollection.Artists.Count > 0)
@@ -722,7 +762,9 @@ public partial class AtelierWindow : Window
     {
         activeArtist = "";
         activeExploreTag = "";
-        SearchBox.Text = "";
+        activeSearchFilter = "";
+        SetSearchTextSilently("");
+        UpdateHeaderStatus();
         exploreLimit = PageStep;
         RebuildExplore();
     }
@@ -744,17 +786,83 @@ public partial class AtelierWindow : Window
         store.LightTheme = lightTheme;
     }
 
-    private void SearchChanged(object sender, TextChangedEventArgs e)
+    private void RouteScrollChanged(object sender, ScrollChangedEventArgs e)
     {
-        bool empty = string.IsNullOrEmpty(SearchBox.Text);
-        SearchHint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        SearchClearBtn.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-        exhibitionLimit = PageStep;
-        exploreLimit = PageStep;
-        RebuildActiveRoute(preserveScroll: false);
+        if (e.OriginalSource is ScrollViewer sv && ReferenceEquals(sv, GetActiveScroller()))
+        {
+            UpdateHeaderTransition(sv.VerticalOffset);
+        }
     }
 
-    private void SearchClearClick(object sender, RoutedEventArgs e) => SearchBox.Text = "";
+    private void RefreshHeaderTransition() => UpdateHeaderTransition(GetActiveScroller()?.VerticalOffset ?? 0);
+
+    private void UpdateHeaderTransition(double verticalOffset)
+    {
+        bool scrolled = verticalOffset > 6;
+        if (scrolled != isHeaderScrolled)
+        {
+            isHeaderScrolled = scrolled;
+            UpdateHeaderChromeState();
+        }
+
+        HeaderTransitionOverlay.Opacity = scrolled ? 1.0 : 0.25;
+    }
+
+    private void UpdateHeaderChromeState()
+    {
+        if (TopHeaderBar is null) return;
+        TopHeaderBar.SetResourceReference(Border.BackgroundProperty, isHeaderScrolled ? "HeaderScrolledBg" : "HeaderBg");
+        UpdateHeaderStatus();
+    }
+
+    private void UpdateHeaderStatus()
+    {
+        if (HeaderStatusText is null) return;
+        if (activeSearchFilter.Length > 0)
+        {
+            HeaderStatusText.Text = $"筛选：{activeSearchFilter}";
+            HeaderStatusClearIcon.Visibility = Visibility.Visible;
+            HeaderStatusPill.SetResourceReference(Border.BackgroundProperty, "BrandTint");
+            HeaderStatusText.SetResourceReference(TextBlock.ForegroundProperty, "BrandBlue");
+        }
+        else if (fullCollection.PieceCount > 0)
+        {
+            HeaderStatusText.Text = $"✦ {fullCollection.PieceCount:N0} 幅馆藏";
+            HeaderStatusClearIcon.Visibility = Visibility.Collapsed;
+            HeaderStatusPill.SetResourceReference(Border.BackgroundProperty, "NavDockBg");
+            HeaderStatusText.SetResourceReference(TextBlock.ForegroundProperty, "InkSecondary");
+        }
+        else
+        {
+            HeaderStatusText.Text = "✦ 准备就绪";
+            HeaderStatusClearIcon.Visibility = Visibility.Collapsed;
+            HeaderStatusPill.SetResourceReference(Border.BackgroundProperty, "NavDockBg");
+            HeaderStatusText.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
+        }
+    }
+
+    private void HeaderStatusClick(object sender, RoutedEventArgs e)
+    {
+        if (activeSearchFilter.Length > 0)
+        {
+            activeSearchFilter = "";
+            SetSearchTextSilently("");
+            UpdateHeaderStatus();
+            RebuildActiveRoute(preserveScroll: false);
+            return;
+        }
+
+        FocusSearchAndOpenDropdown();
+    }
+
+    private ScrollViewer? GetActiveScroller() => currentRoute switch
+    {
+        GalleryRoute.Exhibition => GetScroller(ExhibitionList),
+        GalleryRoute.Collections => GetScroller(openChapter is not null ? CollectionDetailList : CollectionsList),
+        GalleryRoute.Favorites => GetScroller(FavoritesList),
+        GalleryRoute.Explore => GetScroller(ExploreList),
+        _ => null,
+    };
 
     private void UpdateDrawerControls()
     {
@@ -785,6 +893,7 @@ public partial class AtelierWindow : Window
 
     private void OpenDrawer()
     {
+        CloseSearchDropdown();
         UpdateDrawerControls();
         DrawerOverlay.Visibility = Visibility.Visible;
         DrawerOverlay.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
@@ -841,7 +950,17 @@ public partial class AtelierWindow : Window
             return;
         }
 
-        if (e.Key == Key.Escape && DrawerOverlay.Visibility == Visibility.Visible)
+        if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            FocusSearchAndOpenDropdown();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && SearchDropdownOverlay.Visibility == Visibility.Visible)
+        {
+            CloseSearchDropdown();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && DrawerOverlay.Visibility == Visibility.Visible)
         {
             CloseDrawer();
             e.Handled = true;

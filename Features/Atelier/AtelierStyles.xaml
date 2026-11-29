@@ -14,6 +14,18 @@
   <SolidColorBrush x:Key="PillStripBg" Color="#EBF2FC"/>
   <SolidColorBrush x:Key="InputBg" Color="#FFFFFF"/>
   <SolidColorBrush x:Key="DrawerBg" Color="#FCFFFFFF"/>
+  <SolidColorBrush x:Key="HeaderBg" Color="#ECF8FBFF"/>
+  <SolidColorBrush x:Key="HeaderScrolledBg" Color="#FAFCFF"/>
+  <SolidColorBrush x:Key="HeaderBorderBrush" Color="#D4E3F6"/>
+  <SolidColorBrush x:Key="NavDockBg" Color="#E7F0FC"/>
+  <SolidColorBrush x:Key="NavActiveBg" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="NavActiveBorder" Color="#CFE0F6"/>
+  <SolidColorBrush x:Key="SearchBg" Color="#EDF4FC"/>
+  <SolidColorBrush x:Key="SearchFocusBg" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="KeycapBg" Color="#DFEBFA"/>
+  <SolidColorBrush x:Key="DropdownBg" Color="#FCFFFFFF"/>
+  <Color x:Key="HeaderShadowStartColor">#1E1E2D42</Color>
+  <Color x:Key="HeaderShadowMidColor">#081E2D42</Color>
 
   <SolidColorBrush x:Key="BrandBlue" Color="#327FEA"/>
   <SolidColorBrush x:Key="BrandSky" Color="#62A8F5"/>
@@ -94,17 +106,17 @@
   <Style x:Key="RouteTabButton" TargetType="Button">
     <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Padding" Value="14,8"/>
+    <Setter Property="Padding" Value="13,6"/>
     <Setter Property="FontSize" Value="13"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Grid>
-            <Border x:Name="Pill" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+            <Border x:Name="Pill" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
-            <Border x:Name="BottomRule" Height="2" Width="18" CornerRadius="1" Background="{DynamicResource BrandBlue}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,2" Visibility="Collapsed"/>
+            <Border x:Name="BottomRule" Height="2.5" Width="16" CornerRadius="1.25" Background="{DynamicResource BrandBlue}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,1" Visibility="Collapsed"/>
           </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -112,7 +124,8 @@
               <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
             </Trigger>
             <Trigger Property="Tag" Value="active">
-              <Setter TargetName="Pill" Property="Background" Value="{DynamicResource BrandTint}"/>
+              <Setter TargetName="Pill" Property="Background" Value="{DynamicResource NavActiveBg}"/>
+              <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource NavActiveBorder}"/>
               <Setter TargetName="BottomRule" Property="Visibility" Value="Visible"/>
               <Setter Property="Foreground" Value="{DynamicResource BrandBlue}"/>
               <Setter Property="FontWeight" Value="SemiBold"/>
@@ -232,6 +245,69 @@
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Hit" Property="Background" Value="{DynamicResource HoverSurface}"/>
               <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="WindowCloseButton" TargetType="Button">
+    <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Padding" Value="10,8"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Hit" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Hit" Property="Background" Value="#E84C6E"/>
+              <Setter Property="Foreground" Value="#FFFFFF"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="SearchTextBox" TargetType="TextBox">
+    <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CaretBrush" Value="{DynamicResource BrandBlue}"/>
+    <Setter Property="SelectionBrush" Value="{DynamicResource BrandBlue}"/>
+    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="SearchResultItemStyle" TargetType="ListBoxItem">
+    <Setter Property="Padding" Value="10,7"/>
+    <Setter Property="Margin" Value="0,1"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Row" Background="Transparent" CornerRadius="9" Padding="{TemplateBinding Padding}">
+            <ContentPresenter/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverSurface}"/>
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Row" Property="Background" Value="{DynamicResource BrandTint}"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

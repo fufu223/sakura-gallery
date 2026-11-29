@@ -18,8 +18,8 @@ internal static class AtelierIcons
     public static Geometry NavAnime { get; } = Parse("M 3,5 L 18,5 L 21,8 L 21,19 L 3,19 Z M 10,9.5 L 16,12 L 10,14.5 Z");
     public static Geometry NavNovel { get; } = Parse("M 4,4.5 C 8,4.5 11,5.5 12,7 C 13,5.5 16,4.5 20,4.5 L 20,18.5 C 16,18.5 13,19.3 12,20.5 C 11,19.3 8,18.5 4,18.5 Z M 12,7 L 12,20.5");
     public static Geometry NavMusic { get; } = Parse("M 9,18 A 2.5,2.5 0 1 0 9,13 A 2.5,2.5 0 1 0 9,18 M 18,16 A 2.5,2.5 0 1 0 18,11 A 2.5,2.5 0 1 0 18,16 M 11.5,15.5 L 11.5,6 L 20.5,4.5 L 20.5,13.5");
-    public static Geometry ChevronLeft { get; } = Parse("M 15.5,4.5 L 7.5,12 L 15.5,19.5 M 19.5,7.5 L 14.5,12 L 19.5,16.5");
-    public static Geometry ChevronRight { get; } = Parse("M 8.5,4.5 L 16.5,12 L 8.5,19.5 M 4.5,7.5 L 9.5,12 L 4.5,16.5");
+    public static Geometry ChevronLeft { get; } = Parse("M 15,5 L 8,12 L 15,19");
+    public static Geometry ChevronRight { get; } = Parse("M 9,5 L 16,12 L 9,19");
     public static Geometry HeartOutline { get; } = Parse("M 12,20.2 C 12,20.2 3.8,14.8 3.8,8.7 C 3.8,6.0 5.9,4.0 8.4,4.0 C 10.0,4.0 11.4,4.9 12,6.2 C 12.6,4.9 14.0,4.0 15.6,4.0 C 18.1,4.0 20.2,6.0 20.2,8.7 C 20.2,14.8 12,20.2 12,20.2 Z");
     public static Geometry HeartFilled { get; } = HeartOutline;
     public static Geometry Sparkle { get; } = Parse("M 12,2.5 L 14.2,9.8 L 21.5,12 L 14.2,14.2 L 12,21.5 L 9.8,14.2 L 2.5,12 L 9.8,9.8 Z");

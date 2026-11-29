@@ -9,6 +9,7 @@
 | V003 · 赛璐璐画片 | 从用户实际截下的帧出发，以片耳、时间码和来源表达收藏与回看 | [页面与修订索引](versions/V003-cel/README.md) |
 | V004 · 画集艺术室客户端 | 以个人二次元艺术收藏室重构画集：四路由导航、定制矢量图标、策展主题墙与双外观 | [页面与修订索引](versions/V004-atelier/README.md) |
 | V005 · 画集视觉统一打磨 | 提取共享 Design Tokens 与控件样式，默认「晴空蓝白」、导航层级对齐与分级标签探索 | [页面与修订索引](versions/V005-atelier-polish/README.md) |
+| V006 · 头部导航重塑与下拉搜索 | 分段导航坞、命令式实时下拉搜索（Ctrl+K）、吸顶阴影过渡与对称圆形轮播箭头 | [页面与修订索引](versions/V006-atelier-header-hero/README.md) |
 
 ## 历史设计入口
 
