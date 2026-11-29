@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 
 namespace PrismShelf.Atelier;
 
@@ -17,8 +18,11 @@ public sealed class AtelierThemeCard : Border
     public static readonly DependencyProperty IsSelectedProperty = DependencyProperty.Register(
         nameof(IsSelected), typeof(bool), typeof(AtelierThemeCard), new PropertyMetadata(false, (d, _) => ((AtelierThemeCard)d).UpdateSelection()));
 
-    private static readonly Brush BrandBlue = Frozen(Color.FromRgb(0x32, 0x7F, 0xEA));
+    private static readonly Brush BrandBlue = Frozen(Color.FromRgb(0x3B, 0x7E, 0xFF));
     private static readonly Brush BrandSky = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
+    private static readonly Brush GlassRim = Frozen(Color.FromArgb(0x88, 0xFF, 0xFF, 0xFF));
+    private static readonly Effect CardShadow = FrozenEffect(Color.FromRgb(0x1F, 0x2E, 0x56), 14, 4, 0.20);
+    private readonly Border cardFrame = new();
     private readonly Image cover = new() { Stretch = Stretch.UniformToFill, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5) };
     private readonly ScaleTransform zoom = new(1, 1);
     private readonly Border scrim = new();
@@ -29,13 +33,12 @@ public sealed class AtelierThemeCard : Border
 
     public AtelierThemeCard()
     {
-        Width = 164;
-        Height = 80;
-        CornerRadius = new CornerRadius(12);
-        BorderThickness = new Thickness(1.2);
-        BorderBrush = Frozen(Color.FromArgb(0x28, 0x62, 0xA8, 0xF5));
-        Background = Frozen(Color.FromRgb(0x16, 0x20, 0x35));
-        ClipToBounds = true;
+        Width = 170;
+        Height = 84;
+        Background = Brushes.Transparent;
+        BorderThickness = new Thickness(0);
+        ClipToBounds = false;
+        Effect = CardShadow;
         Cursor = Cursors.Hand;
 
         cover.RenderTransform = zoom;
@@ -44,8 +47,8 @@ public sealed class AtelierThemeCard : Border
         scrim.Background = new LinearGradientBrush(
             new GradientStopCollection
             {
-                new(Color.FromArgb(0x18, 0x0A, 0x10, 0x1E), 0),
-                new(Color.FromArgb(0xD8, 0x0A, 0x10, 0x1E), 0.96),
+                new(Color.FromArgb(0x0A, 0x10, 0x1A, 0x32), 0),
+                new(Color.FromArgb(0xCC, 0x0E, 0x16, 0x2C), 0.96),
             },
             new Point(0.5, 0),
             new Point(0.5, 1));
@@ -56,7 +59,7 @@ public sealed class AtelierThemeCard : Border
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 8, 8, 0),
             Padding = new Thickness(7, 2, 7, 2),
-            CornerRadius = new CornerRadius(7),
+            CornerRadius = new CornerRadius(8),
             Background = Frozen(Color.FromArgb(0x88, 0x0D, 0x15, 0x26)),
             Child = countText,
         };
@@ -64,8 +67,15 @@ public sealed class AtelierThemeCard : Border
         titleText.VerticalAlignment = VerticalAlignment.Bottom;
         titleText.Margin = new Thickness(12, 0, 10, 10);
 
-        Child = new Grid { Children = { cover, scrim, countPill, titleText } };
-        SizeChanged += (_, e) => Clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
+        cardFrame.CornerRadius = new CornerRadius(14);
+        cardFrame.BorderThickness = new Thickness(1.2);
+        cardFrame.BorderBrush = GlassRim;
+        cardFrame.Background = Frozen(Color.FromRgb(0x16, 0x20, 0x35));
+        cardFrame.ClipToBounds = true;
+        cardFrame.Child = new Grid { Children = { cover, scrim, countPill, titleText } };
+        cardFrame.SizeChanged += (_, e) => cardFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 14, 14);
+        Child = cardFrame;
+
         Loaded += (_, _) => Reload();
         Unloaded += (_, _) => Cancel();
         MouseEnter += (_, _) => Hover(true);
@@ -120,18 +130,18 @@ public sealed class AtelierThemeCard : Border
     {
         if (IsSelected)
         {
-            BorderBrush = BrandBlue;
-            BorderThickness = new Thickness(2);
+            cardFrame.BorderBrush = BrandBlue;
+            cardFrame.BorderThickness = new Thickness(2);
         }
         else if (hovered)
         {
-            BorderBrush = BrandSky;
-            BorderThickness = new Thickness(1.4);
+            cardFrame.BorderBrush = BrandSky;
+            cardFrame.BorderThickness = new Thickness(1.5);
         }
         else
         {
-            BorderBrush = Frozen(Color.FromArgb(0x2A, 0x62, 0xA8, 0xF5));
-            BorderThickness = new Thickness(1.2);
+            cardFrame.BorderBrush = GlassRim;
+            cardFrame.BorderThickness = new Thickness(1.2);
         }
     }
 
@@ -149,6 +159,20 @@ public sealed class AtelierThemeCard : Border
         loading?.Cancel();
         loading?.Dispose();
         loading = null;
+    }
+
+    private static Effect FrozenEffect(Color color, double blur, double depth, double opacity)
+    {
+        var effect = new DropShadowEffect
+        {
+            Color = color,
+            BlurRadius = blur,
+            ShadowDepth = depth,
+            Direction = 270,
+            Opacity = opacity,
+        };
+        effect.Freeze();
+        return effect;
     }
 
     private static Brush Frozen(Color color)
@@ -184,7 +208,7 @@ public sealed class AtelierCollectionCard : Border
     private readonly Image sub2Img = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
     private readonly ScaleTransform leadZoom = new(1, 1);
     private readonly TranslateTransform cardLift = new(0, 0);
-    private readonly Border rimOverlay = new() { CornerRadius = new CornerRadius(12), BorderBrush = BrandSky, BorderThickness = new Thickness(1.2), Opacity = 0, IsHitTestVisible = false };
+    private readonly Border rimOverlay = new() { CornerRadius = new CornerRadius(14), BorderBrush = BrandSky, BorderThickness = new Thickness(1.2), Opacity = 0, IsHitTestVisible = false };
     private readonly TextBlock kindText = new() { FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
     private readonly TextBlock countText = new() { FontSize = 10.5, Foreground = Frozen(Color.FromRgb(0xE6, 0xF0, 0xFC)) };
     private readonly TextBlock numeralText = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
@@ -194,10 +218,10 @@ public sealed class AtelierCollectionCard : Border
 
     public AtelierCollectionCard()
     {
-        CornerRadius = new CornerRadius(12);
+        CornerRadius = new CornerRadius(14);
         BorderThickness = new Thickness(1);
         SetResourceReference(BackgroundProperty, "CardBg");
-        SetResourceReference(BorderBrushProperty, "Hairline");
+        SetResourceReference(BorderBrushProperty, "CardGlassBorder");
         numeralText.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
         titleText.SetResourceReference(TextBlock.ForegroundProperty, "InkPrimary");
         bylineText.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
@@ -274,7 +298,7 @@ public sealed class AtelierCollectionCard : Border
         var stack = new StackPanel { Children = { collage, footer } };
         Child = new Grid { Children = { stack, rimOverlay } };
 
-        SizeChanged += (_, e) => Clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
+        SizeChanged += (_, e) => Clip = new RectangleGeometry(new Rect(e.NewSize), 14, 14);
         Loaded += (_, _) => Reload();
         Unloaded += (_, _) => Cancel();
         MouseEnter += (_, _) => Hover(true);

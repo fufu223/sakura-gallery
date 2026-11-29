@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -25,11 +26,18 @@ public sealed class AtelierHero : Border
 
     private static readonly FontFamily DisplayFont = new(new Uri("pack://application:,,,/"), "./Assets/Fonts/#Noto Serif SC, Microsoft YaHei UI");
     private static readonly Brush StageBlack = Frozen(Color.FromRgb(0x0D, 0x15, 0x26));
-    private static readonly Brush BrandBlue = Frozen(Color.FromRgb(0x32, 0x7F, 0xEA));
+    private static readonly Brush BrandBlue = Frozen(Color.FromRgb(0x36, 0x79, 0xFF));
     private static readonly Brush BrandSky = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
     private static readonly Brush SakuraPink = Frozen(Color.FromRgb(0xFB, 0x72, 0x99));
+    private static readonly Brush ActiveThumbRim = Frozen(Color.FromRgb(0x78, 0xB8, 0xFF));
     private static readonly Brush PrimaryGradient = BuildPrimaryBrush();
+    private static readonly Geometry PlayTriangle = Geometry.Parse("M 7,5 L 18,12 L 7,19 Z");
+    private static readonly Effect HeroDropShadow = FrozenEffect(Color.FromRgb(0x24, 0x35, 0x5E), 28, 8, 0.26);
+    private static readonly Effect TitleDropShadow = FrozenEffect(Color.FromRgb(0x06, 0x0A, 0x18), 12, 2, 0.45);
+    private static readonly Effect PrimaryGlow = FrozenEffect(Color.FromRgb(0x36, 0x79, 0xFF), 16, 3, 0.48);
+    private static readonly Effect ThumbGlow = FrozenEffect(Color.FromRgb(0x42, 0x8B, 0xFF), 14, 0, 0.85);
 
+    private readonly Border stageFrame;
     private readonly Grid stage = new() { Background = StageBlack, ClipToBounds = true };
     private readonly Image backImage = new() { Stretch = Stretch.UniformToFill, RenderTransformOrigin = new Point(0.5, 0.5) };
     private readonly Image frontImage = new() { Stretch = Stretch.UniformToFill, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5) };
@@ -57,10 +65,11 @@ public sealed class AtelierHero : Border
 
     public AtelierHero()
     {
-        CornerRadius = new CornerRadius(16);
-        BorderThickness = new Thickness(1);
-        BorderBrush = Frozen(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
-        ClipToBounds = true;
+        Background = Brushes.Transparent;
+        BorderThickness = new Thickness(0);
+        ClipToBounds = false;
+        Effect = HeroDropShadow;
+        titleText.Effect = TitleDropShadow;
 
         RenderOptions.SetBitmapScalingMode(backImage, BitmapScalingMode.HighQuality);
         RenderOptions.SetBitmapScalingMode(frontImage, BitmapScalingMode.HighQuality);
@@ -169,11 +178,20 @@ public sealed class AtelierHero : Border
         stage.Children.Add(thumbStrip);
         stage.Children.Add(prevButton);
         stage.Children.Add(nextButton);
-        Child = stage;
 
-        SizeChanged += (_, e) =>
+        stageFrame = new Border
         {
-            Clip = new RectangleGeometry(new Rect(e.NewSize), 16, 16);
+            CornerRadius = new CornerRadius(18),
+            BorderThickness = new Thickness(1.2),
+            BorderBrush = Frozen(Color.FromArgb(0x85, 0xFF, 0xFF, 0xFF)),
+            ClipToBounds = true,
+            Child = stage,
+        };
+        Child = stageFrame;
+
+        stageFrame.SizeChanged += (_, e) =>
+        {
+            stageFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 18, 18);
             double top = Math.Clamp((e.NewSize.Height - 190) * 0.56, 20, 136);
             prevButton.Margin = new Thickness(16, top, 0, 0);
             nextButton.Margin = new Thickness(0, top, 16, 0);
@@ -264,11 +282,11 @@ public sealed class AtelierHero : Border
             var grid = new Grid { Children = { img, bar } };
             var card = new Border
             {
-                Width = 76,
-                Height = 46,
-                CornerRadius = new CornerRadius(7),
+                Width = 80,
+                Height = 48,
+                CornerRadius = new CornerRadius(9),
                 ClipToBounds = true,
-                BorderThickness = new Thickness(1.6),
+                BorderThickness = new Thickness(1.4),
                 BorderBrush = Frozen(Color.FromArgb(0x45, 0xFF, 0xFF, 0xFF)),
                 Background = StageBlack,
                 Margin = new Thickness(i == 0 ? 0 : 8, 0, 0, 0),
@@ -276,7 +294,7 @@ public sealed class AtelierHero : Border
                 Child = grid,
                 ToolTip = slides[i].Chapter.Title,
             };
-            card.SizeChanged += (_, e) => card.Clip = new RectangleGeometry(new Rect(e.NewSize), 7, 7);
+            card.SizeChanged += (_, e) => card.Clip = new RectangleGeometry(new Rect(e.NewSize), 9, 9);
             card.MouseLeftButtonUp += (_, e) =>
             {
                 slideIndex = target;
@@ -370,12 +388,14 @@ public sealed class AtelierHero : Border
         {
             bool active = i == slideIndex;
             var (frame, _, progress) = thumbCards[i];
-            frame.BorderBrush = active ? BrandBlue : Frozen(Color.FromArgb(0x45, 0xFF, 0xFF, 0xFF));
-            frame.Opacity = active ? 1.0 : 0.72;
+            frame.BorderBrush = active ? ActiveThumbRim : Frozen(Color.FromArgb(0x45, 0xFF, 0xFF, 0xFF));
+            frame.BorderThickness = new Thickness(active ? 1.8 : 1.4);
+            frame.Effect = active ? ThumbGlow : null;
+            frame.Opacity = active ? 1.0 : 0.78;
             progress.BeginAnimation(WidthProperty, null);
             if (active)
             {
-                progress.BeginAnimation(WidthProperty, new DoubleAnimation(0, 76, TimeSpan.FromSeconds(7)));
+                progress.BeginAnimation(WidthProperty, new DoubleAnimation(0, 80, TimeSpan.FromSeconds(7)));
             }
             else
             {
@@ -421,7 +441,7 @@ public sealed class AtelierHero : Border
             Content = stack,
             Padding = new Thickness(16, 9, 18, 9),
             Cursor = Cursors.Hand,
-            Template = BuildGlassButtonTemplate(9),
+            Template = BuildGlassButtonTemplate(11, Color.FromArgb(0x62, 0x12, 0x1A, 0x30), Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)),
         };
         AutomationProperties.SetAutomationId(button, "AtelierHeroFav");
         return button;
@@ -429,14 +449,24 @@ public sealed class AtelierHero : Border
 
     private static Button CreatePrimaryButton(string text, string automationId)
     {
-        var button = new Button
+        var stack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        stack.Children.Add(AtelierIcons.CreateIcon(PlayTriangle, 10, null, Brushes.White, 0));
+        stack.Children.Add(new TextBlock
         {
-            Content = text,
+            Text = text,
             Foreground = Brushes.White,
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
-            Padding = new Thickness(22, 9, 22, 9),
+            Margin = new Thickness(7, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        var button = new Button
+        {
+            Content = stack,
+            Padding = new Thickness(20, 9, 22, 9),
             Cursor = Cursors.Hand,
+            Effect = PrimaryGlow,
             Template = BuildPrimaryButtonTemplate(),
         };
         AutomationProperties.SetAutomationId(button, automationId);
@@ -447,15 +477,15 @@ public sealed class AtelierHero : Border
     {
         var button = new Button
         {
-            Width = 40,
-            Height = 40,
+            Width = 38,
+            Height = 38,
             Padding = new Thickness(0),
             HorizontalAlignment = align,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = margin,
             Cursor = Cursors.Hand,
-            Content = AtelierIcons.CreateIcon(icon, 16, Brushes.White, null, 2.1),
-            Template = BuildGlassButtonTemplate(20),
+            Content = AtelierIcons.CreateIcon(icon, 15, Brushes.White, null, 2.1),
+            Template = BuildGlassButtonTemplate(19, Color.FromArgb(0x5A, 0x0E, 0x16, 0x2B), Color.FromArgb(0x4C, 0xFF, 0xFF, 0xFF)),
         };
         AutomationProperties.SetAutomationId(button, automationId);
         AutomationProperties.SetName(button, name);
@@ -466,7 +496,7 @@ public sealed class AtelierHero : Border
     {
         var frame = new FrameworkElementFactory(typeof(Border), "Frame");
         frame.SetValue(Border.BackgroundProperty, PrimaryGradient);
-        frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
+        frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(11));
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
         presenter.SetValue(ContentPresenter.MarginProperty, new TemplateBindingExtension(Control.PaddingProperty));
         presenter.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -474,15 +504,15 @@ public sealed class AtelierHero : Border
         frame.AppendChild(presenter);
 
         var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(UIElement.OpacityProperty, 0.9, "Frame"));
+        hover.Setters.Add(new Setter(UIElement.OpacityProperty, 0.92, "Frame"));
         return new ControlTemplate(typeof(Button)) { VisualTree = frame, Triggers = { hover } };
     }
 
-    private static ControlTemplate BuildGlassButtonTemplate(double radius)
+    private static ControlTemplate BuildGlassButtonTemplate(double radius, Color bg, Color border)
     {
         var frame = new FrameworkElementFactory(typeof(Border), "Frame");
-        frame.SetValue(Border.BackgroundProperty, Frozen(Color.FromArgb(0x76, 0x0B, 0x10, 0x1F)));
-        frame.SetValue(Border.BorderBrushProperty, Frozen(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)));
+        frame.SetValue(Border.BackgroundProperty, Frozen(bg));
+        frame.SetValue(Border.BorderBrushProperty, Frozen(border));
         frame.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
@@ -492,7 +522,7 @@ public sealed class AtelierHero : Border
         frame.AppendChild(presenter);
 
         var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Border.BackgroundProperty, Frozen(Color.FromArgb(0xAA, 0x14, 0x1D, 0x35)), "Frame"));
+        hover.Setters.Add(new Setter(Border.BackgroundProperty, Frozen(Color.FromArgb(0x9C, 0x14, 0x1D, 0x35)), "Frame"));
         hover.Setters.Add(new Setter(Border.BorderBrushProperty, BrandSky, "Frame"));
         return new ControlTemplate(typeof(Button)) { VisualTree = frame, Triggers = { hover } };
     }
@@ -502,13 +532,27 @@ public sealed class AtelierHero : Border
         var brush = new LinearGradientBrush(
             new GradientStopCollection
             {
-                new(Color.FromRgb(0x32, 0x7F, 0xEA), 0),
-                new(Color.FromRgb(0x58, 0xA6, 0xFF), 1),
+                new(Color.FromRgb(0x36, 0x79, 0xFF), 0),
+                new(Color.FromRgb(0x5C, 0xA4, 0xFF), 1),
             },
             new Point(0, 0),
             new Point(1, 1));
         brush.Freeze();
         return brush;
+    }
+
+    private static Effect FrozenEffect(Color color, double blur, double depth, double opacity)
+    {
+        var effect = new DropShadowEffect
+        {
+            Color = color,
+            BlurRadius = blur,
+            ShadowDepth = depth,
+            Direction = 270,
+            Opacity = opacity,
+        };
+        effect.Freeze();
+        return effect;
     }
 
     private static Brush Frozen(Color color)

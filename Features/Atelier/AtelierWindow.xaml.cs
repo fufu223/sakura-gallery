@@ -1,8 +1,10 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -97,6 +99,12 @@ public partial class AtelierWindow : Window
         AddHandler(AtelierEvents.FavoriteEvent, new EventHandler<AtelierEventArgs>(OnPieceFavorite));
         RouteHost.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(RouteScrollChanged));
         PreviewKeyDown += WindowPreviewKeyDown;
+        SourceInitialized += (_, _) =>
+        {
+            if (PresentationSource.FromVisual(this) is HwndSource src) src.AddHook(WindowProcHook);
+        };
+        WindowShell.SizeChanged += (_, _) => UpdateWindowCornerClip();
+        StateChanged += (_, _) => UpdateWindowCornerClip();
         SizeChanged += (_, _) =>
         {
             if (IsLoaded && fullCollection.Chapters.Count > 0)
@@ -107,6 +115,7 @@ public partial class AtelierWindow : Window
         };
         Loaded += async (_, _) =>
         {
+            UpdateWindowCornerClip();
             UpdateDrawerControls();
             await LoadDirectoryAsync(currentDirectory);
         };
@@ -144,67 +153,97 @@ public partial class AtelierWindow : Window
         lightTheme = light;
         if (light)
         {
-            Resources["CanvasBg"] = Frozen(Color.FromRgb(0xF4, 0xF8, 0xFD));
-            Resources["RailBg"] = Frozen(Color.FromRgb(0xFA, 0xFC, 0xFF));
-            Resources["CardBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0xE6, 0xF0, 0xFC));
-            Resources["Hairline"] = Frozen(Color.FromRgb(0xDC, 0xE7, 0xF5));
-            Resources["InkPrimary"] = Frozen(Color.FromRgb(0x1E, 0x2D, 0x42));
-            Resources["InkSecondary"] = Frozen(Color.FromRgb(0x4D, 0x60, 0x7B));
-            Resources["InkMuted"] = Frozen(Color.FromRgb(0x7B, 0x8F, 0xA9));
-            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x10, 0x1E, 0x2D, 0x42));
-            Resources["PillStripBg"] = Frozen(Color.FromRgb(0xEB, 0xF2, 0xFC));
-            Resources["InputBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["DrawerBg"] = Frozen(Color.FromArgb(0xFC, 0xFF, 0xFF, 0xFF));
-            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x32, 0x7F, 0xEA));
+            Resources["CanvasBg"] = Frozen(Color.FromRgb(0xEB, 0xF1, 0xFD));
+            Resources["RailBg"] = BuildHorizontalGradient(
+                Color.FromArgb(0xB8, 0xF8, 0xFB, 0xFF),
+                Color.FromArgb(0x94, 0xF0, 0xF6, 0xFF));
+            Resources["RailBorderBrush"] = Frozen(Color.FromArgb(0x98, 0xFF, 0xFF, 0xFF));
+            Resources["WindowRimBrush"] = Frozen(Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF));
+            Resources["CardBg"] = Frozen(Color.FromArgb(0xD8, 0xFF, 0xFF, 0xFF));
+            Resources["CardSoftBg"] = Frozen(Color.FromArgb(0xBF, 0xE6, 0xF0, 0xFC));
+            Resources["CardGlassBorder"] = Frozen(Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF));
+            Resources["Hairline"] = Frozen(Color.FromArgb(0xA6, 0xD4, 0xE4, 0xF7));
+            Resources["InkPrimary"] = Frozen(Color.FromRgb(0x1A, 0x29, 0x40));
+            Resources["InkSecondary"] = Frozen(Color.FromRgb(0x44, 0x59, 0x78));
+            Resources["InkMuted"] = Frozen(Color.FromRgb(0x6F, 0x84, 0xA3));
+            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            Resources["PillStripBg"] = Frozen(Color.FromArgb(0x99, 0xEB, 0xF2, 0xFC));
+            Resources["InputBg"] = Frozen(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF));
+            Resources["DrawerBg"] = Frozen(Color.FromArgb(0xEE, 0xFC, 0xFF, 0xFF));
+            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x2F, 0x74, 0xF5));
             Resources["BrandSky"] = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
-            Resources["BrandTint"] = Frozen(Color.FromRgb(0xE6, 0xF0, 0xFC));
-            Resources["HeaderBg"] = Frozen(Color.FromArgb(0xEC, 0xF8, 0xFB, 0xFF));
-            Resources["HeaderScrolledBg"] = Frozen(Color.FromRgb(0xFA, 0xFC, 0xFF));
-            Resources["HeaderBorderBrush"] = Frozen(Color.FromRgb(0xD4, 0xE3, 0xF6));
-            Resources["NavDockBg"] = Frozen(Color.FromRgb(0xE7, 0xF0, 0xFC));
-            Resources["NavActiveBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["NavActiveBorder"] = Frozen(Color.FromRgb(0xCF, 0xE0, 0xF6));
-            Resources["SearchBg"] = Frozen(Color.FromRgb(0xED, 0xF4, 0xFC));
-            Resources["SearchFocusBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["KeycapBg"] = Frozen(Color.FromRgb(0xDF, 0xEB, 0xFA));
-            Resources["DropdownBg"] = Frozen(Color.FromArgb(0xFC, 0xFF, 0xFF, 0xFF));
+            Resources["BrandTint"] = Frozen(Color.FromArgb(0xA6, 0xE6, 0xF0, 0xFF));
+            Resources["HeaderBg"] = Frozen(Color.FromArgb(0x18, 0xF4, 0xF8, 0xFF));
+            Resources["HeaderScrolledBg"] = Frozen(Color.FromArgb(0xE6, 0xF2, 0xF6, 0xFF));
+            Resources["HeaderBorderBrush"] = Frozen(Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF));
+            Resources["NavDockBg"] = Frozen(Color.FromArgb(0xB4, 0xFF, 0xFF, 0xFF));
+            Resources["NavActiveBg"] = Frozen(Color.FromArgb(0xFA, 0xFF, 0xFF, 0xFF));
+            Resources["NavActiveBorder"] = Frozen(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
+            Resources["SearchBg"] = Frozen(Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF));
+            Resources["SearchFocusBg"] = Frozen(Color.FromArgb(0xF2, 0xFF, 0xFF, 0xFF));
+            Resources["KeycapBg"] = Frozen(Color.FromArgb(0x88, 0xDC, 0xE7, 0xFA));
+            Resources["DropdownBg"] = Frozen(Color.FromArgb(0xF6, 0xFC, 0xFF, 0xFF));
             Resources["HeaderShadowStartColor"] = Color.FromArgb(0x1E, 0x1E, 0x2D, 0x42);
             Resources["HeaderShadowMidColor"] = Color.FromArgb(0x08, 0x1E, 0x2D, 0x42);
-            AmbientImage.Opacity = 0.14;
+            Resources["RailShadowStartColor"] = Color.FromArgb(0x24, 0x1D, 0x31, 0x5C);
+            Resources["RailShadowMidColor"] = Color.FromArgb(0x0B, 0x1D, 0x31, 0x5C);
+            Resources["TopMistStartColor"] = Color.FromArgb(0xDB, 0xEB, 0xF1, 0xFF);
+            Resources["TopMistMidColor"] = Color.FromArgb(0x74, 0xEB, 0xF1, 0xFF);
+            Resources["BottomMistStartColor"] = Color.FromArgb(0xE6, 0xE0, 0xEA, 0xFA);
+            Resources["BottomMistMidColor"] = Color.FromArgb(0x68, 0xE3, 0xEC, 0xFA);
+            Resources["AmbientVeilBrush"] = BuildGradient(
+                Color.FromArgb(0x8C, 0xEB, 0xF0, 0xFF),
+                Color.FromArgb(0x6C, 0xE0, 0xE8, 0xFC),
+                Color.FromArgb(0x80, 0xD6, 0xDC, 0xF8));
+            AmbientBlurLayer.Opacity = 0.86;
             RailThemeIcon.Data = AtelierIcons.Moon;
             RailThemeLabel.Text = "星夜";
         }
         else
         {
             Resources["CanvasBg"] = Frozen(Color.FromRgb(0x0C, 0x11, 0x1E));
-            Resources["RailBg"] = Frozen(Color.FromRgb(0x10, 0x17, 0x28));
-            Resources["CardBg"] = Frozen(Color.FromRgb(0x15, 0x1E, 0x33));
-            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0x1C, 0x2A, 0x45));
-            Resources["Hairline"] = Frozen(Color.FromRgb(0x22, 0x32, 0x4F));
+            Resources["RailBg"] = BuildHorizontalGradient(
+                Color.FromArgb(0xBC, 0x0E, 0x16, 0x29),
+                Color.FromArgb(0x96, 0x12, 0x1C, 0x33));
+            Resources["RailBorderBrush"] = Frozen(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+            Resources["WindowRimBrush"] = Frozen(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
+            Resources["CardBg"] = Frozen(Color.FromArgb(0xBE, 0x15, 0x1F, 0x35));
+            Resources["CardSoftBg"] = Frozen(Color.FromArgb(0xC0, 0x1C, 0x2A, 0x45));
+            Resources["CardGlassBorder"] = Frozen(Color.FromArgb(0x2A, 0xFF, 0xFF, 0xFF));
+            Resources["Hairline"] = Frozen(Color.FromArgb(0x52, 0x3A, 0x52, 0x7A));
             Resources["InkPrimary"] = Frozen(Color.FromRgb(0xEF, 0xF4, 0xFC));
             Resources["InkSecondary"] = Frozen(Color.FromRgb(0xB8, 0xC7, 0xDE));
-            Resources["InkMuted"] = Frozen(Color.FromRgb(0x77, 0x8B, 0xA8));
-            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
-            Resources["PillStripBg"] = Frozen(Color.FromRgb(0x13, 0x1C, 0x30));
-            Resources["InputBg"] = Frozen(Color.FromRgb(0x15, 0x1E, 0x33));
-            Resources["DrawerBg"] = Frozen(Color.FromArgb(0xF6, 0x10, 0x17, 0x28));
-            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
-            Resources["BrandSky"] = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
-            Resources["BrandTint"] = Frozen(Color.FromRgb(0x1C, 0x2F, 0x4E));
-            Resources["HeaderBg"] = Frozen(Color.FromArgb(0xE6, 0x0F, 0x17, 0x28));
-            Resources["HeaderScrolledBg"] = Frozen(Color.FromArgb(0xF7, 0x0E, 0x15, 0x26));
-            Resources["HeaderBorderBrush"] = Frozen(Color.FromRgb(0x23, 0x34, 0x52));
-            Resources["NavDockBg"] = Frozen(Color.FromRgb(0x15, 0x1F, 0x35));
-            Resources["NavActiveBg"] = Frozen(Color.FromRgb(0x21, 0x33, 0x56));
-            Resources["NavActiveBorder"] = Frozen(Color.FromRgb(0x36, 0x55, 0x88));
-            Resources["SearchBg"] = Frozen(Color.FromRgb(0x15, 0x1F, 0x35));
-            Resources["SearchFocusBg"] = Frozen(Color.FromRgb(0x1A, 0x28, 0x45));
-            Resources["KeycapBg"] = Frozen(Color.FromRgb(0x1E, 0x2D, 0x4B));
+            Resources["InkMuted"] = Frozen(Color.FromRgb(0x7F, 0x94, 0xB2));
+            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
+            Resources["PillStripBg"] = Frozen(Color.FromArgb(0x88, 0x13, 0x1C, 0x30));
+            Resources["InputBg"] = Frozen(Color.FromArgb(0xC0, 0x15, 0x1E, 0x33));
+            Resources["DrawerBg"] = Frozen(Color.FromArgb(0xF4, 0x10, 0x17, 0x28));
+            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x64, 0xAC, 0xFF));
+            Resources["BrandSky"] = Frozen(Color.FromRgb(0x64, 0xAC, 0xFF));
+            Resources["BrandTint"] = Frozen(Color.FromArgb(0x66, 0x1E, 0x34, 0x59));
+            Resources["HeaderBg"] = Frozen(Color.FromArgb(0x18, 0x0E, 0x16, 0x29));
+            Resources["HeaderScrolledBg"] = Frozen(Color.FromArgb(0xEB, 0x0E, 0x16, 0x29));
+            Resources["HeaderBorderBrush"] = Frozen(Color.FromArgb(0x2A, 0xFF, 0xFF, 0xFF));
+            Resources["NavDockBg"] = Frozen(Color.FromArgb(0x7E, 0x15, 0x20, 0x38));
+            Resources["NavActiveBg"] = Frozen(Color.FromArgb(0xB8, 0x23, 0x37, 0x5E));
+            Resources["NavActiveBorder"] = Frozen(Color.FromArgb(0x48, 0x76, 0xA8, 0xF5));
+            Resources["SearchBg"] = Frozen(Color.FromArgb(0x82, 0x15, 0x20, 0x38));
+            Resources["SearchFocusBg"] = Frozen(Color.FromArgb(0xCC, 0x1A, 0x28, 0x45));
+            Resources["KeycapBg"] = Frozen(Color.FromArgb(0x48, 0x24, 0x38, 0x5E));
             Resources["DropdownBg"] = Frozen(Color.FromArgb(0xFA, 0x12, 0x1B, 0x2E));
             Resources["HeaderShadowStartColor"] = Color.FromArgb(0x52, 0x04, 0x08, 0x14);
             Resources["HeaderShadowMidColor"] = Color.FromArgb(0x1A, 0x04, 0x08, 0x14);
-            AmbientImage.Opacity = 0.26;
+            Resources["RailShadowStartColor"] = Color.FromArgb(0x5C, 0x04, 0x08, 0x14);
+            Resources["RailShadowMidColor"] = Color.FromArgb(0x20, 0x04, 0x08, 0x14);
+            Resources["TopMistStartColor"] = Color.FromArgb(0xDC, 0x0C, 0x13, 0x24);
+            Resources["TopMistMidColor"] = Color.FromArgb(0x70, 0x0C, 0x13, 0x24);
+            Resources["BottomMistStartColor"] = Color.FromArgb(0xE6, 0x0B, 0x11, 0x20);
+            Resources["BottomMistMidColor"] = Color.FromArgb(0x66, 0x0B, 0x11, 0x20);
+            Resources["AmbientVeilBrush"] = BuildGradient(
+                Color.FromArgb(0xA6, 0x0B, 0x11, 0x20),
+                Color.FromArgb(0x88, 0x10, 0x1A, 0x32),
+                Color.FromArgb(0xA2, 0x0C, 0x14, 0x28));
+            AmbientBlurLayer.Opacity = 0.62;
             RailThemeIcon.Data = AtelierIcons.Sun;
             RailThemeLabel.Text = "晴空";
         }
@@ -287,6 +326,7 @@ public partial class AtelierWindow : Window
 
     private void SwitchRoute(GalleryRoute route)
     {
+        CloseDrawer();
         CloseSearchDropdown();
         currentRoute = route;
         RouteExhibitionBtn.Tag = route == GalleryRoute.Exhibition ? "active" : null;
@@ -624,7 +664,24 @@ public partial class AtelierWindow : Window
 
     private void HeroSlideChanged(object? sender, BitmapSource? bmp)
     {
-        if (bmp is not null) AmbientImage.Source = bmp;
+        if (bmp is null) return;
+        if (AmbientFrontImage.Source is null)
+        {
+            AmbientBackImage.Source = bmp;
+            AmbientFrontImage.Source = bmp;
+            AmbientFrontImage.Opacity = 1;
+            return;
+        }
+
+        if (ReferenceEquals(AmbientFrontImage.Source, bmp)) return;
+        AmbientBackImage.Source = AmbientFrontImage.Source;
+        AmbientFrontImage.BeginAnimation(OpacityProperty, null);
+        AmbientFrontImage.Opacity = 0;
+        AmbientFrontImage.Source = bmp;
+        AmbientFrontImage.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(480))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        });
     }
 
     private void OnPieceOpen(object? sender, AtelierEventArgs e)
@@ -771,6 +828,7 @@ public partial class AtelierWindow : Window
 
     private void BrandClick(object sender, RoutedEventArgs e)
     {
+        CloseDrawer();
         SwitchRoute(GalleryRoute.Exhibition);
         GetScroller(ExhibitionList)?.ScrollToVerticalOffset(0);
     }
@@ -790,14 +848,15 @@ public partial class AtelierWindow : Window
     {
         if (e.OriginalSource is ScrollViewer sv && ReferenceEquals(sv, GetActiveScroller()))
         {
-            UpdateHeaderTransition(sv.VerticalOffset);
+            UpdateHeaderTransition(sv);
         }
     }
 
-    private void RefreshHeaderTransition() => UpdateHeaderTransition(GetActiveScroller()?.VerticalOffset ?? 0);
+    private void RefreshHeaderTransition() => UpdateHeaderTransition(GetActiveScroller());
 
-    private void UpdateHeaderTransition(double verticalOffset)
+    private void UpdateHeaderTransition(ScrollViewer? sv)
     {
+        double verticalOffset = sv?.VerticalOffset ?? 0;
         bool scrolled = verticalOffset > 6;
         if (scrolled != isHeaderScrolled)
         {
@@ -805,13 +864,16 @@ public partial class AtelierWindow : Window
             UpdateHeaderChromeState();
         }
 
-        HeaderTransitionOverlay.Opacity = scrolled ? 1.0 : 0.25;
+        HeaderTransitionOverlay.Opacity = Math.Clamp(verticalOffset / 28.0, 0.0, 1.0);
+        double remaining = sv is { ScrollableHeight: > 6 } ? sv.ScrollableHeight - verticalOffset : 0;
+        FooterTransitionOverlay.Opacity = sv is { ScrollableHeight: > 6 } ? Math.Clamp(remaining / 36.0, 0.0, 1.0) : 0.0;
     }
 
     private void UpdateHeaderChromeState()
     {
         if (TopHeaderBar is null) return;
         TopHeaderBar.SetResourceReference(Border.BackgroundProperty, isHeaderScrolled ? "HeaderScrolledBg" : "HeaderBg");
+        TopHeaderBar.BorderThickness = new Thickness(0, 0, 0, isHeaderScrolled ? 1 : 0);
         UpdateHeaderStatus();
     }
 
@@ -895,6 +957,8 @@ public partial class AtelierWindow : Window
     {
         CloseSearchDropdown();
         UpdateDrawerControls();
+        DrawerOverlay.BeginAnimation(OpacityProperty, null);
+        DrawerOverlay.IsHitTestVisible = true;
         DrawerOverlay.Visibility = Visibility.Visible;
         DrawerOverlay.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
     }
@@ -902,10 +966,11 @@ public partial class AtelierWindow : Window
     private void CloseDrawer()
     {
         if (DrawerOverlay.Visibility != Visibility.Visible) return;
+        DrawerOverlay.IsHitTestVisible = false;
         var anim = new DoubleAnimation(DrawerOverlay.Opacity, 0, TimeSpan.FromMilliseconds(160));
         anim.Completed += (_, _) =>
         {
-            if (DrawerOverlay.Opacity == 0) DrawerOverlay.Visibility = Visibility.Collapsed;
+            if (!DrawerOverlay.IsHitTestVisible) DrawerOverlay.Visibility = Visibility.Collapsed;
         };
         DrawerOverlay.BeginAnimation(OpacityProperty, anim);
     }
@@ -1014,6 +1079,117 @@ public partial class AtelierWindow : Window
             if (child is T match) yield return match;
             foreach (var nested in FindVisualChildren<T>(child)) yield return nested;
         }
+    }
+
+    private void UpdateWindowCornerClip()
+    {
+        if (WindowShell is null) return;
+        if (WindowState == WindowState.Maximized)
+        {
+            WindowShell.CornerRadius = new CornerRadius(0);
+            WindowShell.BorderThickness = new Thickness(0);
+            WindowShell.Clip = null;
+        }
+        else
+        {
+            WindowShell.CornerRadius = new CornerRadius(16);
+            WindowShell.BorderThickness = new Thickness(1);
+            var size = WindowShell.RenderSize;
+            if (size.Width > 0 && size.Height > 0)
+            {
+                WindowShell.Clip = new RectangleGeometry(new Rect(size), 16, 16);
+            }
+        }
+    }
+
+    private IntPtr WindowProcHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WmGetMinMaxInfo = 0x0024;
+        if (msg == WmGetMinMaxInfo)
+        {
+            ApplyMonitorWorkArea(hwnd, lParam);
+            handled = true;
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private static void ApplyMonitorWorkArea(IntPtr hwnd, IntPtr lParam)
+    {
+        const uint MonitorDefaultToNearest = 0x00000002;
+        IntPtr monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        if (monitor == IntPtr.Zero) return;
+
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref info)) return;
+
+        var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+        mmi.ptMaxPosition.x = Math.Abs(info.rcWork.left - info.rcMonitor.left);
+        mmi.ptMaxPosition.y = Math.Abs(info.rcWork.top - info.rcMonitor.top);
+        mmi.ptMaxSize.x = Math.Abs(info.rcWork.right - info.rcWork.left);
+        mmi.ptMaxSize.y = Math.Abs(info.rcWork.bottom - info.rcWork.top);
+        Marshal.StructureToPtr(mmi, lParam, fDeleteOld: true);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int x;
+        public int y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int left;
+        public int top;
+        public int right;
+        public int bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public POINT ptReserved;
+        public POINT ptMaxSize;
+        public POINT ptMaxPosition;
+        public POINT ptMinTrackSize;
+        public POINT ptMaxTrackSize;
+    }
+
+    private static Brush BuildHorizontalGradient(Color left, Color right)
+    {
+        var brush = new LinearGradientBrush(
+            new GradientStopCollection { new(left, 0), new(right, 1) },
+            new Point(0, 0),
+            new Point(1, 0));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Brush BuildGradient(Color c0, Color c1, Color c2)
+    {
+        var brush = new LinearGradientBrush(
+            new GradientStopCollection { new(c0, 0), new(c1, 0.52), new(c2, 1) },
+            new Point(0, 0),
+            new Point(1, 1));
+        brush.Freeze();
+        return brush;
     }
 
     private static Brush Frozen(Color color)

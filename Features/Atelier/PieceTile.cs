@@ -39,14 +39,15 @@ public sealed class PieceTile : Border
 
     internal static Func<string, bool>? FavoriteLookup { get; set; }
 
-    private static readonly Brush Placeholder = Frozen(Color.FromRgb(0xE2, 0xEB, 0xF6));
+    private static readonly Brush Placeholder = Frozen(Color.FromRgb(0xDC, 0xE6, 0xFA));
     private static readonly Brush SakuraPink = Frozen(Color.FromRgb(0xFB, 0x72, 0x99));
     private static readonly Brush BrandSky = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
+    private static readonly Brush RestRim = Frozen(Color.FromArgb(0x4C, 0xFF, 0xFF, 0xFF));
 
     private readonly Image image = new() { Stretch = Stretch.UniformToFill, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5) };
     private readonly ScaleTransform zoom = new(1, 1);
-    private readonly Border roundedRim = new() { BorderBrush = BrandSky, BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(12), Opacity = 0, IsHitTestVisible = false };
-    private readonly Path chamferRim = new() { Stroke = BrandSky, StrokeThickness = 1.5, Opacity = 0, IsHitTestVisible = false };
+    private readonly Border roundedRim = new() { BorderBrush = RestRim, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Opacity = 1, IsHitTestVisible = false };
+    private readonly Path chamferRim = new() { Stroke = RestRim, StrokeThickness = 1, Opacity = 1, IsHitTestVisible = false };
     private readonly Border celPunch;
     private readonly Border caption = new() { Opacity = 0, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, Padding = new Thickness(14, 34, 14, 11) };
     private readonly TextBlock badgeText = new() { Foreground = Frozen(Color.FromRgb(0xB8, 0xD8, 0xFA)), FontSize = 10.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 2) };
@@ -196,13 +197,13 @@ public sealed class PieceTile : Border
         bool chamfered = Data?.Chamfered ?? false;
         if (chamfered)
         {
-            var geo = AtelierIcons.BuildChamferGeometry(size, 12);
+            var geo = AtelierIcons.BuildChamferGeometry(size, 14);
             Clip = geo;
             chamferRim.Data = geo;
         }
         else
         {
-            Clip = new RectangleGeometry(new Rect(size), 12, 12);
+            Clip = new RectangleGeometry(new Rect(size), 14, 14);
         }
     }
 
@@ -241,8 +242,10 @@ public sealed class PieceTile : Border
         zoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(on ? 1.035 : 1, time) { EasingFunction = ease });
         zoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(on ? 1.035 : 1, time) { EasingFunction = ease });
         caption.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, time) { EasingFunction = ease });
-        roundedRim.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, time) { EasingFunction = ease });
-        chamferRim.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, time) { EasingFunction = ease });
+        roundedRim.BorderBrush = on ? BrandSky : RestRim;
+        roundedRim.BorderThickness = new Thickness(on ? 1.6 : 1);
+        chamferRim.Stroke = on ? BrandSky : RestRim;
+        chamferRim.StrokeThickness = on ? 1.6 : 1;
         heartButton.BeginAnimation(OpacityProperty, new DoubleAnimation(on || isFavorite ? 1 : 0, time) { EasingFunction = ease });
     }
 

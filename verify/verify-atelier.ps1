@@ -74,7 +74,7 @@ function Save-Shot([IntPtr]$Hwnd, [string]$Name) {
     $w = $rect.Right - $rect.Left
     $h = $rect.Bottom - $rect.Top
     if ($w -le 0 -or $h -le 0) { throw "窗口尺寸无效：${w}x${h}" }
-    $bmp = [Drawing.Bitmap]::new($w, $h, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $bmp = [Drawing.Bitmap]::new($w, $h, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [Drawing.Graphics]::FromImage($bmp)
     try {
         $hdc = $g.GetHdc()
@@ -178,6 +178,13 @@ try {
 
     Invoke-Id $proc $win 'AtelierLightboxClose'
     Start-Sleep -Milliseconds 350
+
+    Invoke-Id $proc $win 'RailAnimeBtn'
+    $null = Wait-For $proc { Find-Id $win 'AtelierDrawerClose' } '番剧占位触发抽屉置顶打开'
+    Start-Sleep -Milliseconds 300
+    Invoke-Id $proc $win 'RailGalleryBtn'
+    $null = Wait-For $proc { -not (Find-Id $win 'AtelierDrawerClose') } '切回画集关闭抽屉不残留'
+    Start-Sleep -Milliseconds 300
 
     $searchEl = Wait-For $proc { Find-Id $win 'AtelierSearchBox' } '顶部搜索框'
     $valPat = $searchEl.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)

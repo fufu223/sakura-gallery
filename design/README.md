@@ -10,6 +10,7 @@
 | V004 · 画集艺术室客户端 | 以个人二次元艺术收藏室重构画集：四路由导航、定制矢量图标、策展主题墙与双外观 | [页面与修订索引](versions/V004-atelier/README.md) |
 | V005 · 画集视觉统一打磨 | 提取共享 Design Tokens 与控件样式，默认「晴空蓝白」、导航层级对齐与分级标签探索 | [页面与修订索引](versions/V005-atelier-polish/README.md) |
 | V006 · 头部导航重塑与下拉搜索 | 分段导航坞、命令式实时下拉搜索（Ctrl+K）、吸顶阴影过渡与对称圆形轮播箭头 | [页面与修订索引](versions/V006-atelier-header-hero/README.md) |
+| V007 · 画集梦幻磨砂玻璃视觉升级 | 全窗柔焦背景、半透玻璃导轨与顶栏胶囊、柔和投影舞台及实心渐变激活钮 | [页面与修订索引](versions/V007-atelier-glass/README.md) |
 
 ## 历史设计入口
 

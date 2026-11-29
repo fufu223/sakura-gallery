@@ -6,10 +6,10 @@
   Icon="/Assets/SakuraGallery.ico"
   Width="1360" Height="860" MinWidth="960" MinHeight="620"
   WindowStartupLocation="CenterScreen"
-  Background="#F4F8FD" Foreground="#1E2D42"
+  AllowsTransparency="True" Background="Transparent" Foreground="#1E2D42"
   FontFamily="Microsoft YaHei UI, Segoe UI" WindowStyle="None">
   <WindowChrome.WindowChrome>
-    <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"/>
+    <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="16"/>
   </WindowChrome.WindowChrome>
   <Window.Resources>
     <ResourceDictionary>
@@ -48,17 +48,29 @@
     </ResourceDictionary>
   </Window.Resources>
 
-  <Grid x:Name="Root" Background="{DynamicResource CanvasBg}" ClipToBounds="True">
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="76"/>
-      <ColumnDefinition Width="*"/>
-    </Grid.ColumnDefinitions>
+  <Border x:Name="WindowShell" CornerRadius="16" BorderBrush="{DynamicResource WindowRimBrush}" BorderThickness="1" Background="{DynamicResource CanvasBg}" ClipToBounds="True">
+    <Grid x:Name="Root" ClipToBounds="True">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="76"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
 
-    <Border Grid.Column="0" Background="{DynamicResource RailBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,1,0">
+      <Grid x:Name="AmbientHost" Grid.ColumnSpan="2" Panel.ZIndex="0" IsHitTestVisible="False" ClipToBounds="True">
+        <Grid x:Name="AmbientBlurLayer" Opacity="0.86" RenderOptions.BitmapScalingMode="LowQuality">
+          <Grid.Effect>
+            <BlurEffect Radius="38" RenderingBias="Performance"/>
+          </Grid.Effect>
+          <Image x:Name="AmbientBackImage" Stretch="UniformToFill"/>
+          <Image x:Name="AmbientFrontImage" Stretch="UniformToFill" Opacity="0"/>
+        </Grid>
+        <Border x:Name="AmbientVeil" Background="{DynamicResource AmbientVeilBrush}"/>
+      </Grid>
+
+    <Border Grid.Column="0" Panel.ZIndex="1" Background="{DynamicResource RailBg}" BorderBrush="{DynamicResource RailBorderBrush}" BorderThickness="0,0,1,0">
       <DockPanel Margin="0,14,0,14">
         <Button DockPanel.Dock="Top" Style="{StaticResource BareButton}" HorizontalAlignment="Center" Margin="0,2,0,18" Click="BrandClick" ToolTip="回到展厅顶部">
           <StackPanel HorizontalAlignment="Center">
-            <Border Width="40" Height="40" CornerRadius="11" Background="{DynamicResource BrandTint}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
+            <Border Width="42" Height="42" CornerRadius="12" Background="{DynamicResource NavActiveBg}" BorderBrush="{DynamicResource CardGlassBorder}" BorderThickness="1">
               <Path x:Name="RailBrandIcon" Width="20" Height="20" Stretch="Uniform" Stroke="{DynamicResource BrandBlue}" StrokeThickness="1.7"/>
             </Border>
             <TextBlock Text="映集" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
@@ -87,13 +99,13 @@
         </StackPanel>
 
         <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center">
-          <Button x:Name="RailGalleryBtn" Tag="active" Style="{StaticResource RailActionButton}" Click="BrandClick" Margin="0,0,0,4">
+          <Button x:Name="RailGalleryBtn" AutomationProperties.AutomationId="RailGalleryBtn" Tag="active" Style="{StaticResource RailActionButton}" Click="BrandClick" Margin="0,0,0,4">
             <StackPanel HorizontalAlignment="Center">
               <Path x:Name="RailGalleryIcon" Width="19" Height="19" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
               <TextBlock Text="画集" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,3,0,0"/>
             </StackPanel>
           </Button>
-          <Button Style="{StaticResource RailActionButton}" Click="OpenDrawerClick" ToolTip="番剧馆（即将接入）" Margin="0,0,0,4">
+          <Button AutomationProperties.AutomationId="RailAnimeBtn" Style="{StaticResource RailActionButton}" Click="OpenDrawerClick" ToolTip="番剧馆（即将接入）" Margin="0,0,0,4">
             <StackPanel HorizontalAlignment="Center">
               <Path x:Name="RailAnimeIcon" Width="18" Height="18" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"/>
               <TextBlock Text="番剧" FontSize="10.5" HorizontalAlignment="Center" Margin="0,3,0,0"/>
@@ -115,36 +127,32 @@
       </DockPanel>
     </Border>
 
-    <Grid Grid.Column="1" ClipToBounds="True">
+    <Grid Grid.Column="1" Panel.ZIndex="1" ClipToBounds="True">
       <Grid.RowDefinitions>
         <RowDefinition Height="62"/>
         <RowDefinition Height="*"/>
       </Grid.RowDefinitions>
 
-      <Grid Grid.RowSpan="2" Height="380" VerticalAlignment="Top" IsHitTestVisible="False" ClipToBounds="True">
-        <Grid.OpacityMask>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#FF000000" Offset="0"/>
-            <GradientStop Color="#78000000" Offset="0.55"/>
+      <!-- 左右布局柔光景深过渡带 -->
+      <Border x:Name="RailTransitionOverlay" Grid.RowSpan="2" HorizontalAlignment="Left" Width="22" IsHitTestVisible="False" Panel.ZIndex="22">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="{DynamicResource RailShadowStartColor}" Offset="0"/>
+            <GradientStop Color="{DynamicResource RailShadowMidColor}" Offset="0.4"/>
             <GradientStop Color="#00000000" Offset="1"/>
           </LinearGradientBrush>
-        </Grid.OpacityMask>
-        <Image x:Name="AmbientImage" Stretch="UniformToFill" Opacity="0.14">
-          <Image.Effect>
-            <BlurEffect Radius="52"/>
-          </Image.Effect>
-        </Image>
-      </Grid>
+        </Border.Background>
+      </Border>
 
-      <Border x:Name="TopHeaderBar" Grid.Row="0" Background="{DynamicResource HeaderBg}" BorderBrush="{DynamicResource HeaderBorderBrush}" BorderThickness="0,0,0,1" MouseLeftButtonDown="DragBar" Panel.ZIndex="10">
+      <Border x:Name="TopHeaderBar" Grid.Row="0" Background="{DynamicResource HeaderBg}" BorderBrush="{DynamicResource HeaderBorderBrush}" BorderThickness="0" MouseLeftButtonDown="DragBar" Panel.ZIndex="10">
         <DockPanel Margin="20,0,10,0" VerticalAlignment="Center">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-            <Border x:Name="SearchCapsule" Width="288" Height="36" CornerRadius="18" Background="{DynamicResource SearchBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Margin="0,0,12,0" Cursor="IBeam" MouseLeftButtonDown="SearchCapsuleMouseDown">
+            <Border x:Name="SearchCapsule" Width="288" Height="38" CornerRadius="19" Background="{DynamicResource SearchBg}" BorderBrush="{DynamicResource CardGlassBorder}" BorderThickness="1" Margin="0,0,12,0" Cursor="IBeam" MouseLeftButtonDown="SearchCapsuleMouseDown">
               <Grid>
-                <Path x:Name="TopSearchIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.7" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0" IsHitTestVisible="False"/>
-                <TextBox x:Name="SearchBox" Style="{StaticResource SearchTextBox}" AutomationProperties.AutomationId="AtelierSearchBox" AutomationProperties.Name="搜索画集、画师或标签" Margin="33,0,58,0" VerticalAlignment="Center" TextChanged="SearchChanged" GotKeyboardFocus="SearchGotFocus" LostKeyboardFocus="SearchLostFocus" PreviewKeyDown="SearchPreviewKeyDown"/>
-                <TextBlock x:Name="SearchHint" Text="搜画集、画师、标签…" FontSize="12.5" Foreground="{DynamicResource InkMuted}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="35,0,58,0"/>
-                <Border x:Name="SearchShortcutBadge" Background="{DynamicResource KeycapBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="6" Padding="6,2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0" IsHitTestVisible="False">
+                <Path x:Name="TopSearchIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.7" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0" IsHitTestVisible="False"/>
+                <TextBox x:Name="SearchBox" Style="{StaticResource SearchTextBox}" AutomationProperties.AutomationId="AtelierSearchBox" AutomationProperties.Name="搜索画集、画师或标签" Margin="34,0,58,0" VerticalAlignment="Center" TextChanged="SearchChanged" GotKeyboardFocus="SearchGotFocus" LostKeyboardFocus="SearchLostFocus" PreviewKeyDown="SearchPreviewKeyDown"/>
+                <TextBlock x:Name="SearchHint" Text="搜画集、画师、标签…" FontSize="12.5" Foreground="{DynamicResource InkMuted}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="36,0,58,0"/>
+                <Border x:Name="SearchShortcutBadge" Background="{DynamicResource KeycapBg}" BorderBrush="{DynamicResource CardGlassBorder}" BorderThickness="1" CornerRadius="7" Padding="6,2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0" IsHitTestVisible="False">
                   <TextBlock Text="Ctrl K" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkMuted}"/>
                 </Border>
                 <Button x:Name="SearchClearBtn" Style="{StaticResource BareButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="Collapsed" Click="SearchClearClick">
@@ -154,7 +162,7 @@
                 </Button>
               </Grid>
             </Border>
-            <Border Width="1" Height="18" Background="{DynamicResource Hairline}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <Border Width="1" Height="18" Background="{DynamicResource RailBorderBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <Button Style="{StaticResource GhostIconButton}" AutomationProperties.Name="最小化" Click="MinClick">
               <Path x:Name="WinMinIcon" Width="12" Height="12" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
             </Button>
@@ -167,7 +175,7 @@
           </StackPanel>
 
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-            <Border CornerRadius="12" Background="{DynamicResource NavDockBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="4">
+            <Border CornerRadius="14" Background="{DynamicResource NavDockBg}" BorderBrush="{DynamicResource CardGlassBorder}" BorderThickness="1" Padding="4">
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="RouteExhibitionBtn" AutomationProperties.AutomationId="RouteExhibition" Tag="active" Style="{StaticResource RouteTabButton}" Click="RouteExhibitionClick">
                   <StackPanel Orientation="Horizontal">
@@ -199,7 +207,7 @@
               </StackPanel>
             </Border>
             <Button x:Name="HeaderStatusBtn" AutomationProperties.AutomationId="HeaderStatusBtn" Style="{StaticResource BareButton}" Click="HeaderStatusClick" ToolTip="当前馆藏与筛选状态" Margin="10,0,0,0" VerticalAlignment="Center">
-              <Border x:Name="HeaderStatusPill" Background="{DynamicResource NavDockBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" Padding="10,5">
+              <Border x:Name="HeaderStatusPill" Background="{DynamicResource NavDockBg}" BorderBrush="{DynamicResource CardGlassBorder}" BorderThickness="1" CornerRadius="14" Padding="12,7">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock x:Name="HeaderStatusText" Text="✦ 准备就绪" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource InkSecondary}" VerticalAlignment="Center"/>
                   <Path x:Name="HeaderStatusClearIcon" Width="8" Height="8" Stretch="Uniform" Stroke="{DynamicResource BrandBlue}" StrokeThickness="1.8" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
@@ -222,10 +230,10 @@
             <DataTemplate DataType="{x:Type local:ThemeStripItem}">
               <StackPanel Margin="{Binding SideMargin}">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,12">
-                  <Border Width="3" Height="15" CornerRadius="2" Background="{DynamicResource BrandBlue}" Margin="0,0,9,0"/>
+                  <Border Width="3.5" Height="16" CornerRadius="2" Background="{DynamicResource BrandBlue}" Margin="0,0,9,0"/>
                   <TextBlock Text="策展主题" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}"/>
                 </StackPanel>
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Padding="0,0,0,6">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Padding="0,0,0,4">
                   <ItemsControl ItemsSource="{Binding Cards}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
@@ -247,13 +255,13 @@
               <DockPanel Height="{Binding Height}" Margin="{Binding SideMargin}">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                   <Button AutomationProperties.AutomationId="WallModeBento" Tag="{Binding BentoTag}" Style="{StaticResource SegmentChipButton}" Content="交错画框墙" Click="WallModeBentoClick"/>
-                  <Button AutomationProperties.AutomationId="WallModeCel" Tag="{Binding CelTag}" Style="{StaticResource SegmentChipButton}" Content="斜切透卡墙" Click="WallModeCelClick" Margin="6,0,0,0"/>
-                  <Button AutomationProperties.AutomationId="AtelierShuffleBtn" Content="随机换展" Style="{StaticResource SegmentChipButton}" Click="ShuffleClick" Margin="10,0,0,0"/>
+                  <Button AutomationProperties.AutomationId="WallModeCel" Tag="{Binding CelTag}" Style="{StaticResource SegmentChipButton}" Content="斜切透卡墙" Click="WallModeCelClick" Margin="8,0,0,0"/>
+                  <Button AutomationProperties.AutomationId="AtelierShuffleBtn" Content="随机换展" Style="{StaticResource SegmentChipButton}" Click="ShuffleClick" Margin="8,0,0,0"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <Border Width="3" Height="15" CornerRadius="2" Background="{DynamicResource BrandSky}" Margin="0,0,9,0"/>
+                  <Border Width="3.5" Height="16" CornerRadius="2" Background="{DynamicResource BrandSky}" Margin="0,0,9,0"/>
                   <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
-                  <Border Background="{DynamicResource BrandTint}" CornerRadius="8" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                  <Border Background="{DynamicResource NavDockBg}" BorderBrush="{DynamicResource CardGlassBorder}" BorderThickness="1" CornerRadius="10" Padding="9,3" Margin="10,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding CountText}" FontSize="11.5" Foreground="{DynamicResource BrandBlue}" FontWeight="SemiBold"/>
                   </Border>
                 </StackPanel>
@@ -460,12 +468,34 @@
           <TextBlock x:Name="LoadingText" Text="正在唤醒藏馆图库…" FontSize="13.5" Foreground="{DynamicResource InkPrimary}"/>
         </Border>
 
-        <!-- 吸顶头部与滚动内容过渡阴影 -->
-        <Border x:Name="HeaderTransitionOverlay" VerticalAlignment="Top" Height="20" IsHitTestVisible="False" Panel.ZIndex="25" Opacity="0.25">
+        <!-- 吸顶头部与滚动内容过渡雾化/阴影层 -->
+        <Grid x:Name="HeaderTransitionOverlay" VerticalAlignment="Top" Height="36" IsHitTestVisible="False" Panel.ZIndex="25" Opacity="0">
+          <Border>
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="{DynamicResource TopMistStartColor}" Offset="0"/>
+                <GradientStop Color="{DynamicResource TopMistMidColor}" Offset="0.45"/>
+                <GradientStop Color="#00000000" Offset="1"/>
+              </LinearGradientBrush>
+            </Border.Background>
+          </Border>
+          <Border VerticalAlignment="Top" Height="14">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="{DynamicResource HeaderShadowStartColor}" Offset="0"/>
+                <GradientStop Color="{DynamicResource HeaderShadowMidColor}" Offset="0.45"/>
+                <GradientStop Color="#00000000" Offset="1"/>
+              </LinearGradientBrush>
+            </Border.Background>
+          </Border>
+        </Grid>
+
+        <!-- 底部边缘柔和雾化过渡带 -->
+        <Border x:Name="FooterTransitionOverlay" VerticalAlignment="Bottom" Height="46" IsHitTestVisible="False" Panel.ZIndex="25" Opacity="0">
           <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-              <GradientStop Color="{DynamicResource HeaderShadowStartColor}" Offset="0"/>
-              <GradientStop Color="{DynamicResource HeaderShadowMidColor}" Offset="0.45"/>
+            <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
+              <GradientStop Color="{DynamicResource BottomMistStartColor}" Offset="0"/>
+              <GradientStop Color="{DynamicResource BottomMistMidColor}" Offset="0.45"/>
               <GradientStop Color="#00000000" Offset="1"/>
             </LinearGradientBrush>
           </Border.Background>
@@ -543,7 +573,7 @@
     </Grid>
 
     <!-- 右侧收藏空间配置抽屉 -->
-    <Grid x:Name="DrawerOverlay" Grid.ColumnSpan="2" AutomationProperties.AutomationId="AtelierDrawer" Visibility="Collapsed" Opacity="0">
+    <Grid x:Name="DrawerOverlay" Grid.ColumnSpan="2" Panel.ZIndex="60" AutomationProperties.AutomationId="AtelierDrawer" Visibility="Collapsed" Opacity="0">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="388"/>
@@ -615,6 +645,7 @@
       </Border>
     </Grid>
 
-    <local:AtelierLightbox x:Name="Lightbox" Grid.ColumnSpan="2"/>
-  </Grid>
+    <local:AtelierLightbox x:Name="Lightbox" Grid.ColumnSpan="2" Panel.ZIndex="80"/>
+    </Grid>
+  </Border>
 </Window>
