@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $idPattern = '^(CMP|DOC|VER|RES|REL)-(?!000)[0-9]{3}\z'
-$ignored = @('.git', '.idea', '.vs', 'bin', 'obj', 'dist', 'verify/runs')
+$ignored = @('.git', '.idea', '.vs', 'bin', 'obj', 'src/bin', 'src/obj', 'dist', 'verify/runs')
 
 function Assert-Id($Value, $Table) {
     if ($Value -isnot [string] -or $Value -cnotmatch $idPattern) { throw "包号格式无效：$Value" }

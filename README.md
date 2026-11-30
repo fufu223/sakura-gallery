@@ -54,30 +54,31 @@
 ```powershell
 git clone https://github.com/fufu223/sakura-gallery.git
 cd sakura-gallery
-.\run.cmd
+.\scripts\gallery.ps1
 ```
 
 从源码启动需要 .NET 8 SDK。启动脚本默认先发布当前源码，再打开 `dist\atelier\映集.exe`。已有发布物可双击打开艺术室，也可显式用 `-NoBuild` 跳过发布。
 
 | 入口 | 打开 |
 | --- | --- |
-| `.\run.cmd` 或 `.\run.ps1 -Atelier` | 画集艺术室（默认） |
-| `.\run.ps1 -Studio` | 私人藏馆兼容入口 |
-| `.\run.ps1 -Classic` | 经典图片整理兼容入口 |
+| `.\scripts\gallery.ps1` | 画集艺术室（默认） |
+| `.\scripts\gallery.ps1 -Studio` | 私人藏馆兼容入口 |
+| `.\scripts\gallery.ps1 -Classic` | 经典图片整理兼容入口 |
 
-执行策略较严时用 `run.cmd`，它会代为绕过脚本签名限制。
+执行策略较严时可用 `powershell -ExecutionPolicy Bypass -File .\scripts\gallery.ps1`。
 
 ## 目录结构
 
 | 路径 | 用途 |
 | --- | --- |
-| `App.xaml` / `App.xaml.cs` | WPF 应用入口、全局资源与启动模式 |
-| `Shell/` | 藏馆窗口、主窗口、导航与跨页面协调 |
-| `Features/Home` `Theater` `SceneGallery` `Reading` `Series` `Paths` | 私人藏馆各馆页面 |
-| `Features/Atelier/` | 画集艺术室：展厅、目录、收藏、探索、壁纸详情与同组画作缩略带 |
-| `Features/Gallery` `Viewer` `Yozakura` | 经典作品墙、鉴赏与夜樱画集 |
-| `Catalog/` `Storage/` `Imaging/` | 目录读取与作品身份、设置持久化、图像解码与缓存 |
-| `Presentation/` `Assets/` | 跨页主题绘制、应用图标、放映样片与随包字体 |
+| `src/App.xaml` / `src/App.xaml.cs` | WPF 应用入口、全局资源与启动模式 |
+| `src/Shell/` | 藏馆窗口、主窗口、导航与跨页面协调 |
+| `src/Features/Home` `Theater` `SceneGallery` `Reading` `Series` `Paths` | 私人藏馆各馆页面 |
+| `src/Features/Atelier/` | 画集艺术室：展厅、目录、收藏、探索、壁纸详情与同组画作缩略带 |
+| `src/Features/Gallery` `Viewer` `Yozakura` | 经典作品墙、鉴赏与夜樱画集 |
+| `src/Catalog/` `src/Storage/` `src/Imaging/` | 目录读取与作品身份、设置持久化、图像解码与缓存 |
+| `src/Presentation/` `src/Assets/` | 跨页主题绘制、应用图标、放映样片与随包字体 |
+| [统一脚本](scripts/gallery.ps1) | 构建或启动 Windows 桌面客户端 |
 | `design/` | 当前设计版本、逐页修订与原图哈希清单 |
 | `verify/` | 自动化界面回归脚本与归档证据；运行截图写入 `verify/runs/`，不纳入版本库 |
 | `dist/atelier/` | Windows x64 发布目录，由构建生成 |
@@ -97,18 +98,18 @@ cd sakura-gallery
 ## 构建
 
 ```powershell
-.\build.cmd
+.\scripts\gallery.ps1 -Build
 ```
 
 等价的原始命令：
 
 ```powershell
-dotnet publish PrismShelf.csproj -c Release -r win-x64 --self-contained false `
+dotnet publish src\PrismShelf.csproj -c Release -r win-x64 --self-contained false `
   -p:PublishSingleFile=true -p:EnableSingleFileAnalyzer=false -p:_RequiresILLinkPack=false `
   -o dist/atelier
 ```
 
-标题与拉丁小字使用随包字体（`Assets/Fonts`，OFL 许可），以 WPF Resource 嵌入单文件，不依赖系统是否安装思源宋体。
+标题与拉丁小字使用随包字体（`src/Assets/Fonts`，OFL 许可），以 WPF Resource 嵌入单文件，不依赖系统是否安装思源宋体。
 
 ## 验证与回归
 
@@ -117,7 +118,7 @@ dotnet publish PrismShelf.csproj -c Release -r win-x64 --self-contained false `
 | 业务索引与文档预算 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\business.ps1 -Check` |
 | 分包、设计归档与断链 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\packages.ps1` |
 | 藏馆交互回归 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-studio.ps1` |
-| 画集艺术室回归 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-atelier.ps1` |
+| 画集艺术室回归 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-atelier.ps1 -Dataset <测试图库目录>` |
 | 经典模式专项回归 | `powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-ui.ps1` |
 
 回归脚本使用隔离数据目录，在可交互的 Windows 桌面上运行并保存截图；最近一轮产物在 `verify/runs/`，归档证据在 `verify/evidence/`。
@@ -131,10 +132,10 @@ dotnet publish PrismShelf.csproj -c Release -r win-x64 --self-contained false `
 ```
 
 - 每个分支只保留与当前版本对应的设计与验收证据，早期版本通过 Git 历史查阅。
-- `bin/` 与 `obj/` 用于中间构建，发布目录是 `dist/atelier/`。本地验证输出写入 `verify/runs/`。
-- `.ps1` 必须保存为 UTF-8 with BOM，否则 Windows PowerShell 5.1 会按 ANSI 解析中文并报语法错误。
+- `src/` 保存 WPF 应用源码，`scripts/gallery.ps1` 是唯一构建和启动入口；`bin/`、`obj/`、`dist/` 与 `verify/runs/` 均为本地生成目录，不纳入版本库。
+- `scripts/gallery.ps1` 与 `verify/*.ps1` 必须保存为 UTF-8 with BOM，否则 Windows PowerShell 5.1 会按 ANSI 解析中文并报语法错误。
 - 功能开发走 `feat/*` 分支，合入后打标签记录发布版本，例如 `git tag -a v5.0 -m "画册版"`。
 
 ## 许可证
 
-本仓库为个人项目，未附开源许可证；随包字体遵循各自 OFL 许可（见 `Assets/Fonts/OFL-*.txt`）。
+本仓库为个人项目，未附开源许可证；随包字体遵循各自 OFL 许可（见 `src/Assets/Fonts/OFL-*.txt`）。

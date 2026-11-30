@@ -6,14 +6,14 @@
 
 | 类别 | 包号 | 包含的现有路径举例 |
 | --- | --- | --- |
-| 代码组件 | `CMP-NNN` | `CMP-006` 负责 `Shell/`，`CMP-010` 负责 `Features/Home/`，`CMP-012` 负责 `Features/Theater/` |
+| 代码组件 | `CMP-NNN` | `CMP-006` 负责 `src/Shell/`，`CMP-010` 负责 `src/Features/Home/`，`CMP-012` 负责 `src/Features/Theater/` |
 | 文档 | `DOC-NNN` | `DOC-002` 负责治理文档与登记清单，`DOC-003` 负责业务索引，`DOC-005` 负责版本方案及其页面修订 |
 | 验证 | `VER-NNN` | `VER-001` 负责业务校验，`VER-002` 负责分包校验与回归，`VER-004` 负责藏馆交互回归 |
-| 资源 | `RES-NNN` | `RES-002` 负责 `Assets/Fonts/` 及许可，`RES-003` 负责 `Assets/Frames/` |
-| 发布 | `REL-NNN` | `REL-001` 负责构建入口和生成的 `dist/atelier/映集.exe`，`REL-002` 负责启动入口 |
+| 资源 | `RES-NNN` | `RES-002` 负责 `src/Assets/Fonts/` 及许可，`RES-003` 负责 `src/Assets/Frames/` |
+| 发布 | `REL-NNN` | `REL-001` 负责构建、启动入口和生成的 `dist/atelier/映集.exe` |
 
 1. 新增职责时，在同一类别取下一个未用的三位正整数，登记 `id`、`name` 和非空 `paths` 数组。使用相对于仓库根的 `/` 分隔路径，文件填完整文件名，目录以 `/` 结尾并包含后代。每个文件恰有一个包负责。
-2. 已有包内增加文件由该目录包自然覆盖。新增同级组件（例如 `Features/` 下的另一个馆）要单独登记。清单同时覆盖根文件、脚本与资源。校验排除 Git、IDE、本机设置、构建中间目录、`dist/` 及 `verify/runs/`，发布交付时用 `-RequireOutputs` 检查清单的 `outputs`。
+2. 已有包内增加文件由该目录包自然覆盖。新增同级组件（例如 `src/Features/` 下的另一个馆）要单独登记。清单同时覆盖根文件、脚本与资源。校验排除 Git、IDE、本机设置、构建中间目录、`dist/` 及 `verify/runs/`，发布交付时用 `-RequireOutputs` 检查清单的 `outputs`。
 3. 职责延续而目录移动或名称改变时，保留包号，修改路径、相关文档链接和业务入口。拆包时由原职责保留原号，新增独立职责取新号。合并或退役时将停用号从 `packages` 移到 `retired`，保留历史引用，校验会拒绝复用退役号。
 
 ## 一个方案、一页、一次修订

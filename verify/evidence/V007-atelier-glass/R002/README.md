@@ -11,6 +11,8 @@
 
 ## 实机截图
 
+与设计归档逐字节相同的截图在此直接引用归档文件。
+
 | 编号 | 页面 / 状态 | 分辨率 | 实机截图 |
 | --- | --- | --- | --- |
-| P09 | 壁纸详情页（主图、信息卡、同组画作缩略带） | 1280×800 | [08-lightbox-1280.png](P09-wallpaper-detail/08-lightbox-1280.png) |
+| P09 | 壁纸详情页（主图、信息卡、同组画作缩略带） | 1280×800 | [08-lightbox-1280.png](../../../../design/versions/V007-atelier-glass/P09-wallpaper-detail/r01/screen.png) |

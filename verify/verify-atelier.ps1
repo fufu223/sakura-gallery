@@ -2,6 +2,8 @@
 <#
 .SYNOPSIS
 在 Windows 桌面运行画集艺术室原型（--atelier）并截取多路由、双外观与 1280×800 / 1920×1080 实机截图。
+.PARAMETER Dataset
+指定含系列、画师和 orange_eyes 标签的画集测试数据目录。
 .PARAMETER NovelBooks
 指定含两本 EPUB 的样本目录，其中至少一本有多章。脚本使用副本测试书架和续读。
 .PARAMETER NovelImportUrl
@@ -9,21 +11,29 @@
 .PARAMETER NovelOnly
 只运行文库回归，需要指定 NovelBooks。
 #>
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Gallery')]
 param(
+    [Parameter(ParameterSetName = 'Gallery', Mandatory)]
+    [string] $Dataset,
+    [Parameter(ParameterSetName = 'Novels', Mandatory)]
     [string] $NovelBooks,
+    [Parameter(ParameterSetName = 'Novels')]
     [string] $NovelImportUrl,
+    [Parameter(ParameterSetName = 'Novels', Mandatory)]
     [switch] $NovelOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $repoRoot 'dist\atelier\映集.exe'
-$dataset = 'F:\DSH\workspace\datasets'
-if (-not [IO.File]::Exists($exe)) { throw "找不到发布程序 $exe，请先执行 build.ps1。" }
-if (-not $NovelOnly -and -not [IO.Directory]::Exists($dataset)) { throw "找不到数据集目录 $dataset。" }
-if ($NovelOnly -and -not $NovelBooks) { throw '请用 -NovelBooks 指定含测试 EPUB 的目录。' }
-if (-not $NovelOnly -and ($NovelBooks -or $NovelImportUrl)) { throw '文库参数需配合 -NovelOnly 使用。' }
+if (-not [IO.File]::Exists($exe)) { throw "找不到发布程序 $exe，请先执行 scripts/gallery.ps1 -Build。" }
+if ($NovelOnly) {
+    if (-not (Test-Path -LiteralPath $NovelBooks -PathType Container)) { throw "找不到 EPUB 目录：$NovelBooks" }
+    $NovelBooks = (Get-Item -LiteralPath $NovelBooks).FullName
+} else {
+    if (-not (Test-Path -LiteralPath $Dataset -PathType Container)) { throw "找不到测试图库目录：$Dataset" }
+    $Dataset = (Get-Item -LiteralPath $Dataset).FullName
+}
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 if (-not ('AtelierVerify.Native' -as [type])) {
@@ -37,7 +47,6 @@ namespace AtelierVerify {
         [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
         [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-        [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
     }
 }
 '@
@@ -114,7 +123,7 @@ function Start-Atelier([string[]]$AppArgs, [string]$DataDir) {
     $psi.UseShellExecute = $false
     $psi.Environment['PRISMSHELF_DATA'] = $DataDir
     $psi.Environment['PRISMSHELF_SOFTWARE_RENDER'] = '1'
-    $psi.Arguments = ($AppArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+    $psi.Arguments = ($AppArgs | ForEach-Object { if ($_ -match '\s') { '"' + ($_ -replace '(\\+)\z', '$1$1') + '"' } else { $_ } }) -join ' '
     $proc = [Diagnostics.Process]::Start($psi)
     $byPid = [Windows.Automation.PropertyCondition]::new($automation::ProcessIdProperty, $proc.Id)
     $byId = [Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty, 'AtelierWindow')
@@ -236,7 +245,7 @@ if ($NovelOnly) {
 }
 
 # 1. 全量数据集 1280x800 多路由与双主题验收
-$proc, $win, $hwnd = Start-Atelier @('--atelier', '--dir', $dataset, '--width', '1280', '--height', '800') $profileRoot
+$proc, $win, $hwnd = Start-Atelier @('--atelier', '--dir', $Dataset, '--width', '1280', '--height', '800') $profileRoot
 try {
     $null = Wait-For $proc { Find-Id $win 'AtelierHeroOpen' } '展厅 Hero'
     $null = Wait-For $proc { Find-Id $win 'WallModeBento' } '展墙工具栏'
@@ -326,6 +335,7 @@ try {
     $null = Wait-For $proc { Find-Id $win 'AtelierSearchResults' } '搜索下拉结果'
     Start-Sleep -Milliseconds 1200
     $captured.Add((Save-Shot $hwnd '11-search-dropdown-1280.png'))
+    $searchEl.SetFocus()
     $valPat.SetValue('orange_eyes')
     $results = Wait-For $proc { Find-Id $win 'AtelierSearchResults' } '可选搜索结果'
     $itemType = [Windows.Automation.PropertyCondition]::new($automation::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem)
@@ -334,15 +344,12 @@ try {
     $pieceIndex = 0
     while ($pieceIndex -lt $items.Count -and -not $items[$pieceIndex].FindFirst($descendants, $pieceBadge)) { $pieceIndex++ }
     if ($pieceIndex -ge $items.Count) { throw '搜索结果未包含可打开的作品。' }
-    $point = $items[$pieceIndex].GetClickablePoint()
-    $hit = $automation::FromPoint($point)
-    if ($hit.Current.ProcessId -ne $proc.Id) { throw '搜索结果被其他窗口遮挡。' }
-    $previousCursor = [Windows.Forms.Cursor]::Position
-    try {
-        [Windows.Forms.Cursor]::Position = [Drawing.Point]::new([int]$point.X, [int]$point.Y)
-        [AtelierVerify.Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
-        [AtelierVerify.Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
-    } finally { [Windows.Forms.Cursor]::Position = $previousCursor }
+    if ($automation::FocusedElement.Current.ProcessId -ne $proc.Id) { throw '搜索框未获得焦点。' }
+    # 搜索默认选中第一项。用方向键定位作品并按 Enter 打开。
+    for ($i = 0; $i -lt $pieceIndex; $i++) {
+        [Windows.Forms.SendKeys]::SendWait('{DOWN}')
+    }
+    [Windows.Forms.SendKeys]::SendWait('{ENTER}')
     $null = Wait-For $proc { Find-Id $win 'AtelierLightboxClose' } '从作品搜索结果进入详情'
     Invoke-Id $proc $win 'AtelierLightboxClose'
     $valPat.SetValue('')
@@ -358,7 +365,7 @@ try {
 }
 
 # 2. 1920x1080 宽屏展厅验收
-$proc, $win, $hwnd = Start-Atelier @('--atelier', '--dir', $dataset, '--width', '1920', '--height', '1080') $profileRoot
+$proc, $win, $hwnd = Start-Atelier @('--atelier', '--dir', $Dataset, '--width', '1920', '--height', '1080') $profileRoot
 try {
     $null = Wait-For $proc { Find-Id $win 'AtelierHeroOpen' } '1920 Hero'
     Start-Sleep -Milliseconds 1800
