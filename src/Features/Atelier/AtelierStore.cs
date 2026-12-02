@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using PrismShelf.Features.Novels;
 
 namespace PrismShelf.Atelier;
 
@@ -72,13 +73,73 @@ internal sealed class AtelierStore
         return TrySave();
     }
 
-    /// <summary>读取该 EPUB 最后打开的零基章节，首次阅读时返回零。</summary>
-    internal int GetNovelChapter(string file) => data.NovelChapters.GetValueOrDefault(file);
+    /// <summary>托管 EPUB 目录与自选只读目录分开，随本机数据根目录隔离。</summary>
+    internal string ManagedNovelDirectory => Path.Combine(Path.GetDirectoryName(path)!, "novels", "epub");
 
-    /// <summary>保存该 EPUB 的零基章节。返回 false 时，本次进度仍在当前窗口可用。</summary>
-    internal bool SetNovelChapter(string file, int chapter)
+    /// <summary>读取该 EPUB 的续读位置，不存在时兼容旧的章索引。</summary>
+    internal NovelReadingPosition GetNovelPosition(string file) =>
+        data.NovelPositions.GetValueOrDefault(file) ?? new(data.NovelChapters.GetValueOrDefault(file), 0);
+
+    /// <summary>仅当 EPUB 已读过时返回 true，供书架呈现续读标记。</summary>
+    internal bool HasNovelProgress(string file) => data.NovelPositions.ContainsKey(file) || data.NovelChapters.ContainsKey(file);
+
+    /// <summary>记录该 EPUB 的阅读位置。写入失败时仍在当前窗口保留。</summary>
+    internal bool SetNovelPosition(string file, NovelReadingPosition position)
     {
-        data.NovelChapters[file] = chapter;
+        data.NovelPositions[file] = position;
+        data.NovelLastRead[file] = DateTimeOffset.UtcNow;
+        data.NovelChapters.Remove(file);
+        return TrySave();
+    }
+
+    /// <summary>返回最近一次成功显示的阅读位置的记录时间。旧存档没有时间时排在末尾。</summary>
+    internal DateTimeOffset GetNovelLastRead(string path) => data.NovelLastRead.GetValueOrDefault(path);
+
+    /// <summary>查询此本地 EPUB 是否在珍藏中。</summary>
+    internal bool IsNovelFavorite(string path) => data.NovelFavorites.ContainsKey(path);
+
+    /// <summary>取得用户给这本书设置的分组，空字符串表示未分组。</summary>
+    internal string GetNovelFavoriteGroup(string path) => data.NovelFavorites.GetValueOrDefault(path) ?? "";
+
+    /// <summary>保存珍藏成员和分组。写入失败时返回 false，仍保留本次会话的选择。</summary>
+    internal bool SetNovelFavorite(string path, bool favorite, string? group = null)
+    {
+        if (favorite)
+        {
+            data.NovelFavorites[path] = group?.Trim() ?? "";
+        }
+        else
+        {
+            data.NovelFavorites.Remove(path);
+        }
+        return TrySave();
+    }
+
+    /// <summary>书架使用的画集原图路径，null 表示内置壁纸。</summary>
+    internal string? NovelWallpaperPath => data.NovelWallpaperPath;
+
+    /// <summary>由用户在画集详情设置过的原图路径，按最近设置顺序排列。</summary>
+    internal IReadOnlyList<string> NovelWallpaperHistory => data.NovelWallpaperHistory;
+
+    /// <summary>选择书架壁纸。来自画集详情的选择会加入历史，写入失败时在本次会话生效。</summary>
+    internal bool SelectNovelWallpaper(string? file, bool fromGallery = false)
+    {
+        if (fromGallery && file != null)
+        {
+            data.NovelWallpaperHistory.RemoveAll(existing => string.Equals(existing, file, StringComparison.OrdinalIgnoreCase));
+            data.NovelWallpaperHistory.Insert(0, file);
+        }
+        data.NovelWallpaperPath = file;
+        return TrySave();
+    }
+
+    /// <summary>获取独立于艺术室外观的阅读偏好。</summary>
+    internal NovelReaderSettings NovelSettings => data.NovelSettings ?? new();
+
+    /// <summary>保存阅读偏好；返回 false 表示仅在当前窗口生效。</summary>
+    internal bool SetNovelSettings(NovelReaderSettings settings)
+    {
+        data.NovelSettings = settings;
         return TrySave();
     }
 
@@ -189,6 +250,16 @@ internal sealed class AtelierStore
             loaded.Favorites ??= [];
             loaded.Shelves = new Dictionary<string, string>(loaded.Shelves ?? [], StringComparer.OrdinalIgnoreCase);
             loaded.NovelChapters = new Dictionary<string, int>(loaded.NovelChapters ?? [], StringComparer.OrdinalIgnoreCase);
+            loaded.NovelPositions = new Dictionary<string, NovelReadingPosition>(loaded.NovelPositions ?? [], StringComparer.OrdinalIgnoreCase);
+            loaded.NovelFavorites = new Dictionary<string, string>(loaded.NovelFavorites ?? [], StringComparer.OrdinalIgnoreCase);
+            loaded.NovelLastRead = new Dictionary<string, DateTimeOffset>(loaded.NovelLastRead ?? [], StringComparer.OrdinalIgnoreCase);
+            loaded.NovelWallpaperHistory = (loaded.NovelWallpaperHistory ?? [])
+                .Where(file => !string.IsNullOrWhiteSpace(file) && Path.IsPathFullyQualified(file))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (!loaded.NovelWallpaperHistory.Contains(loaded.NovelWallpaperPath ?? "", StringComparer.OrdinalIgnoreCase))
+            {
+                loaded.NovelWallpaperPath = null;
+            }
             return loaded;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
@@ -213,7 +284,13 @@ internal sealed class AtelierStore
         public bool LightTheme { get; set; } = true;
         public bool CelWallMode { get; set; }
         public string? NovelDirectory { get; set; }
+        public string? NovelWallpaperPath { get; set; }
+        public List<string> NovelWallpaperHistory { get; set; } = [];
         public Dictionary<string, int> NovelChapters { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, NovelReadingPosition> NovelPositions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> NovelFavorites { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, DateTimeOffset> NovelLastRead { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public NovelReaderSettings? NovelSettings { get; set; }
         public bool Seeded { get; set; }
         public List<string> Favorites { get; set; } = [];
         public Dictionary<string, string> Shelves { get; set; } = new(StringComparer.OrdinalIgnoreCase);

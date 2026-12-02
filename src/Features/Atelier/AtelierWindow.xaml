@@ -51,7 +51,7 @@
   <Border x:Name="WindowShell" CornerRadius="16" BorderBrush="{DynamicResource WindowRimBrush}" BorderThickness="1" Background="{DynamicResource CanvasBg}" ClipToBounds="True">
     <Grid x:Name="Root" ClipToBounds="True">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="76"/>
+        <ColumnDefinition x:Name="RailColumn" Width="76"/>
         <ColumnDefinition Width="*"/>
       </Grid.ColumnDefinitions>
 
@@ -66,7 +66,30 @@
         <Border x:Name="AmbientVeil" Background="{DynamicResource AmbientVeilBrush}"/>
       </Grid>
 
-    <Border Grid.Column="0" Panel.ZIndex="1" Background="{DynamicResource RailBg}" BorderBrush="{DynamicResource RailBorderBrush}" BorderThickness="0,0,1,0">
+      <!-- The portrait stays legible above the blue-hour mist. The lower shelf receives progressively more diffusion. -->
+      <Grid x:Name="NovelWallpaperLayer" Grid.ColumnSpan="2" Visibility="Collapsed" Background="#171F3C"
+            IsHitTestVisible="False" ClipToBounds="True" IsVisibleChanged="NovelBackdropVisibilityChanged">
+        <Image x:Name="NovelWallpaperImage" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <Image Source="{Binding Source, ElementName=NovelWallpaperImage}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality">
+          <Image.Effect><BlurEffect Radius="12" RenderingBias="Performance"/></Image.Effect>
+          <Image.OpacityMask>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+              <GradientStop Color="#08000000" Offset="0"/><GradientStop Color="#0A000000" Offset="0.32"/>
+              <GradientStop Color="#76000000" Offset="0.61"/><GradientStop Color="#ED000000" Offset="0.87"/>
+            </LinearGradientBrush>
+          </Image.OpacityMask>
+        </Image>
+        <Border><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+          <GradientStop Color="#590E152E" Offset="0"/><GradientStop Color="#3D0E152E" Offset="0.35"/>
+          <GradientStop Color="#090E152E" Offset="0.66"/><GradientStop Color="#0D0E152E" Offset="1"/>
+        </LinearGradientBrush></Border.Background></Border>
+        <Border><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+          <GradientStop Color="#06111834" Offset="0"/><GradientStop Color="#00111834" Offset="0.31"/>
+          <GradientStop Color="#21111834" Offset="0.68"/><GradientStop Color="#40111834" Offset="1"/>
+        </LinearGradientBrush></Border.Background></Border>
+      </Grid>
+
+    <Border x:Name="MainRail" Grid.Column="0" Panel.ZIndex="1" Background="{DynamicResource RailBg}" BorderBrush="{DynamicResource RailBorderBrush}" BorderThickness="0,0,1,0">
       <DockPanel Margin="0,14,0,14">
         <Button DockPanel.Dock="Top" Style="{StaticResource BareButton}" HorizontalAlignment="Center" Margin="0,2,0,18" Click="BrandClick" ToolTip="回到展厅顶部">
           <StackPanel HorizontalAlignment="Center">
@@ -178,8 +201,29 @@
             <TextBlock x:Name="DetailContextTitle" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
             <TextBlock x:Name="DetailContextByline" FontSize="11" Foreground="{DynamicResource InkSecondary}" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
-          <TextBlock x:Name="NovelHeader" Text="文库 · 轻小说" Visibility="Collapsed" VerticalAlignment="Center"
-                     Foreground="{DynamicResource InkPrimary}" FontSize="15" FontWeight="SemiBold"/>
+          <StackPanel x:Name="NovelHeader" Visibility="Collapsed" VerticalAlignment="Center" Orientation="Horizontal" Margin="20,8,0,0">
+            <StackPanel.Resources>
+              <Style x:Key="NovelTab" TargetType="Button">
+                <Setter Property="Foreground" Value="#EDDFE8FA"/><Setter Property="FontSize" Value="18"/>
+                <Setter Property="Padding" Value="16,5"/><Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+                  <Grid><Border x:Name="Plate" CornerRadius="10" Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                    <Border x:Name="Line" Height="3" Width="35" VerticalAlignment="Bottom" Background="#68B8FF" CornerRadius="2" Visibility="Hidden">
+                      <Border.Effect><DropShadowEffect ShadowDepth="0" BlurRadius="9" Color="#468EFF"/></Border.Effect>
+                    </Border>
+                  </Grid>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Plate" Property="Background" Value="#274F7DB5"/></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Plate" Property="BorderBrush" Value="#B4D8FF"/><Setter TargetName="Plate" Property="BorderThickness" Value="1"/></Trigger>
+                    <Trigger Property="Tag" Value="active"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="White"/><Setter TargetName="Plate" Property="Background" Value="#4444659E"/><Setter TargetName="Line" Property="Visibility" Value="Visible"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate></Setter.Value></Setter>
+              </Style>
+            </StackPanel.Resources>
+            <TextBlock Text="轻小说" FontSize="19" FontWeight="SemiBold" Foreground="#F8FAFF" Margin="0,0,26,0" VerticalAlignment="Center"/>
+            <Button x:Name="NovelSeaTab" AutomationProperties.AutomationId="AtelierNovelSea" Content="书海" Tag="active" Style="{StaticResource NovelTab}" Click="NovelTabClick"/>
+            <Button x:Name="NovelFavoritesTab" AutomationProperties.AutomationId="AtelierNovelFavorites" Content="珍藏" Margin="8,0,0,0" Style="{StaticResource NovelTab}" Click="NovelTabClick"/>
+          </StackPanel>
           <StackPanel x:Name="RouteTabs" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
             <Border CornerRadius="14" Background="{DynamicResource NavDockBg}" BorderBrush="{DynamicResource CardGlassBorder}" BorderThickness="1" Padding="4">
               <StackPanel Orientation="Horizontal">
@@ -441,73 +485,165 @@
           </ListBox>
         </Grid>
 
-        <!-- 路由 5：轻小说文库（在线抓取作品页 + 本地 EPUB 书架） -->
-        <Grid x:Name="NovelView" Visibility="Collapsed">
+        <!-- 路由 5：轻小说文库 -->
+        <Grid x:Name="NovelView" Visibility="Collapsed" Background="Transparent"
+              xmlns:novels="clr-namespace:PrismShelf.Features.Novels">
+          <Grid.Resources>
+            <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+              <ResourceDictionary Source="pack://application:,,,/Features/Novels/NovelShelfVisuals.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <ItemsPanelTemplate x:Key="NovelWrap"><WrapPanel/></ItemsPanelTemplate>
+            <Style x:Key="NovelSectionTitle" TargetType="TextBlock">
+              <Setter Property="FontFamily" Value="pack://application:,,,/Assets/Fonts/#Noto Serif SC"/>
+              <Setter Property="FontSize" Value="23"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+              <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+            </Style>
+            <DataTemplate x:Key="NovelBookCard">
+              <Grid x:Name="BookCard" Width="190" Margin="0,0,29,26">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Button x:Name="OpenBook" Style="{StaticResource BareButton}" Click="NovelCardClick" ToolTip="{Binding Title}"
+                        HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}" AutomationProperties.AutomationId="{Binding BookAutomationId}">
+                  <StackPanel Width="{Binding ActualWidth, ElementName=BookCard}">
+                    <Border x:Name="CoverFrame" Height="238" CornerRadius="11" Background="{StaticResource NovelGlass}" BorderBrush="{StaticResource NovelRim}" BorderThickness="1">
+                      <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource NovelJacket}"/>
+                    </Border>
+                    <TextBlock Text="{Binding Title}" Foreground="{StaticResource NovelInk}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"
+                               FontSize="18" FontWeight="SemiBold" Margin="0,9,0,3" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Meta}" Foreground="{StaticResource NovelByline}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                </Button>
+                <DockPanel Grid.Row="1" Margin="0,2,0,0">
+                  <Button x:Name="EditFavorite" DockPanel.Dock="Right" Content="☆" FontSize="16" Padding="4,0" ToolTip="加入珍藏" Foreground="{StaticResource NovelByline}"
+                          Style="{StaticResource GhostTagChip}" Click="NovelFavoriteEditClick" AutomationProperties.Name="{Binding Title, StringFormat='管理珍藏：{0}'}"
+                          AutomationProperties.AutomationId="AtelierNovelFavoriteEdit"/>
+                  <ProgressBar HorizontalAlignment="Left" VerticalAlignment="Center" Width="96" Height="5" Minimum="0" Maximum="1" Value="{Binding ReadFraction, Mode=OneWay}"
+                               AutomationProperties.Name="全书阅读进度" ToolTip="{Binding ReadFraction, StringFormat=已读 {0:P0}}">
+                    <ProgressBar.Template><ControlTemplate TargetType="ProgressBar"><Grid x:Name="PART_Track" ClipToBounds="True">
+                      <Border CornerRadius="2.5" Background="#604F617F"/><Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2.5" Background="#679FFF"/>
+                    </Grid></ControlTemplate></ProgressBar.Template>
+                  </ProgressBar>
+                </DockPanel>
+              </Grid>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding OnFavoriteWall}" Value="True"><Setter TargetName="BookCard" Property="Width" Value="208"/><Setter TargetName="CoverFrame" Property="Height" Value="278"/></DataTrigger>
+                <DataTrigger Binding="{Binding Favorite}" Value="True"><Setter TargetName="EditFavorite" Property="Content" Value="★"/><Setter TargetName="EditFavorite" Property="Foreground" Value="#96C8FF"/><Setter TargetName="EditFavorite" Property="ToolTip" Value="管理分组或移出珍藏"/></DataTrigger>
+                <Trigger SourceName="OpenBook" Property="IsKeyboardFocused" Value="True"><Setter TargetName="CoverFrame" Property="BorderBrush" Value="#BCE8FF"/><Setter TargetName="CoverFrame" Property="BorderThickness" Value="2"/></Trigger>
+                <Trigger SourceName="OpenBook" Property="IsMouseOver" Value="True"><Setter TargetName="CoverFrame" Property="BorderBrush" Value="#A1CFFF"/></Trigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+            </ResourceDictionary>
+          </Grid.Resources>
           <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
           </Grid.RowDefinitions>
-          <DockPanel Grid.Row="0" Margin="24,14,24,10">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <Button x:Name="NovelFolderBtn" AutomationProperties.AutomationId="AtelierNovelFolder" Content="选择 EPUB 目录" Style="{StaticResource SegmentChipButton}" Click="NovelFolderClick" Margin="0,0,8,0"/>
-              <Button AutomationProperties.AutomationId="AtelierNovelRefresh" Content="刷新书架" Style="{StaticResource SegmentChipButton}" Click="NovelRefreshClick"/>
-            </StackPanel>
-            <StackPanel>
-              <TextBlock Text="轻小说文库" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}"/>
-              <TextBlock x:Name="NovelSummaryText" AutomationProperties.AutomationId="AtelierNovelSummary" FontSize="12.5" Foreground="{DynamicResource InkMuted}" Margin="0,4,0,0" Text="正在扫描书架…"/>
-            </StackPanel>
+          <DockPanel Margin="40,37,38,5" Height="50">
+            <Button x:Name="NovelWallpaperBell" DockPanel.Dock="Right" Margin="10,0,0,0" Width="47" Padding="0" ToolTip="切换文库壁纸"
+                     AutomationProperties.AutomationId="AtelierNovelWallpaperBell" AutomationProperties.Name="切换文库壁纸" Style="{StaticResource NovelGlassButton}" Click="NovelWallpaperClick">
+               <Viewbox Width="19" Height="20"><Path Stroke="#F3F5FF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                 Data="M 3,15 C 5,13 5,12 5,9 C 5,2 15,2 15,9 C 15,12 15,13 17,15 L 17,16 L 3,16 Z M 8,19 C 9,21 11,21 12,19 M 10,2 L 10,3"/></Viewbox>
+             </Button>
+             <Button x:Name="NovelImportTools" DockPanel.Dock="Right" Content="↥  导入书籍…" MinWidth="122" FontSize="15" Click="NovelImportToolsClick"
+                    Style="{StaticResource NovelGlassButton}" AutomationProperties.AutomationId="AtelierNovelImportTools"/>
+            <Border DockPanel.Dock="Right" Width="220" Background="{StaticResource NovelToolGlass}" BorderBrush="{StaticResource NovelRim}" BorderThickness="1"
+                    CornerRadius="13" Padding="14,0" Margin="0,0,12,0">
+              <Grid>
+                <Path Data="M7,1 A6,6 0 1 0 7.02,1 M12,12 L17,17" Width="18" Height="18" Stretch="Uniform" Stroke="{StaticResource NovelInk}" StrokeThickness="1.8" HorizontalAlignment="Left"/>
+                <TextBox x:Name="NovelSearchBox" Margin="29,0,0,0" FontSize="15" TextChanged="NovelSearchChanged" BorderThickness="0" Background="Transparent"
+                         Foreground="{StaticResource NovelInk}" CaretBrush="White" VerticalContentAlignment="Center" ToolTip="搜索书名或作者" AutomationProperties.Name="搜索书名或作者" AutomationProperties.AutomationId="AtelierNovelSearch"/>
+                <TextBlock Text="搜索" Foreground="{StaticResource NovelByline}" Margin="30,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="15">
+                  <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=NovelSearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                  </Style></TextBlock.Style>
+                </TextBlock>
+              </Grid>
+            </Border>
+            <TextBlock x:Name="NovelSummaryText" AutomationProperties.AutomationId="AtelierNovelSummary" FontSize="15" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Foreground="{StaticResource NovelByline}" Text="正在扫描书架…"/>
+
           </DockPanel>
-          <Border Grid.Row="1" Margin="24,0,24,10" Padding="8,6" CornerRadius="12" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-              </Grid.ColumnDefinitions>
-              <Border CornerRadius="8" Background="{DynamicResource NavDockBg}" Padding="10,0" Margin="0,0,8,0">
-                <TextBox x:Name="NovelAddressBox" AutomationProperties.AutomationId="AtelierNovelAddress" AutomationProperties.Name="作品页地址"
-                         BorderThickness="0" Background="Transparent" Foreground="{DynamicResource InkPrimary}" CaretBrush="{DynamicResource InkPrimary}"
-                         VerticalContentAlignment="Center" MinHeight="30" FontSize="13"
-                         ToolTip="粘贴 カクヨム 或青空文库的作品页地址"/>
+          <Border x:Name="NovelImportBar" Grid.Row="1" Visibility="Collapsed" Margin="30,0,30,8" Padding="12,8" CornerRadius="10"
+                  Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
+            <DockPanel>
+              <Button x:Name="NovelFileBtn" AutomationProperties.AutomationId="AtelierNovelLocalImport" Content="本地 EPUB" Style="{StaticResource SegmentChipButton}" Click="NovelFileClick"/>
+              <Button x:Name="NovelFolderBtn" AutomationProperties.AutomationId="AtelierNovelFolder" Content="选择目录" Style="{StaticResource GhostTagChip}" Click="NovelFolderClick"/>
+              <Button AutomationProperties.AutomationId="AtelierNovelRefresh" Content="刷新" Style="{StaticResource GhostTagChip}" Click="NovelRefreshClick"/>
+              <Button x:Name="NovelCancelBtn" DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierNovelCancel" Content="取消"
+                      Style="{StaticResource GhostTagChip}" Click="NovelCancelClick" Visibility="Collapsed"/>
+              <Button x:Name="NovelFetchBtn" DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierNovelFetch" Content="从链接导入"
+                      Style="{StaticResource SegmentChipButton}" Click="NovelFetchClick"/>
+              <Border Background="{DynamicResource InputBg}" CornerRadius="7" Margin="8,0" Padding="8,0" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
+                <Grid>
+                  <TextBox x:Name="NovelAddressBox" AutomationProperties.AutomationId="AtelierNovelAddress" AutomationProperties.Name="书籍页或 EPUB 直链"
+                           Background="Transparent" BorderThickness="0" Foreground="{DynamicResource InkPrimary}" CaretBrush="{DynamicResource InkPrimary}" VerticalContentAlignment="Center"/>
+                  <TextBlock Text="粘贴书籍页或公开 EPUB 链接" Foreground="{DynamicResource InkMuted}" IsHitTestVisible="False" VerticalAlignment="Center">
+                    <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
+                      <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=NovelAddressBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                    </Style></TextBlock.Style>
+                  </TextBlock>
+                </Grid>
               </Border>
-              <Button x:Name="NovelFetchBtn" Grid.Column="1" AutomationProperties.AutomationId="AtelierNovelFetch" Content="抓取" Style="{StaticResource PrimaryActionButton}" Click="NovelFetchClick" Padding="18,6" VerticalContentAlignment="Center"/>
-              <Button x:Name="NovelCancelBtn" Grid.Column="2" AutomationProperties.AutomationId="AtelierNovelCancel" Content="取消" Style="{StaticResource SegmentChipButton}" Click="NovelCancelClick" Visibility="Collapsed" Margin="8,0,0,0"/>
-            </Grid>
+            </DockPanel>
           </Border>
-          <TextBlock x:Name="NovelProgressText" Grid.Row="2" Margin="26,0,24,8" FontSize="12" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap"
-                     AutomationProperties.AutomationId="AtelierNovelProgress" Text="支持 カクヨム 与青空文库的作品页地址。"/>
-          <Grid Grid.Row="3">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="24,0,24,18">
-              <ItemsControl x:Name="NovelShelfList" AutomationProperties.AutomationId="AtelierNovelShelf">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <WrapPanel/>
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Button Style="{StaticResource BareButton}" Click="NovelCardClick" Margin="0,0,18,20" ToolTip="在文库内阅读" AutomationProperties.Name="{Binding Title}" AutomationProperties.AutomationId="AtelierNovelBook">
-                      <StackPanel Width="152">
-                        <Border Height="200" CornerRadius="12" Background="{DynamicResource NavDockBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" ClipToBounds="True">
-                          <Grid>
-                            <TextBlock Text="{Binding Initial}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="56" Foreground="{DynamicResource InkMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.5"/>
-                            <Image Source="{Binding Cover}" Stretch="UniformToFill"/>
-                          </Grid>
-                        </Border>
-                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" Margin="2,8,2,2" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
-                        <TextBlock Text="{Binding Meta}" FontSize="11.5" Foreground="{DynamicResource InkMuted}" Margin="2,0" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
-                      </StackPanel>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
+          <TextBlock x:Name="NovelProgressText" Grid.Row="2" MinHeight="36" FontSize="14" FontStyle="Italic" Foreground="{StaticResource NovelByline}" TextWrapping="Wrap"
+                     Margin="40,6,38,0" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="AtelierNovelProgress"/>
+          <ScrollViewer x:Name="NovelShelfScroll" Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
+            <StackPanel Margin="40,15,8,18">
+              <StackPanel x:Name="NovelRecentSection" Margin="0,0,0,37">
+                <ContentControl Content="最近阅读" Height="36" Style="{StaticResource NovelSectionHeading}" Margin="0,0,0,18"/>
+                <novels:NovelRecentStrip x:Name="NovelRecentBooks"/>
+                <TextBlock x:Name="NovelNoHistory" Text="打开一本书后，可在这里接着读。" Foreground="{StaticResource NovelByline}" FontSize="13"/>
+              </StackPanel>
+              <StackPanel x:Name="NovelAllSection">
+                <ContentControl Content="所有书" Height="36" Style="{StaticResource NovelSectionHeading}" Margin="0,0,0,19"/>
+                <ItemsControl x:Name="NovelShelfList" AutomationProperties.AutomationId="AtelierNovelShelf"
+                              ItemsPanel="{StaticResource NovelWrap}" ItemTemplate="{StaticResource NovelBookCard}"/>
+              </StackPanel>
+              <ItemsControl x:Name="NovelFavoriteWall" Visibility="Collapsed" AutomationProperties.AutomationId="AtelierNovelFavoriteWall">
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <StackPanel Margin="0,0,0,12">
+                    <DockPanel Margin="0,0,14,14">
+                      <TextBlock Text="{Binding Title}" DockPanel.Dock="Left" Foreground="{StaticResource NovelInk}" Style="{StaticResource NovelSectionTitle}" AutomationProperties.AutomationId="AtelierNovelGroupTitle"
+                                 MaxWidth="520" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                      <TextBlock Text="{Binding Books.Count, StringFormat={}{0} 本}" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource NovelByline}" Margin="12,2,0,0"/>
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Books}" ItemsPanel="{StaticResource NovelWrap}" ItemTemplate="{StaticResource NovelBookCard}"/>
+                  </StackPanel>
+                </DataTemplate></ItemsControl.ItemTemplate>
               </ItemsControl>
-            </ScrollViewer>
-            <StackPanel x:Name="NovelEmpty" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
-              <TextBlock Text="书架还是空的" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="24" Foreground="{DynamicResource InkPrimary}" HorizontalAlignment="Center"/>
-              <TextBlock Text="选择本地 EPUB 目录，或粘贴作品页地址加入书架。" FontSize="13" Foreground="{DynamicResource InkMuted}" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+              <StackPanel x:Name="NovelEmpty" Visibility="Collapsed" HorizontalAlignment="Center" Margin="24,52">
+                <TextBlock x:Name="NovelEmptyTitle" Foreground="{StaticResource NovelInk}" Style="{StaticResource NovelSectionTitle}" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="NovelEmptyHint" Foreground="{StaticResource NovelByline}" Margin="0,8,0,16" TextAlignment="Center" TextWrapping="Wrap"/>
+                <Button x:Name="NovelEmptyAction" Style="{StaticResource SegmentChipButton}" HorizontalAlignment="Center" Click="NovelEmptyClick" AutomationProperties.AutomationId="AtelierNovelEmptyAction"/>
+              </StackPanel>
             </StackPanel>
+          </ScrollViewer>
+          <Grid x:Name="NovelGroupOverlay" Visibility="Collapsed" Grid.RowSpan="4" Background="{DynamicResource AmbientVeilBrush}"
+                KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="NovelGroupKeyDown">
+            <Border Width="410" MaxHeight="410" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="22,18" CornerRadius="12"
+                    BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Background="{DynamicResource DrawerBg}">
+              <StackPanel>
+                <TextBlock x:Name="NovelGroupBookTitle" Style="{StaticResource NovelSectionTitle}" FontSize="19" TextTrimming="CharacterEllipsis"/>
+                <Label Content="珍藏分组" Foreground="{DynamicResource InkSecondary}" Padding="0" Margin="0,12,0,6" Target="{Binding ElementName=NovelGroupInput}"/>
+                <TextBox x:Name="NovelGroupInput" AutomationProperties.AutomationId="AtelierNovelGroupInput" AutomationProperties.Name="珍藏分组"
+                         Padding="8,5" Foreground="{DynamicResource InkPrimary}" Background="{DynamicResource InputBg}" CaretBrush="{DynamicResource InkPrimary}"
+                         BorderBrush="{DynamicResource Hairline}" BorderThickness="1"/>
+                <TextBlock Text="选择已有分组，或输入新名称。留空即为未分组。" FontSize="11.5" Foreground="{DynamicResource InkSecondary}" Margin="0,5,0,6"/>
+                <ScrollViewer MaxHeight="108" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <ItemsControl x:Name="NovelGroupOptions" ItemsPanel="{StaticResource NovelWrap}"><ItemsControl.ItemTemplate><DataTemplate>
+                    <Button Content="{Binding}" MaxWidth="264" Margin="0,0,6,4" Padding="8,3" Style="{StaticResource SegmentChipButton}"
+                            Click="NovelGroupOptionClick" AutomationProperties.AutomationId="AtelierNovelGroupOption"/>
+                  </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                </ScrollViewer>
+                <DockPanel Margin="0,12,0,0">
+                  <Button x:Name="NovelFavoriteRemove" DockPanel.Dock="Left" Content="移出珍藏" Style="{StaticResource GhostTagChip}" Click="NovelFavoriteRemoveClick"
+                          AutomationProperties.AutomationId="AtelierNovelFavoriteRemove"/>
+                  <Button DockPanel.Dock="Right" Content="保存" Style="{StaticResource PrimaryActionButton}" Click="NovelFavoriteSaveClick" AutomationProperties.AutomationId="AtelierNovelFavoriteSave"/>
+                  <Button DockPanel.Dock="Right" Content="取消" HorizontalAlignment="Right" Margin="0,0,6,0" Style="{StaticResource GhostTagChip}" Click="NovelFavoriteCancelClick"/>
+                </DockPanel>
+              </StackPanel>
+            </Border>
           </Grid>
         </Grid>
 

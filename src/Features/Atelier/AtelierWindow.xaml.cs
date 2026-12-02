@@ -58,6 +58,11 @@ public partial class AtelierWindow : Window
     private CancellationTokenSource? novelScan;
     private CancellationTokenSource? novelFetch;
     private bool novelLoaded;
+    private bool novelScanning;
+    private bool showingNovelFavorites;
+    private NovelShelfEntry? editingNovel;
+    private Button? novelFavoriteReturnButton;
+    private IReadOnlyList<NovelShelfEntry> novelEntries = [];
     private AtelierChapter? openChapter;
     private readonly Dictionary<string, AtelierChapter> chapterByPath = new(StringComparer.OrdinalIgnoreCase);
     private BitmapSource? galleryBackdrop;
@@ -71,6 +76,7 @@ public partial class AtelierWindow : Window
         if (height is > 300) Height = height.Value;
 
         store = new AtelierStore();
+        NovelRecentBooks.OpenRequested += OpenNovel;
         includeAllRatings = store.IncludeAllRatings;
         lightTheme = store.LightTheme;
         celWallMode = store.CelWallMode;
@@ -91,6 +97,7 @@ public partial class AtelierWindow : Window
 
         PieceTile.FavoriteLookup = p => store.IsFavorite(p);
         Lightbox.SetStore(store);
+        InitializeNovelWallpaper();
         Lightbox.FavoriteChanged += (_, _) => OnFavoritesMutated();
         Lightbox.TagRequested += (_, tag) => JumpToExploreTag(tag);
         Lightbox.PreviewChanged += SetAmbientImage;
@@ -930,6 +937,10 @@ public partial class AtelierWindow : Window
 
     private void SetNovelHeader(bool visible)
     {
+        if (!visible)
+        {
+            CloseNovelGroupEditor();
+        }
         NovelHeader.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         RouteTabs.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
         SearchCapsule.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
@@ -945,10 +956,15 @@ public partial class AtelierWindow : Window
         bool reading = NovelReaderHost.Content is not null;
         NovelView.Visibility = reading ? Visibility.Collapsed : Visibility.Visible;
         SetNovelHeader(true);
+        SyncNovelWallpaper();
         if (!novelLoaded)
         {
             novelLoaded = true;
             _ = LoadNovelShelfAsync();
+        }
+        else if (!reading)
+        {
+            ApplyNovelFilter();
         }
         Dispatcher.InvokeAsync(RefreshHeaderTransition, DispatcherPriority.Loaded);
     }
@@ -956,26 +972,39 @@ public partial class AtelierWindow : Window
     private async Task LoadNovelShelfAsync()
     {
         novelScan?.Cancel();
-        string folder = store.NovelDirectory;
-        NovelShelfList.ItemsSource = null;
-        NovelEmpty.Visibility = Visibility.Collapsed;
-        if (!Directory.Exists(folder))
+        string external = store.NovelDirectory;
+        string managed = store.ManagedNovelDirectory;
+        try
         {
-            NovelSummaryText.Text = folder.Length == 0 ? "尚未设置 EPUB 目录" : "已选目录不可用 · " + folder;
+            Directory.CreateDirectory(managed);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            NovelSummaryText.Text = "托管书架不可用：" + ex.Message;
             NovelEmpty.Visibility = Visibility.Visible;
             return;
         }
         using var work = new CancellationTokenSource();
         novelScan = work;
+        novelScanning = true;
+        NovelEmpty.Visibility = Visibility.Collapsed;
         NovelSummaryText.Text = "正在扫描书架…";
+        NovelSummaryText.ToolTip = managed;
         try
         {
-            List<NovelShelfEntry> items = await Task.Run(() => NovelShelf.Scan(folder, work.Token), work.Token);
+            var items = await Task.Run(() => new[] { managed, external }
+                .SelectMany(folder => NovelShelf.Scan(folder, work.Token))
+                .DistinctBy(entry => entry.File, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(entry => entry.Title, StringComparer.CurrentCulture).ToList(), work.Token);
             if (!work.IsCancellationRequested)
             {
-                NovelShelfList.ItemsSource = items;
-                NovelSummaryText.Text = $"{items.Count} 本 · {folder}";
-                NovelEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                novelScanning = false;
+                novelEntries = items;
+                ApplyNovelFilter();
+                if (external.Length > 0 && !Directory.Exists(external))
+                {
+                    NovelSummaryText.Text += " · 自选目录不可用";
+                }
             }
         }
         catch (OperationCanceledException) when (work.IsCancellationRequested)
@@ -993,7 +1022,201 @@ public partial class AtelierWindow : Window
             if (ReferenceEquals(novelScan, work))
             {
                 novelScan = null;
+                novelScanning = false;
             }
+        }
+    }
+
+    private void NovelTabClick(object sender, RoutedEventArgs e)
+    {
+        showingNovelFavorites = sender == NovelFavoritesTab;
+        CloseNovelGroupEditor();
+        ReturnToNovelShelf();
+        NovelShelfScroll.ScrollToTop();
+        (showingNovelFavorites ? NovelFavoritesTab : NovelSeaTab).Focus();
+    }
+
+    private void NovelSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        ApplyNovelFilter();
+        NovelShelfScroll?.ScrollToTop();
+    }
+
+    private void ApplyNovelFilter()
+    {
+        if (novelScanning || NovelEmptyAction is null || store is null)
+        {
+            return;
+        }
+        NovelSeaTab.Tag = showingNovelFavorites ? null : "active";
+        NovelFavoritesTab.Tag = showingNovelFavorites ? "active" : null;
+        string query = NovelSearchBox.Text.Trim();
+        var scope = showingNovelFavorites ? novelEntries.Where(entry => store.IsNovelFavorite(entry.File)).ToList() : novelEntries;
+        var cards = scope.Where(entry => entry.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+            entry.Meta.Contains(query, StringComparison.CurrentCultureIgnoreCase)).Select(DecorateNovel).ToList();
+        bool showRecent = !showingNovelFavorites && query.Length == 0 && novelEntries.Count > 0;
+        NovelRecentSection.Visibility = showRecent ? Visibility.Visible : Visibility.Collapsed;
+        if (showRecent)
+        {
+            var recent = cards.Where(entry => store.HasNovelProgress(entry.File))
+                .OrderByDescending(entry => store.GetNovelLastRead(entry.File)).Take(12).ToList();
+            if (recent.Count > 0 && store.GetNovelLastRead(recent[0].File) != default)
+            {
+                recent[0] = recent[0] with { RecentBadge = "上次阅读" };
+            }
+            NovelRecentBooks.ShowBooks(recent);
+            NovelRecentBooks.Visibility = recent.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            NovelNoHistory.Visibility = recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        NovelShelfList.ItemsSource = showingNovelFavorites ? null : cards;
+        NovelAllSection.Visibility = !showingNovelFavorites && cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NovelFavoriteWall.Visibility = showingNovelFavorites ? Visibility.Visible : Visibility.Collapsed;
+        NovelFavoriteWall.ItemsSource = showingNovelFavorites ? cards.GroupBy(entry => entry.Group, StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(group => group.Key.Length == 0).ThenBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase)
+            .Select(group => new { Title = group.Key.Length > 0 ? group.Key : "未分组", Books = group.ToList() }).ToList() : null;
+        NovelSummaryText.Text = query.Length > 0 ? $"找到 {cards.Count} / {scope.Count} 本" :
+            showingNovelFavorites ? $"珍藏 {scope.Count} 本" : $"{scope.Count} 本 EPUB · 本地书架";
+        NovelEmpty.Visibility = cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (query.Length > 0)
+        {
+            NovelEmptyTitle.Text = "没有找到匹配的作品";
+            NovelEmptyHint.Text = "试试书名或作者的其他关键词。";
+            NovelEmptyAction.Content = "清空搜索";
+        }
+        else if (showingNovelFavorites)
+        {
+            NovelEmptyTitle.Text = "珍藏还是空的";
+            NovelEmptyHint.Text = "在书海点书卡上的 ☆，就能把喜欢的书放在这里。";
+            NovelEmptyAction.Content = "去书海";
+        }
+        else
+        {
+            NovelEmptyTitle.Text = "书架还是空的";
+            NovelEmptyHint.Text = "导入本地 EPUB、选择书籍目录，或粘贴作品页链接。";
+            NovelEmptyAction.Content = "导入第一本书";
+        }
+    }
+
+    private NovelShelfEntry DecorateNovel(NovelShelfEntry entry)
+    {
+        var position = store.GetNovelPosition(entry.File);
+        bool hasProgress = store.HasNovelProgress(entry.File);
+        int index = Math.Clamp(position.Chapter, 0, Math.Max(0, entry.ChapterCount - 1));
+        double fraction = double.IsFinite(position.ScrollFraction) ? Math.Clamp(position.ScrollFraction, 0, 1) : 0;
+        return entry with
+        {
+            StateLabel = hasProgress ? $"继续阅读 · 第 {index + 1} 章" : "开始阅读",
+            ReadFraction = hasProgress && entry.ChapterCount > 0 ? (index + fraction) / entry.ChapterCount : 0,
+            Favorite = store.IsNovelFavorite(entry.File),
+            Group = store.GetNovelFavoriteGroup(entry.File),
+            OnFavoriteWall = showingNovelFavorites
+        };
+    }
+
+    private void NovelImportToolsClick(object sender, RoutedEventArgs e)
+    {
+        bool show = NovelImportBar.Visibility != Visibility.Visible;
+        SetNovelImportTools(show);
+    }
+
+    private void SetNovelImportTools(bool show)
+    {
+        NovelImportBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        NovelImportTools.Tag = show ? "active" : null;
+        if (show)
+        {
+            NovelAddressBox.Focus();
+        }
+    }
+
+    private void NovelEmptyClick(object sender, RoutedEventArgs e)
+    {
+        if (NovelSearchBox.Text.Trim().Length > 0)
+        {
+            NovelSearchBox.Clear();
+            NovelSearchBox.Focus();
+        }
+        else if (showingNovelFavorites)
+        {
+            NovelTabClick(NovelSeaTab, e);
+        }
+        else
+        {
+            SetNovelImportTools(true);
+        }
+    }
+
+    private void NovelFavoriteEditClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: NovelShelfEntry entry } button)
+        {
+            return;
+        }
+        editingNovel = entry;
+        novelFavoriteReturnButton = button;
+        NovelGroupBookTitle.Text = entry.Title;
+        NovelGroupInput.Text = store.GetNovelFavoriteGroup(entry.File);
+        NovelGroupOptions.ItemsSource = novelEntries.Where(book => store.IsNovelFavorite(book.File))
+            .Select(book => store.GetNovelFavoriteGroup(book.File)).Where(group => group.Length > 0)
+            .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(group => group, StringComparer.CurrentCultureIgnoreCase).ToList();
+        NovelFavoriteRemove.Visibility = entry.Favorite ? Visibility.Visible : Visibility.Collapsed;
+        NovelGroupOverlay.Visibility = Visibility.Visible;
+        NovelGroupInput.Focus();
+        NovelGroupInput.SelectAll();
+    }
+
+    private void NovelGroupOptionClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: string group })
+        {
+            NovelGroupInput.Text = group;
+        }
+    }
+
+    private void CloseNovelGroupEditor()
+    {
+        if (editingNovel is null)
+        {
+            return;
+        }
+        editingNovel = null;
+        NovelGroupOverlay.Visibility = Visibility.Collapsed;
+        novelFavoriteReturnButton?.Focus();
+        novelFavoriteReturnButton = null;
+    }
+
+    private void NovelFavoriteCancelClick(object sender, RoutedEventArgs e) => CloseNovelGroupEditor();
+
+    private void NovelFavoriteSaveClick(object sender, RoutedEventArgs e) => SaveNovelFavorite(true);
+
+    private void NovelFavoriteRemoveClick(object sender, RoutedEventArgs e) => SaveNovelFavorite(false);
+
+    private void SaveNovelFavorite(bool favorite)
+    {
+        if (editingNovel is not { } entry)
+        {
+            return;
+        }
+        string group = NovelGroupInput.Text.Trim();
+        bool saved = store.SetNovelFavorite(entry.File, favorite, group);
+        CloseNovelGroupEditor();
+        ApplyNovelFilter();
+        NovelProgressText.Text = saved ? (favorite ? $"《{entry.Title}》已收入{(group.Length > 0 ? group : "未分组")}。" : $"《{entry.Title}》已移出珍藏。") :
+            "珍藏更改未能写入本地设置。";
+        (showingNovelFavorites ? NovelFavoritesTab : NovelSeaTab).Focus();
+    }
+
+    private void NovelGroupKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            CloseNovelGroupEditor();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && NovelGroupInput.IsKeyboardFocused)
+        {
+            SaveNovelFavorite(true);
+            e.Handled = true;
         }
     }
 
@@ -1020,15 +1243,22 @@ public partial class AtelierWindow : Window
         {
             return;
         }
+        OpenNovel(entry);
+    }
+
+    private void OpenNovel(NovelShelfEntry entry)
+    {
+        CloseNovelGroupEditor();
         NovelView.Visibility = Visibility.Collapsed;
-        NovelReaderHost.Content = new NovelReaderView(entry, store.GetNovelChapter(entry.File),
-            chapter => store.SetNovelChapter(entry.File, chapter), ReturnToNovelShelf);
+        NovelReaderHost.Content = new NovelReaderView(entry, store.GetNovelPosition(entry.File),
+            position => store.SetNovelPosition(entry.File, position), store.NovelSettings, store.SetNovelSettings, ReturnToNovelShelf);
     }
 
     private void ReturnToNovelShelf()
     {
         NovelReaderHost.Content = null;
         NovelView.Visibility = Visibility.Visible;
+        ApplyNovelFilter();
         RailNovelBtn.Focus();
     }
 
@@ -1036,24 +1266,40 @@ public partial class AtelierWindow : Window
 
     private async void NovelFetchClick(object sender, RoutedEventArgs e)
     {
-        if (novelFetch is not null)
-        {
-            return;
-        }
         if (!Uri.TryCreate(NovelAddressBox.Text.Trim(), UriKind.Absolute, out Uri? uri) || uri.Scheme is not ("http" or "https"))
         {
-            NovelProgressText.Text = "请输入完整的作品页地址。";
+            NovelProgressText.Text = "请输入轻之国度书籍页或完整 EPUB 下载地址。";
             return;
         }
-        if (NovelSources.Match(uri) is null)
+        if (!NativeNovelImport.CanRead(uri))
         {
-            NovelProgressText.Text = "暂不支持这个来源，目前支持 カクヨム 与青空文库。";
+            NovelProgressText.Text = "轻之国度请使用单本书籍页（/book/…）或公开 EPUB 直链。试读、轻币和第三方网盘不会入库。";
             return;
         }
-        string folder = store.NovelDirectory;
-        if (!Directory.Exists(folder))
+        await RunNovelImportAsync(async (progress, token) =>
         {
-            NovelProgressText.Text = "请先选择可用的 EPUB 书架目录。";
+            NativeNovelResult original = await NativeNovelImport.FetchAsync(uri, store.ManagedNovelDirectory, progress, token);
+            return original.Title;
+        });
+    }
+
+    private async void NovelFileClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = "导入本地 EPUB", Filter = "EPUB 电子书 (*.epub)|*.epub" };
+        if (dialog.ShowDialog(this) == true)
+        {
+            await RunNovelImportAsync(async (_, token) =>
+            {
+                var result = await NativeNovelImport.CopyAsync(dialog.FileName, store.ManagedNovelDirectory, token);
+                return result.Title;
+            });
+        }
+    }
+
+    private async Task RunNovelImportAsync(Func<IProgress<string>, CancellationToken, Task<string>> import)
+    {
+        if (novelFetch is not null)
+        {
             return;
         }
         using var work = new CancellationTokenSource();
@@ -1068,17 +1314,18 @@ public partial class AtelierWindow : Window
         NovelSetBusy(true);
         try
         {
-            NovelImportResult result = await NovelImport.FetchAsync(uri, folder, progress, work.Token);
+            string title = await import(progress, work.Token);
+            NovelSearchBox.Clear();
             await LoadNovelShelfAsync();
-            NovelProgressText.Text = $"已收入书架：{Path.GetFileName(result.Path)} · {result.Work.TotalCharacters:N0} 字";
+            NovelProgressText.Text = $"已收入书架：{title}";
         }
         catch (OperationCanceledException) when (work.IsCancellationRequested)
         {
-            NovelProgressText.Text = "已取消抓取。";
+            NovelProgressText.Text = "已取消导入。";
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            NovelProgressText.Text = "抓取失败：" + ex.Message;
+            NovelProgressText.Text = "导入失败：" + ex.Message;
         }
         finally
         {
@@ -1091,11 +1338,12 @@ public partial class AtelierWindow : Window
     {
         NovelFetchBtn.IsEnabled = !busy;
         NovelFolderBtn.IsEnabled = !busy;
+        NovelFileBtn.IsEnabled = !busy;
         NovelCancelBtn.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         NovelAddressBox.IsEnabled = !busy;
         if (busy)
         {
-            NovelProgressText.Text = "正在抓取…";
+            NovelProgressText.Text = "正在检查 EPUB 来源…";
         }
     }
 

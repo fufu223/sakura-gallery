@@ -22,7 +22,17 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
     private const int maxImage = 12 * 1024 * 1024;
 
     /// <summary>读取容器与 OPF 书脊，不提取文件到磁盘；空路径表示内置原创试读。</summary>
-    internal static EpubBook Open(ShelfFile file, CancellationToken token)
+    /// <param name="file">本地文件或内置试读。</param>
+    /// <param name="token">取消令牌。</param>
+    /// <param name="requireCompleteSpine">若为 true，任何缺失或不支持的书脊条目均拒绝导入。</param>
+    internal static EpubBook Open(ShelfFile file, CancellationToken token, bool requireCompleteSpine = false)
+        => OpenPackage(file, token, requireCompleteSpine, readCover: true);
+
+    /// <summary>为正文阅读打开目录和书脊，按需单独读取章节与插画。</summary>
+    internal static EpubBook OpenForReader(ShelfFile file, CancellationToken token) =>
+        OpenPackage(file, token, requireCompleteSpine: false, readCover: false);
+
+    private static EpubBook OpenPackage(ShelfFile file, CancellationToken token, bool requireCompleteSpine, bool readCover)
     {
         if (file.Path is null)
         {
@@ -71,13 +81,24 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
         }
         var labels = ReadLabels(zip, nav, ncx, token);
         var chapters = new List<ChapterRef>();
+        int spineEntries = 0;
+        int missingSpineEntries = 0;
         foreach (var item in opf.Descendants().Where(e => e.Name.LocalName == "itemref"))
         {
             token.ThrowIfCancellationRequested();
+            spineEntries++;
             if (items.TryGetValue((string?)item.Attribute("idref") ?? "", out var path) && zip.GetEntry(path) != null)
             {
                 chapters.Add(new(path, labels.GetValueOrDefault(path) ?? $"第 {chapters.Count + 1} 节"));
             }
+            else
+            {
+                missingSpineEntries++;
+            }
+        }
+        if (requireCompleteSpine && (spineEntries == 0 || missingSpineEntries > 0))
+        {
+            throw new InvalidDataException("EPUB 书脊包含缺失或不支持的章节，未导入不完整文件。");
         }
         if (chapters.Count == 0)
         {
@@ -85,7 +106,7 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
         }
         string Meta(string name) => opf.Descendants().FirstOrDefault(e => e.Name.LocalName == name)?.Value.Trim() ?? "";
         BitmapSource? cover = null;
-        if (coverPath != null)
+        if (readCover && coverPath != null)
         {
             try
             {
@@ -205,16 +226,7 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
             memory.Position = 0;
             using var text = new StreamReader(memory, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             string source = text.ReadToEnd();
-            string normalized = NamedEntity().Replace(source, static match =>
-            {
-                string literal = match.Value;
-                if (literal is "&amp;" or "&apos;" or "&quot;" or "&lt;" or "&gt;")
-                {
-                    return literal;
-                }
-                string value = WebUtility.HtmlDecode(literal);
-                return value == literal ? literal : string.Concat(value.EnumerateRunes().Select(r => $"&#x{r.Value:X};"));
-            });
+            string normalized = NormalizeNamedEntities(source);
             if (source == normalized)
             {
                 throw;
@@ -225,6 +237,31 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
         }
     }
 
+    /// <summary>验证原版 EPUB 当前书脊的所有章节和内嵌位图，不将内容或插画解包到磁盘。</summary>
+    /// <remarks>须配合严格书脊检查。不推断源站发布了多少卷，也不把仅 OPF 封面当作正文插画。</remarks>
+    internal void ValidateCompleteIllustrated(CancellationToken token)
+    {
+        if (FilePath is null)
+        {
+            throw new InvalidDataException("只可验证本地 EPUB 文件。");
+        }
+        using var stream = File.OpenRead(FilePath);
+        using var zip = OpenArchive(stream);
+        bool hasText = false;
+        bool hasIllustration = false;
+        foreach (ChapterRef chapter in Chapters)
+        {
+            token.ThrowIfCancellationRequested();
+            var page = ReadChapter(zip, chapter, token, strict: true);
+            hasText |= page.Blocks.Any(block => block.Image is null && !string.IsNullOrWhiteSpace(block.Text));
+            hasIllustration |= page.Blocks.Any(block => block.Image is not null);
+        }
+        if (!hasText || !hasIllustration)
+        {
+            throw new InvalidDataException("EPUB 需同时包含可读正文和内嵌插画，未导入仅封面或空白文件。");
+        }
+    }
+
     /// <summary>按需读取一章；保留正文、段落和本地位图顺序，过滤脚本、样式和外链。</summary>
     internal ChapterPage ReadChapter(int index, CancellationToken token)
     {
@@ -232,9 +269,13 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
         {
             return Sample(index);
         }
-        var chapter = Chapters[index];
         using var stream = File.OpenRead(FilePath);
         using var zip = OpenArchive(stream);
+        return ReadChapter(zip, Chapters[index], token, strict: false);
+    }
+
+    private static ChapterPage ReadChapter(ZipArchive zip, ChapterRef chapter, CancellationToken token, bool strict)
+    {
         var doc = ReadXml(zip.GetEntry(chapter.Entry), token);
         var body = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "body") ?? doc.Root;
         var heading = body?.Descendants().FirstOrDefault(e => e.Name.LocalName is "h1" or "h2");
@@ -242,6 +283,7 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
         var blocks = new List<ReadingBlock>();
         var paragraph = new StringBuilder();
         int illustrations = 0;
+        long decodedPixels = 0;
         void Flush()
         {
             string line = Whitespace().Replace(paragraph.ToString(), " ").Trim();
@@ -275,21 +317,31 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
             if (name is "img" or "image")
             {
                 Flush();
-                string caption = (string?)element.Attribute("alt") ?? "章节插画";
+                string caption = (string?)element.Attribute("alt") is { Length: > 0 } alt ? alt : "章节插画";
                 string? href = element.Attributes().FirstOrDefault(a => a.Name.LocalName is "src" or "href")?.Value;
                 var path = Resolve(chapter.Entry, href);
-                if (path != null && illustrations++ < 10)
+                if (path is not null && illustrations++ < 120 && decodedPixels < 36_000_000)
                 {
                     try
                     {
                         using var image = new MemoryStream(ReadBytes(zip.GetEntry(path), maxImage, token));
-                        blocks.Add(new(caption, LocalShelf.Decode(image, 1500)));
+                        var bitmap = LocalShelf.Decode(image, 1500);
+                        decodedPixels += (long)bitmap.PixelWidth * bitmap.PixelHeight;
+                        blocks.Add(new(caption, bitmap));
                         return;
                     }
                     catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
                     {
-                        // 加密、损坏和不支持的单张插图不妨碍阅读其余正文。
+                        if (strict)
+                        {
+                            throw new InvalidDataException($"「{title}」有缺失、损坏或不支持的插画，未导入。", ex);
+                        }
+                        // 本地书在单张插画不可读时仍保留其余正文。
                     }
+                }
+                else if (strict)
+                {
+                    throw new InvalidDataException($"「{title}」包含外链插画或插画超出阅读范围，未导入。");
                 }
                 blocks.Add(new($"〔{caption} · 未载入〕"));
                 return;
@@ -343,6 +395,17 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
         }
         return new(sampleTitles[index], blocks);
     }
+
+    private static string NormalizeNamedEntities(string source) => NamedEntity().Replace(source, static match =>
+    {
+        string literal = match.Value;
+        if (literal is "&amp;" or "&apos;" or "&quot;" or "&lt;" or "&gt;")
+        {
+            return literal;
+        }
+        string value = WebUtility.HtmlDecode(literal);
+        return value == literal ? literal : string.Concat(value.EnumerateRunes().Select(r => $"&#x{r.Value:X};"));
+    });
 
     [GeneratedRegex(@"&[A-Za-z][A-Za-z0-9]{1,30};", RegexOptions.CultureInvariant)]
     private static partial Regex NamedEntity();

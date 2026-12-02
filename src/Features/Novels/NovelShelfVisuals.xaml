@@ -1,0 +1,81 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The shelf is placed over the dedicated shaded illustration in both window themes. -->
+  <SolidColorBrush x:Key="NovelInk" Color="#FFF7FAFF"/>
+  <SolidColorBrush x:Key="NovelByline" Color="#E6DCE6FB"/>
+  <SolidColorBrush x:Key="NovelRim" Color="#4CBECCFF"/>
+  <LinearGradientBrush x:Key="NovelGlass" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#B3465477" Offset="0"/>
+    <GradientStop Color="#B32C3452" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="NovelToolGlass" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#CA3C4669" Offset="0"/>
+    <GradientStop Color="#D2252D49" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="NovelFallback" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#E7475B91" Offset="0"/>
+    <GradientStop Color="#EC27335D" Offset="0.6"/>
+    <GradientStop Color="#E238436D" Offset="1"/>
+  </LinearGradientBrush>
+  <Style x:Key="NovelGlassButton" TargetType="Button">
+    <Setter Property="Foreground" Value="{StaticResource NovelInk}"/>
+    <Setter Property="Background" Value="{StaticResource NovelToolGlass}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource NovelRim}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="14,7"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template"><Setter.Value>
+      <ControlTemplate TargetType="Button">
+        <Border x:Name="Plate" CornerRadius="12" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Plate" Property="Background" Value="#E14A618B"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Plate" Property="BorderBrush" Value="#A6DCFF"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Plate" Property="Background" Value="#E3375187"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value></Setter>
+  </Style>
+  <DataTemplate x:Key="NovelJacket">
+    <Grid>
+      <Border x:Name="Missing" CornerRadius="10" Background="{StaticResource NovelFallback}" Visibility="Collapsed"
+              BorderBrush="#6682ACF6" BorderThickness="1">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Path Width="45" Height="39" Stretch="Uniform" Data="M2,4 Q7,1 12,4 Q17,1 22,4 L22,19 Q17,16 12,19 Q7,16 2,19 Z M12,4 L12,19 M17,6 L19,5.7 L19,8.4 L17,8.8 Z"
+                Stroke="#70C6FF" StrokeThickness="1.7" StrokeLineJoin="Round" Fill="#303F83F5">
+            <Path.Effect><DropShadowEffect Color="#377DFF" ShadowDepth="0" BlurRadius="16" Opacity="0.95"/></Path.Effect>
+          </Path>
+          <TextBlock Text="{Binding Initial}" Margin="0,10,0,0" HorizontalAlignment="Center" Foreground="White"
+                     FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontWeight="SemiBold" FontSize="19"/>
+        </StackPanel>
+      </Border>
+      <Border x:Name="Art" CornerRadius="10" BorderBrush="#67C4D4FF" BorderThickness="1" RenderOptions.BitmapScalingMode="HighQuality">
+        <Border.Background><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill"/></Border.Background>
+      </Border>
+    </Grid>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding Cover}" Value="{x:Null}">
+        <Setter TargetName="Art" Property="Visibility" Value="Collapsed"/>
+        <Setter TargetName="Missing" Property="Visibility" Value="Visible"/>
+      </DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+  <Style x:Key="NovelSectionHeading" TargetType="ContentControl">
+    <Setter Property="Foreground" Value="{StaticResource NovelInk}"/>
+    <Setter Property="FontFamily" Value="pack://application:,,,/Assets/Fonts/#Noto Serif SC"/>
+    <Setter Property="FontSize" Value="23"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Template"><Setter.Value>
+      <ControlTemplate TargetType="ContentControl">
+        <DockPanel LastChildFill="True">
+          <Border DockPanel.Dock="Left" Width="4" Height="23" Background="#58ADFF" CornerRadius="2" VerticalAlignment="Center" Margin="0,0,10,0">
+            <Border.Effect><DropShadowEffect Color="#528DFD" BlurRadius="8" ShadowDepth="0"/></Border.Effect>
+          </Border>
+          <ContentPresenter VerticalAlignment="Center"/>
+        </DockPanel>
+      </ControlTemplate>
+    </Setter.Value></Setter>
+  </Style>
+</ResourceDictionary>

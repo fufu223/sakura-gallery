@@ -40,6 +40,9 @@ public partial class AtelierLightbox : UserControl
     /// <summary>当用户在右侧信息面板点击标签时触发。</summary>
     public event EventHandler<string>? TagRequested;
 
+    /// <summary>请求外壳将当前原图记为文库壁纸。返回 false 表示仅在本次会话生效。</summary>
+    internal event Func<string, bool>? NovelWallpaperRequested;
+
     /// <summary>当前页首次成功显示预览或高清位图时，在界面线程通知外壳更新柔焦背景。</summary>
     internal event Action<BitmapSource>? PreviewChanged;
 
@@ -148,6 +151,9 @@ public partial class AtelierLightbox : UserControl
         InfoScroller.ScrollToTop();
         HeaderCounter.Text = $"{index + 1} / {list.Count}";
         Filmstrip.SelectIndex(index);
+        NovelWallpaperButton.IsEnabled = false;
+        NovelWallpaperButton.Content = string.Equals(store?.NovelWallpaperPath, piece.FilePath, StringComparison.OrdinalIgnoreCase)
+            ? "已设为文库壁纸" : "设为文库壁纸";
         FillInfo(piece, chapter);
         UpdateButtonStates();
 
@@ -174,6 +180,7 @@ public partial class AtelierLightbox : UserControl
         {
             token.ThrowIfCancellationRequested();
             Display(await AtelierThumbs.FullAsync(piece, 3200, token));
+            NovelWallpaperButton.IsEnabled = true;
         }
         catch (OperationCanceledException)
         {
@@ -381,6 +388,22 @@ public partial class AtelierLightbox : UserControl
             Close();
             TagRequested?.Invoke(this, tag);
         }
+    }
+
+    private void SetNovelWallpaperClick(object sender, RoutedEventArgs e)
+    {
+        if (list.Count == 0 || NovelWallpaperRequested is null)
+        {
+            return;
+        }
+        string path = list[index].FilePath;
+        if (!File.Exists(path))
+        {
+            NovelWallpaperButton.Content = "原图已失效";
+            NovelWallpaperButton.IsEnabled = false;
+            return;
+        }
+        NovelWallpaperButton.Content = NovelWallpaperRequested(path) ? "已设为文库壁纸" : "已应用，本次会话有效";
     }
 
     private void RevealClick(object sender, RoutedEventArgs e)

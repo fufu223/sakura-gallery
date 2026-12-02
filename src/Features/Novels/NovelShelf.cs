@@ -9,7 +9,32 @@ namespace PrismShelf.Features.Novels;
 /// <param name="Meta">作者与章数的组合说明。</param>
 /// <param name="Initial">无封面卡片的占位字。</param>
 /// <param name="Cover">已冻结的封面位图，可为空。</param>
-public sealed record NovelShelfEntry(string File, string Title, string Meta, string Initial, BitmapSource? Cover);
+public sealed record NovelShelfEntry(string File, string Title, string Meta, string Initial, BitmapSource? Cover)
+{
+    /// <summary>卡片底部的阅读状态。</summary>
+    public string StateLabel { get; init; } = "开始阅读";
+
+    /// <summary>书脊的实际章节数，读取失败时为零。</summary>
+    public int ChapterCount { get; init; }
+
+    /// <summary>根据当前章及章内位置计算的整书进度，范围为 0 到 1。</summary>
+    public double ReadFraction { get; init; }
+
+    /// <summary>最近阅读条上的徽标，标识该书是否为最新记录。</summary>
+    public string RecentBadge { get; init; } = "最近阅读";
+
+    /// <summary>在书海和珍藏中显示同一个收藏编辑入口。</summary>
+    public bool Favorite { get; init; }
+
+    /// <summary>收藏所属的用户分组，空字符串对应未分组。</summary>
+    public string Group { get; init; } = "";
+
+    /// <summary>标记珍藏墙的大封面布局。</summary>
+    public bool OnFavoriteWall { get; init; }
+
+    /// <summary>卡片的可访问标识，沿用原书架入口。</summary>
+    public string BookAutomationId => OnFavoriteWall ? "AtelierNovelFavoriteBook" : "AtelierNovelBook";
+}
 
 /// <summary>扫描 EPUB 书架目录，供文库页与艺术室共用。调用方负责在后台线程执行。</summary>
 public static class NovelShelf
@@ -39,7 +64,10 @@ public static class NovelShelf
                 var book = Reading.EpubBook.Open(new Reading.ShelfFile(path, fallback), token);
                 string title = string.IsNullOrWhiteSpace(book.Title) ? fallback : book.Title;
                 string author = string.IsNullOrWhiteSpace(book.Author) ? "佚名" : book.Author;
-                items.Add(new NovelShelfEntry(path, title, $"{author} · {book.Chapters.Count} 章", First(title), book.Cover));
+                items.Add(new NovelShelfEntry(path, title, $"{author} · {book.Chapters.Count} 章", First(title), book.Cover)
+                {
+                    ChapterCount = book.Chapters.Count
+                });
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
             {

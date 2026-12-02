@@ -18,7 +18,7 @@
     {"id":"CMP-014", "name":"文库阅读与原声伴读", "paths":["src/Features/Reading/"]},
     {"id":"CMP-015", "name":"作品版本关联", "paths":["src/Features/Series/"]},
     {"id":"CMP-016", "name":"画集艺术室原型", "paths":["src/Features/Atelier/"]},
-    {"id":"CMP-017", "name":"轻小说书架、EPUB 导入与艺术室阅读器", "paths":["src/Features/Novels/"]},
+    {"id":"CMP-017", "name":"轻小说书架、原版 EPUB 导入与艺术室阅读器", "paths":["src/Features/Novels/"]},
     {"id":"DOC-001", "name":"用户指南", "paths":["README.md"]},
     {"id":"DOC-002", "name":"治理入口与分包登记", "paths":["AGENTS.md",".agent/knowledge.md",".agent/components.md",".agent/coding.md",".agent/delivery.md",".agent/packages.md",".agent/packages.json"]},
     {"id":"DOC-003", "name":"业务索引与验收规则", "paths":[".agent/BUSINESS.md"]},

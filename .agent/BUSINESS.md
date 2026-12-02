@@ -17,7 +17,7 @@
 | [BIZ-STUDIO-GALLERY](#biz-studio-gallery) | 画片、收藏、手记、原像素、翻图与回原章 |
 | [BIZ-STUDIO-READING](#biz-studio-reading) | EPUB、原声、伴读、歌词和音频焦点 |
 | [BIZ-STUDIO-SERIES](#biz-studio-series) | 作品关联、版本候选、手动改绑与撤销 |
-| [BIZ-ATELIER-NOVELS](#biz-atelier-novels) | 艺术室、轻小说文库、EPUB 书架、抓取、内置阅读、续读 |
+| [BIZ-ATELIER-NOVELS](#biz-atelier-novels) | 艺术室、轻小说文库、书海、珍藏分组、EPUB 导入、虚拟化阅读、续读 |
 | [BIZ-LAUNCH](#biz-launch) | 默认入口、构建、发布、启动参数、兼容模式 |
 
 ## BIZ-LAUNCH
@@ -31,10 +31,13 @@
 
 **画集艺术室的轻小说文库**
 
-- `--atelier` 左侧「文库」打开独立书架。选择本地 EPUB 目录后扫描其顶层，展示封面、书名、作者和章数。单本读取失败时保留带提示的书卡。[窗口](../src/Features/Atelier/AtelierWindow.xaml.cs) · [书架](../src/Features/Novels/NovelShelf.cs)
-- 点书卡在同一窗口打开内置阅读器。目录与前后章按钮切换正文并显示内嵌插画，返回可继续浏览书架，晴空和星夜使用艺术室现有外观。进度按 EPUB 完整路径保存最后成功载入的章节，书架目录和进度均保存在本机 `atelier.json`，可用 `PRISMSHELF_DATA` 隔离。[阅读器](../src/Features/Novels/NovelReaderView.xaml) · [本地设置](../src/Features/Atelier/AtelierStore.cs)
-- 粘贴カクヨム作品地址或青空文库正文页地址可抓取公开正文并将新 EPUB 写入所选书架目录。提交完整文件前可取消，同名书自动加序号，现有 EPUB 保持原样。[导入](../src/Features/Novels/NovelImport.cs) · [来源](../src/Features/Novels/NovelSources.cs)
-- 验收：从艺术室入口打开两册本地 EPUB，切章、切换双外观、返回书架和画集，重启验证续读。可用 `-NovelOnly -NovelBooks` 执行专项桌面回归。[验证脚本](../verify/verify-atelier.ps1)
+- 「文库」内的「书海」合并托管目录与自选目录顶层的 EPUB，可按书名、作者筛选。最近阅读取最多 12 本已读过的书，切换封面即展开续读卡。旧进度缺少时间时排在有时间的记录之后。自选目录只读，单本异常独立处理。[窗口](../src/Features/Atelier/AtelierWindow.xaml.cs) · [最近阅读](../src/Features/Novels/NovelRecentStrip.xaml)
+- 书架在全窗壁纸上使用渐进虚化。画集作品详情可将原图设为文库壁纸，书架铃铛可切换默认图或历史图。当前选择随设置保存，源文件失效时回到默认图。[文库壁纸](../src/Features/Atelier/AtelierWindow.NovelWallpaper.cs)
+- 「珍藏」按用户命名的分组排列大封面。书卡星标可收藏、改组或移除，留空归入「未分组」。分组、成员和最近阅读时间按 EPUB 路径持久化于 `atelier.json`。[本地设置](../src/Features/Atelier/AtelierStore.cs)
+- 支持复制本地 EPUB，或从轻之国度单本书籍页的公开同站 `.epub` 链接导入。只收原档，不爬阅读页、不跟踪外站或解锁资源，不保存账号、用户、评论；线上文件须通过书脊及正文、内嵌位图检查。站点当前公开抽查未找到合格直链。兼容既有カクヨム及青空文库文本转换入口。[原档导入](../src/Features/Novels/NativeNovelImport.cs) · [文本导入](../src/Features/Novels/NovelImport.cs)
+- 新导入集中存放在 `%LOCALAPPDATA%\PrismShelf\novels\epub`（可用 `PRISMSHELF_DATA` 隔离）。原档按 SHA-256 去重；失败或取消不发布半成品。阅读器支持目录、左右键切章、插画放大、专注、字号和行距、晴空与星夜。`atelier.json` 按文件路径保存章节、正文块位置及滚动比例，兼容旧版章号和比例记录。[阅读器](../src/Features/Novels/NovelReaderView.xaml) · [本地设置](../src/Features/Atelier/AtelierStore.cs)
+- 阅读时按当前书脊条目流式解析，首屏先展示。长段落分块，正文缓存随章释放，视口复用控件并按需载入插画。当前章节的 XHTML 上限为 32 MiB。[章节缓存](../src/Features/Reading/EpubReaderChapter.cs) · [阅读器](../src/Features/Novels/NovelReaderView.xaml.cs)
+- `-NovelOnly -NovelBooks <目录>` 验证筛选、收藏分组、切章、双外观和重启续读。`-NovelOnly -NovelStress` 自动生成大章节，核验首屏控件数量、末段可达及恢复、原 EPUB 内容完整。[桌面验收](../verify/verify-atelier.ps1)
 
 ## BIZ-STUDIO-HOME
 

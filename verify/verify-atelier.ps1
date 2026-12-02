@@ -9,7 +9,9 @@
 .PARAMETER NovelImportUrl
 在文库回归中从该作品页在线导入一本 EPUB。
 .PARAMETER NovelOnly
-只运行文库回归，需要指定 NovelBooks。
+只运行文库回归，可指定 NovelBooks 测试已有 EPUB，或使用 NovelStress 自动生成大章节。
+.PARAMETER NovelStress
+在隔离目录创建长章节和插画样书，验证虚拟化、章末定位和续读。
 #>
 [CmdletBinding(DefaultParameterSetName = 'Gallery')]
 param(
@@ -19,6 +21,9 @@ param(
     [string] $NovelBooks,
     [Parameter(ParameterSetName = 'Novels')]
     [string] $NovelImportUrl,
+    [Parameter(ParameterSetName = 'Stress', Mandatory)]
+    [switch] $NovelStress,
+    [Parameter(ParameterSetName = 'Stress', Mandatory)]
     [Parameter(ParameterSetName = 'Novels', Mandatory)]
     [switch] $NovelOnly
 )
@@ -27,10 +32,10 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $repoRoot 'dist\atelier\映集.exe'
 if (-not [IO.File]::Exists($exe)) { throw "找不到发布程序 $exe，请先执行 scripts/gallery.ps1 -Build。" }
-if ($NovelOnly) {
+if ($NovelBooks) {
     if (-not (Test-Path -LiteralPath $NovelBooks -PathType Container)) { throw "找不到 EPUB 目录：$NovelBooks" }
     $NovelBooks = (Get-Item -LiteralPath $NovelBooks).FullName
-} else {
+} elseif (-not $NovelOnly) {
     if (-not (Test-Path -LiteralPath $Dataset -PathType Container)) { throw "找不到测试图库目录：$Dataset" }
     $Dataset = (Get-Item -LiteralPath $Dataset).FullName
 }
@@ -152,8 +157,42 @@ function Wait-Chapter($Proc, $Win, [int]$Chapter) {
     } "正文和进度已保存（第 $Chapter 章）"
 }
 
+# Build deterministic EPUBs with a long first chapter and an illustrated second chapter.
+function New-StressBooks {
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $folder = (New-Item -ItemType Directory -Path (Join-Path $runRoot 'stress-source')).FullName
+    $longText = [Text.StringBuilder]::new('<p>首屏标记</p>')
+    for ($n = 1; $n -le 6500; $n++) {
+        $null = $longText.Append("<p>第 $n 段。雨停的时候，读者翻开了下一页。</p>")
+        if ($n % 300 -eq 0) { $null = $longText.Append('<img src="art.jpg" alt="章间插画"/>') }
+    }
+    $null = $longText.Append('<p>').Append(('这是一段连续的正文。' * 160000)).Append('</p><p>长章末尾标记</p>')
+    foreach ($title in 'A 长章样书', 'B 短篇样书') {
+        $zip = [IO.Compression.ZipFile]::Open((Join-Path $folder "$title.epub"), [IO.Compression.ZipArchiveMode]::Create)
+        try {
+            $first = if ($title.StartsWith('A')) { $longText.ToString() } else { '<p>短篇正文</p>' }
+            $entries = [ordered]@{
+                'mimetype' = 'application/epub+zip'
+                'META-INF/container.xml' = '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
+                'book.opf' = "<package xmlns='http://www.idpf.org/2007/opf' version='3.0' unique-identifier='id'><metadata xmlns:dc='http://purl.org/dc/elements/1.1/'><dc:identifier id='id'>$title</dc:identifier><dc:title>$title</dc:title><dc:language>zh</dc:language></metadata><manifest><item id='c1' href='1.xhtml' media-type='application/xhtml+xml'/><item id='c2' href='2.xhtml' media-type='application/xhtml+xml'/><item id='img' href='art.jpg' properties='cover-image' media-type='image/jpeg'/></manifest><spine><itemref idref='c1'/><itemref idref='c2'/></spine></package>"
+                '1.xhtml' = "<html xmlns='http://www.w3.org/1999/xhtml'><head><title>雨停之前</title></head><body><h1>雨停之前</h1>$first</body></html>"
+                '2.xhtml' = "<html xmlns='http://www.w3.org/1999/xhtml'><head><title>放晴</title></head><body><h1>放晴</h1><img src='art.jpg' alt='清晨'/><p>第二章正文。</p></body></html>"
+            }
+            foreach ($key in $entries.Keys) {
+                $stream = $zip.CreateEntry($key, [IO.Compression.CompressionLevel]::NoCompression).Open()
+                try {
+                    $bytes = [Text.Encoding]::UTF8.GetBytes($entries[$key]); $stream.Write($bytes, 0, $bytes.Length)
+                } finally { $stream.Dispose() }
+            }
+            $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $repoRoot 'src\Assets\Frames\rain-1.jpg'), 'art.jpg')
+        } finally { $zip.Dispose() }
+    }
+    return $folder
+}
+
 function Test-NovelShelf {
-    $books = @(Get-ChildItem -LiteralPath $NovelBooks -File -Filter '*.epub')
+    $source = if ($NovelStress) { New-StressBooks } else { $NovelBooks }
+    $books = @(Get-ChildItem -LiteralPath $source -File -Filter '*.epub')
     if ($books.Count -ne 2) { throw '-NovelBooks 应包含两本 EPUB，其中至少一本有多章。' }
     $emptyGallery = Join-Path $runRoot 'empty-gallery'
     $shelf = Join-Path $runRoot 'epub'
@@ -165,7 +204,7 @@ function Test-NovelShelf {
         Invoke-Id $proc $win 'RailNovelBtn'
         $null = Wait-For $proc {
             $summary = Find-Id $win 'AtelierNovelSummary'
-            if ($summary -and $summary.Current.Name -eq '尚未设置 EPUB 目录') { $summary }
+            if ($summary -and $summary.Current.Name -eq '0 本 EPUB · 本地书架') { $summary }
         } '空配置文库入口'
     } finally { Stop-Atelier $proc }
 
@@ -183,30 +222,93 @@ function Test-NovelShelf {
         } '两本 EPUB 书卡'
         $captured.Add((Save-Shot $hwnd '11-novel-shelf-sky.png'))
         $titles = @($cards | ForEach-Object { $_.Current.Name })
+        $search = Find-Id $win 'AtelierNovelSearch'
+        $searchValue = $search.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+        $searchValue.SetValue('no-book-'+$runId)
+        $null = Wait-For $proc {
+            $summary = Find-Id $win 'AtelierNovelSummary'
+            if ($summary -and $summary.Current.Name -eq '找到 0 / 2 本') { $summary }
+        } '书名和作者筛选'
+        $searchValue.SetValue('')
+        Invoke-Id $proc $win 'AtelierNovelFavoriteEdit'
+        $group = Wait-For $proc { Find-Id $win 'AtelierNovelGroupInput' } '输入珍藏分组'
+        $group.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('想重读')
+        Invoke-Id $proc $win 'AtelierNovelFavoriteSave'
+        Invoke-Id $proc $win 'AtelierNovelFavorites'
+        $null = Wait-For $proc {
+            $heading = Find-Id $win 'AtelierNovelGroupTitle'
+            if ($heading -and $heading.Current.Name -eq '想重读') { Find-Id $win 'AtelierNovelFavoriteBook' }
+        } '珍藏分组及封面墙'
+        $captured.Add((Save-Shot $hwnd '14-novel-favorites.png'))
+        Invoke-Id $proc $win 'AtelierNovelSea'
         $multiTitle = $null
-        foreach ($title in $titles) {
-            $name = [Windows.Automation.PropertyCondition]::new($automation::NameProperty, $title)
-            $query = [Windows.Automation.AndCondition]::new($cardId, $name)
-            $card = Wait-For $proc { $win.FindFirst($descendants, $query) } "书卡 $title"
-            $card.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-            Wait-Chapter $proc $win 1
-            $next = Find-Id $win 'AtelierNovelNext'
-            if ($next.Current.IsEnabled) {
-                $multiTitle = $title
-                Invoke-Id $proc $win 'AtelierNovelNext'
-                Wait-Chapter $proc $win 2
-                $captured.Add((Save-Shot $hwnd '12-novel-reading-sky.png'))
-                Invoke-Id $proc $win 'AtelierThemeToggle'
-                Start-Sleep -Milliseconds 350
-                $captured.Add((Save-Shot $hwnd '13-novel-reading-starlight.png'))
-            }
-            Invoke-Id $proc $win 'AtelierNovelBack'
+        $card = Wait-For $proc {
+            $items = $win.FindAll($descendants, $cardId)
+            if ($items.Count -ge 1) { $items[0] }
+        } '第一张书卡'
+        $title = $card.Current.Name
+        $openTimer = [Diagnostics.Stopwatch]::StartNew()
+        $card.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        if ($NovelStress) {
+            $null = Wait-For $proc { Find-Id $win 'AtelierNovelReaderText' } '长章首屏正文' 10
+            Write-Host "NOVEL_FIRST_VISIBLE_MS=$($openTimer.ElapsedMilliseconds)"
         }
+        Wait-Chapter $proc $win 1
+        if ($NovelStress) {
+            $textId = [Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty, 'AtelierNovelReaderText')
+            $body = Find-Id $win 'AtelierNovelReadingBody'
+            $realized = $body.FindAll($descendants, $textId).Count
+            if ($realized -le 0 -or $realized -ge 100) { throw "长章首屏正文控件数量异常：$realized" }
+            Write-Host "NOVEL_FIRST_REALIZED=$realized"
+            $scroller = Find-Id $win 'AtelierNovelReadingScroll'
+            if (-not $scroller) { $scroller = $body }
+            $scroll = $scroller.GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern)
+            $scroll.SetScrollPercent(-1, 100)
+            $lastText = [Windows.Automation.PropertyCondition]::new($automation::NameProperty, '长章末尾标记')
+            $null = Wait-For $proc {
+                $end = $body.FindFirst($descendants, $lastText)
+                if ($end -and -not $end.Current.IsOffscreen) { $end }
+            } '从虚拟化长章跳到最后一个段落'
+            Invoke-Id $proc $win 'AtelierNovelBack'
+            $null = Wait-For $proc { Find-Id $win 'AtelierNovelRecentOpen' } '离开长章后生成续读卡'
+            Invoke-Id $proc $win 'AtelierNovelRecentOpen'
+            Wait-Chapter $proc $win 1
+            $null = Wait-For $proc {
+                $end = $win.FindFirst($descendants, $lastText)
+                if ($end -and -not $end.Current.IsOffscreen) { $end }
+            } '重新打开恢复到长章末段'
+            Write-Host 'NOVEL_VIRTUAL_RESTORE=PASS'
+        }
+        $next = Find-Id $win 'AtelierNovelNext'
+        if ($next.Current.IsEnabled) {
+            $multiTitle = $title
+            Invoke-Id $proc $win 'AtelierNovelNext'
+            Wait-Chapter $proc $win 2
+            Invoke-Id $proc $win 'AtelierNovelFocusMode'
+            Invoke-Id $proc $win 'AtelierNovelSettings'
+            $size = Wait-For $proc { Find-Id $win 'AtelierNovelFontSize' } '字号滑块'
+            $size.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(22)
+            Invoke-Id $proc $win 'AtelierNovelSettings'
+            Invoke-Id $proc $win 'AtelierNovelIndex'
+            $null = Wait-For $proc { Find-Id $win 'AtelierNovelChapters' } '重新显示章节目录'
+            $zoom = Find-Id $win 'AtelierNovelZoom'
+            if ($zoom) {
+                Invoke-Id $proc $win 'AtelierNovelZoom'
+                Invoke-Id $proc $win 'AtelierNovelCloseZoom'
+                Write-Host 'NOVEL_ILLUSTRATION=PASS'
+            }
+            $captured.Add((Save-Shot $hwnd '12-novel-reading-sky.png'))
+            Invoke-Id $proc $win 'AtelierThemeToggle'
+            Start-Sleep -Milliseconds 350
+            $captured.Add((Save-Shot $hwnd '13-novel-reading-starlight.png'))
+        }
+        Invoke-Id $proc $win 'AtelierNovelBack'
         if (-not $multiTitle) { throw '样本没有可切换章节的 EPUB。' }
         Invoke-Id $proc $win 'RailGalleryBtn'
         $null = Wait-For $proc { Find-Id $win 'AtelierPickFolder' } '返回画集空态'
         Invoke-Id $proc $win 'RailNovelBtn'
-        $null = Wait-For $proc { Find-Id $win 'AtelierNovelBook' } '再次进入书架'
+        $null = Wait-For $proc { Find-Id $win 'AtelierNovelRecentOpen' } '再次进入书架并显示续读入口'
+        $captured.Add((Save-Shot $hwnd '15-novel-recent-starlight.png'))
     } finally { Stop-Atelier $proc }
 
     $proc, $win, $hwnd = Start-Atelier $argsList $profileRoot
@@ -217,23 +319,43 @@ function Test-NovelShelf {
         $card = Wait-For $proc { $win.FindFirst($descendants, $query) } '重启恢复文库目录'
         $card.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         Wait-Chapter $proc $win 2
+        Invoke-Id $proc $win 'AtelierNovelSettings'
+        $size = Wait-For $proc { Find-Id $win 'AtelierNovelFontSize' } '重启恢复字号设置'
+        if ($size.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value -ne 22) { throw '字号未持久化。' }
+        Invoke-Id $proc $win 'AtelierNovelSettings'
         Invoke-Id $proc $win 'AtelierNovelPrevious'
         Wait-Chapter $proc $win 1
         Invoke-Id $proc $win 'AtelierNovelBack'
+        Invoke-Id $proc $win 'AtelierNovelFavorites'
+        $null = Wait-For $proc {
+            $heading = Find-Id $win 'AtelierNovelGroupTitle'
+            if ($heading -and $heading.Current.Name -eq '想重读') { $heading }
+        } '重启保留珍藏及分组'
+        Invoke-Id $proc $win 'AtelierNovelFavoriteEdit'
+        Invoke-Id $proc $win 'AtelierNovelFavoriteRemove'
+        $null = Wait-For $proc {
+            $summary = Find-Id $win 'AtelierNovelSummary'
+            if ($summary -and $summary.Current.Name -eq '珍藏 0 本') { $summary }
+        } '移出珍藏后清空封面墙'
+        Invoke-Id $proc $win 'AtelierNovelSea'
         if ($NovelImportUrl) {
+            Invoke-Id $proc $win 'AtelierNovelImportTools'
             $address = Wait-For $proc { Find-Id $win 'AtelierNovelAddress' } '作品页地址输入框'
             $address.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($NovelImportUrl)
             Invoke-Id $proc $win 'AtelierNovelFetch'
             $null = Wait-For $proc {
                 $progress = Find-Id $win 'AtelierNovelProgress'
-                if ($progress.Current.Name -like '抓取失败：*') { throw $progress.Current.Name }
+                if ($progress.Current.Name -like '导入失败：*') { throw $progress.Current.Name }
                 if ($progress.Current.Name -like '已收入书架：*') { $progress }
             } '在线作品导入 EPUB' 180
-            if (@(Get-ChildItem -LiteralPath $shelf -File -Filter '*.epub').Count -ne 3) { throw '未生成第三本 EPUB。' }
+            $managed = Join-Path $profileRoot 'novels\epub'
+            if (@(Get-ChildItem -LiteralPath $managed -File -Filter '*.epub').Count -ne 1) { throw '托管目录未生成 EPUB。' }
         }
     } finally { Stop-Atelier $proc }
     $after = @(Get-ChildItem -LiteralPath $shelf -File -Filter '*.epub' | Get-FileHash | ForEach-Object Hash)
     if (@($before | Where-Object { $_ -notin $after }).Count -gt 0) { throw '已有 EPUB 内容发生变化。' }
+    $managed = Join-Path $profileRoot 'novels\epub'
+    if (-not (Test-Path -LiteralPath $managed -PathType Container)) { throw '托管 EPUB 目录未创建。' }
     Write-Host 'NOVELS=PASS'
 }
 

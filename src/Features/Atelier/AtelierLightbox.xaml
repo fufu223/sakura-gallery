@@ -155,6 +155,8 @@
         CornerRadius="16" Background="{DynamicResource DetailCardBg}" BorderBrush="{DynamicResource CardGlassBorder}"
         BorderThickness="1" Padding="16">
         <DockPanel>
+          <Button x:Name="NovelWallpaperButton" DockPanel.Dock="Bottom" Margin="0,6,0,0" Content="设为文库壁纸"
+            AutomationProperties.AutomationId="AtelierLightboxSetNovelWallpaper" Style="{StaticResource GlassButton}" Click="SetNovelWallpaperClick"/>
           <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*"/>
