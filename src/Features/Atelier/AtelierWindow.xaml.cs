@@ -34,6 +34,7 @@ public partial class AtelierWindow : Window
 
     private readonly AtelierStore store;
     private readonly DispatcherTimer resizeTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private readonly DispatcherTimer novelProgressTimer = new() { Interval = TimeSpan.FromSeconds(3.5) };
     private readonly bool cliOverride;
     private readonly Random rng = new();
 
@@ -60,6 +61,8 @@ public partial class AtelierWindow : Window
     private bool novelLoaded;
     private bool novelScanning;
     private bool showingNovelFavorites;
+    private bool novelTableView;
+    private string activeNovelFavGroup = "全部珍藏";
     private NovelShelfEntry? editingNovel;
     private Button? novelFavoriteReturnButton;
     private IReadOnlyList<NovelShelfEntry> novelEntries = [];
@@ -111,6 +114,11 @@ public partial class AtelierWindow : Window
             resizeTimer.Stop();
             RebuildActiveRoute(preserveScroll: true);
         };
+        novelProgressTimer.Tick += (_, _) =>
+        {
+            novelProgressTimer.Stop();
+            NovelProgressCapsule.Visibility = Visibility.Collapsed;
+        };
 
         AddHandler(AtelierEvents.OpenEvent, new EventHandler<AtelierEventArgs>(OnPieceOpen));
         AddHandler(AtelierEvents.FavoriteEvent, new EventHandler<AtelierEventArgs>(OnPieceFavorite));
@@ -124,6 +132,7 @@ public partial class AtelierWindow : Window
         StateChanged += (_, _) => UpdateWindowCornerClip();
         SizeChanged += (_, _) =>
         {
+            UpdateCompactChrome();
             if (IsLoaded && fullCollection.Chapters.Count > 0)
             {
                 resizeTimer.Stop();
@@ -133,6 +142,7 @@ public partial class AtelierWindow : Window
         Loaded += async (_, _) =>
         {
             UpdateWindowCornerClip();
+            UpdateCompactChrome();
             UpdateDrawerControls();
             await LoadDirectoryAsync(currentDirectory);
         };
@@ -146,7 +156,6 @@ public partial class AtelierWindow : Window
 
     private void InitVectorChrome()
     {
-        RailBrandIcon.Data = AtelierIcons.BrandEmblem;
         RailGalleryIcon.Data = AtelierIcons.NavExhibition;
         RailAnimeIcon.Data = AtelierIcons.NavAnime;
         RailNovelIcon.Data = AtelierIcons.NavNovel;
@@ -175,107 +184,120 @@ public partial class AtelierWindow : Window
         lightTheme = light;
         if (light)
         {
-            Resources["CanvasBg"] = Frozen(Color.FromRgb(0xEB, 0xF1, 0xFD));
-            Resources["RailBg"] = BuildHorizontalGradient(
-                Color.FromArgb(0xB8, 0xF8, 0xFB, 0xFF),
-                Color.FromArgb(0x94, 0xF0, 0xF6, 0xFF));
-            Resources["RailBorderBrush"] = Frozen(Color.FromArgb(0x98, 0xFF, 0xFF, 0xFF));
-            Resources["WindowRimBrush"] = Frozen(Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF));
-            Resources["CardBg"] = Frozen(Color.FromArgb(0xD8, 0xFF, 0xFF, 0xFF));
-            Resources["CardSoftBg"] = Frozen(Color.FromArgb(0xBF, 0xE6, 0xF0, 0xFC));
-            Resources["CardGlassBorder"] = Frozen(Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF));
-            Resources["Hairline"] = Frozen(Color.FromArgb(0xA6, 0xD4, 0xE4, 0xF7));
-            Resources["InkPrimary"] = Frozen(Color.FromRgb(0x1A, 0x29, 0x40));
-            Resources["InkSecondary"] = Frozen(Color.FromRgb(0x44, 0x59, 0x78));
-            Resources["InkMuted"] = Frozen(Color.FromRgb(0x6F, 0x84, 0xA3));
-            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
-            Resources["PillStripBg"] = Frozen(Color.FromArgb(0x99, 0xEB, 0xF2, 0xFC));
-            Resources["InputBg"] = Frozen(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF));
-            Resources["DrawerBg"] = Frozen(Color.FromArgb(0xEE, 0xFC, 0xFF, 0xFF));
-            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x2F, 0x74, 0xF5));
-            Resources["BrandSky"] = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
-            Resources["BrandTint"] = Frozen(Color.FromArgb(0xA6, 0xE6, 0xF0, 0xFF));
-            Resources["HeaderBg"] = Frozen(Color.FromArgb(0x18, 0xF4, 0xF8, 0xFF));
-            Resources["HeaderScrolledBg"] = Frozen(Color.FromArgb(0xE6, 0xF2, 0xF6, 0xFF));
-            Resources["HeaderBorderBrush"] = Frozen(Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF));
-            Resources["NavDockBg"] = Frozen(Color.FromArgb(0xB4, 0xFF, 0xFF, 0xFF));
-            Resources["NavActiveBg"] = Frozen(Color.FromArgb(0xFA, 0xFF, 0xFF, 0xFF));
-            Resources["NavActiveBorder"] = Frozen(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
-            Resources["SearchBg"] = Frozen(Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF));
-            Resources["SearchFocusBg"] = Frozen(Color.FromArgb(0xF2, 0xFF, 0xFF, 0xFF));
-            Resources["KeycapBg"] = Frozen(Color.FromArgb(0x88, 0xDC, 0xE7, 0xFA));
-            Resources["DropdownBg"] = Frozen(Color.FromArgb(0xF6, 0xFC, 0xFF, 0xFF));
-            Resources["HeaderShadowStartColor"] = Color.FromArgb(0x1E, 0x1E, 0x2D, 0x42);
-            Resources["HeaderShadowMidColor"] = Color.FromArgb(0x08, 0x1E, 0x2D, 0x42);
-            Resources["RailShadowStartColor"] = Color.FromArgb(0x24, 0x1D, 0x31, 0x5C);
-            Resources["RailShadowMidColor"] = Color.FromArgb(0x0B, 0x1D, 0x31, 0x5C);
-            Resources["TopMistStartColor"] = Color.FromArgb(0xDB, 0xEB, 0xF1, 0xFF);
-            Resources["TopMistMidColor"] = Color.FromArgb(0x74, 0xEB, 0xF1, 0xFF);
-            Resources["BottomMistStartColor"] = Color.FromArgb(0xE6, 0xE0, 0xEA, 0xFA);
-            Resources["BottomMistMidColor"] = Color.FromArgb(0x68, 0xE3, 0xEC, 0xFA);
-            Resources["AmbientVeilBrush"] = BuildGradient(
-                Color.FromArgb(0x8C, 0xEB, 0xF0, 0xFF),
-                Color.FromArgb(0x6C, 0xE0, 0xE8, 0xFC),
-                Color.FromArgb(0x80, 0xD6, 0xDC, 0xF8));
-            AmbientBlurLayer.Opacity = 0.86;
+            Resources["CanvasBg"] = Frozen(Color.FromRgb(0xF7, 0xF8, 0xFC));
+            Resources["CanvasDotBrush"] = BuildDotBrush(Color.FromArgb(0x14, 0x14, 0x19, 0x26), 18);
+            Resources["RailBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["RailBorderBrush"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["WindowRimBrush"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["CardBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0xEE, 0xF2, 0xFA));
+            Resources["CardGlassBorder"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["Hairline"] = Frozen(Color.FromRgb(0xD9, 0xDF, 0xEC));
+            Resources["CelBorderBrush"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["CelShadowBrush"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["InkPrimary"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["InkSecondary"] = Frozen(Color.FromRgb(0x36, 0x41, 0x58));
+            Resources["InkMuted"] = Frozen(Color.FromRgb(0x5B, 0x67, 0x80));
+            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x0F, 0x14, 0x19, 0x26));
+            Resources["PillStripBg"] = Frozen(Color.FromRgb(0xEE, 0xF2, 0xFA));
+            Resources["InputBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["DrawerBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x1C, 0x6B, 0xFF));
+            Resources["BrandSky"] = Frozen(Color.FromRgb(0x1C, 0x6B, 0xFF));
+            Resources["BrandTint"] = Frozen(Color.FromRgb(0xE7, 0xF0, 0xFF));
+            Resources["BrandInk"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["SakuraPink"] = Frozen(Color.FromRgb(0xFF, 0x3B, 0x7F));
+            Resources["SakuraSoft"] = Frozen(Color.FromRgb(0xFF, 0xE6, 0xEF));
+            Resources["CelYellow"] = Frozen(Color.FromRgb(0xFF, 0xC7, 0x2C));
+            Resources["CelYellowInk"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["IslandBg"] = Frozen(Color.FromArgb(0xE6, 0x0C, 0x14, 0x26));
+            Resources["IslandBorder"] = Frozen(Color.FromRgb(0x66, 0xB8, 0xFF));
+            Resources["IslandBarBg"] = Frozen(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            Resources["IslandBarFill"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
+            Resources["HeaderBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["HeaderScrolledBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["HeaderBorderBrush"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["NavDockBg"] = Frozen(Color.FromRgb(0xEE, 0xF2, 0xFA));
+            Resources["NavActiveBg"] = Frozen(Color.FromRgb(0x1C, 0x6B, 0xFF));
+            Resources["NavActiveBorder"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["SearchBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["SearchFocusBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["KeycapBg"] = Frozen(Color.FromRgb(0xF0, 0xF3, 0xFA));
+            Resources["DropdownBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["HeaderShadowStartColor"] = Color.FromArgb(0x00, 0x14, 0x19, 0x26);
+            Resources["HeaderShadowMidColor"] = Color.FromArgb(0x00, 0x14, 0x19, 0x26);
+            Resources["RailShadowStartColor"] = Color.FromArgb(0x00, 0x14, 0x19, 0x26);
+            Resources["RailShadowMidColor"] = Color.FromArgb(0x00, 0x14, 0x19, 0x26);
+            Resources["TopMistStartColor"] = Color.FromArgb(0x00, 0xF7, 0xF8, 0xFC);
+            Resources["TopMistMidColor"] = Color.FromArgb(0x00, 0xF7, 0xF8, 0xFC);
+            Resources["BottomMistStartColor"] = Color.FromArgb(0x00, 0xF7, 0xF8, 0xFC);
+            Resources["BottomMistMidColor"] = Color.FromArgb(0x00, 0xF7, 0xF8, 0xFC);
+            Resources["PrimaryGradient"] = Frozen(Color.FromRgb(0x1C, 0x6B, 0xFF));
+            AmbientBlurLayer.Opacity = 0;
             RailThemeIcon.Data = AtelierIcons.Moon;
             RailThemeLabel.Text = "星夜";
+            ThemeToggleBtn.ToolTip = "切换至星夜外观";
         }
         else
         {
-            Resources["CanvasBg"] = Frozen(Color.FromRgb(0x0C, 0x11, 0x1E));
-            Resources["RailBg"] = BuildHorizontalGradient(
-                Color.FromArgb(0xBC, 0x0E, 0x16, 0x29),
-                Color.FromArgb(0x96, 0x12, 0x1C, 0x33));
-            Resources["RailBorderBrush"] = Frozen(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
-            Resources["WindowRimBrush"] = Frozen(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
-            Resources["CardBg"] = Frozen(Color.FromArgb(0xBE, 0x15, 0x1F, 0x35));
-            Resources["CardSoftBg"] = Frozen(Color.FromArgb(0xC0, 0x1C, 0x2A, 0x45));
-            Resources["CardGlassBorder"] = Frozen(Color.FromArgb(0x2A, 0xFF, 0xFF, 0xFF));
-            Resources["Hairline"] = Frozen(Color.FromArgb(0x52, 0x3A, 0x52, 0x7A));
-            Resources["InkPrimary"] = Frozen(Color.FromRgb(0xEF, 0xF4, 0xFC));
-            Resources["InkSecondary"] = Frozen(Color.FromRgb(0xB8, 0xC7, 0xDE));
-            Resources["InkMuted"] = Frozen(Color.FromRgb(0x7F, 0x94, 0xB2));
+            Resources["CanvasBg"] = Frozen(Color.FromRgb(0x0B, 0x0E, 0x18));
+            Resources["CanvasDotBrush"] = BuildDotBrush(Color.FromArgb(0x12, 0xD4, 0xE2, 0xFF), 18);
+            Resources["RailBg"] = Frozen(Color.FromRgb(0x11, 0x16, 0x26));
+            Resources["RailBorderBrush"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
+            Resources["WindowRimBrush"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
+            Resources["CardBg"] = Frozen(Color.FromRgb(0x14, 0x1A, 0x2E));
+            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0x1B, 0x24, 0x3D));
+            Resources["CardGlassBorder"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
+            Resources["Hairline"] = Frozen(Color.FromRgb(0x46, 0x59, 0x85));
+            Resources["CelBorderBrush"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
+            Resources["CelShadowBrush"] = Frozen(Color.FromRgb(0x25, 0x37, 0x5F));
+            Resources["InkPrimary"] = Frozen(Color.FromRgb(0xF4, 0xF7, 0xFF));
+            Resources["InkSecondary"] = Frozen(Color.FromRgb(0xC6, 0xD4, 0xF0));
+            Resources["InkMuted"] = Frozen(Color.FromRgb(0x8D, 0xA0, 0xC7));
             Resources["HoverSurface"] = Frozen(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
-            Resources["PillStripBg"] = Frozen(Color.FromArgb(0x88, 0x13, 0x1C, 0x30));
-            Resources["InputBg"] = Frozen(Color.FromArgb(0xC0, 0x15, 0x1E, 0x33));
-            Resources["DrawerBg"] = Frozen(Color.FromArgb(0xF4, 0x10, 0x17, 0x28));
-            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x64, 0xAC, 0xFF));
-            Resources["BrandSky"] = Frozen(Color.FromRgb(0x64, 0xAC, 0xFF));
-            Resources["BrandTint"] = Frozen(Color.FromArgb(0x66, 0x1E, 0x34, 0x59));
-            Resources["HeaderBg"] = Frozen(Color.FromArgb(0x18, 0x0E, 0x16, 0x29));
-            Resources["HeaderScrolledBg"] = Frozen(Color.FromArgb(0xEB, 0x0E, 0x16, 0x29));
-            Resources["HeaderBorderBrush"] = Frozen(Color.FromArgb(0x2A, 0xFF, 0xFF, 0xFF));
-            Resources["NavDockBg"] = Frozen(Color.FromArgb(0x7E, 0x15, 0x20, 0x38));
-            Resources["NavActiveBg"] = Frozen(Color.FromArgb(0xB8, 0x23, 0x37, 0x5E));
-            Resources["NavActiveBorder"] = Frozen(Color.FromArgb(0x48, 0x76, 0xA8, 0xF5));
-            Resources["SearchBg"] = Frozen(Color.FromArgb(0x82, 0x15, 0x20, 0x38));
-            Resources["SearchFocusBg"] = Frozen(Color.FromArgb(0xCC, 0x1A, 0x28, 0x45));
-            Resources["KeycapBg"] = Frozen(Color.FromArgb(0x48, 0x24, 0x38, 0x5E));
-            Resources["DropdownBg"] = Frozen(Color.FromArgb(0xFA, 0x12, 0x1B, 0x2E));
-            Resources["HeaderShadowStartColor"] = Color.FromArgb(0x52, 0x04, 0x08, 0x14);
-            Resources["HeaderShadowMidColor"] = Color.FromArgb(0x1A, 0x04, 0x08, 0x14);
-            Resources["RailShadowStartColor"] = Color.FromArgb(0x5C, 0x04, 0x08, 0x14);
-            Resources["RailShadowMidColor"] = Color.FromArgb(0x20, 0x04, 0x08, 0x14);
-            Resources["TopMistStartColor"] = Color.FromArgb(0xDC, 0x0C, 0x13, 0x24);
-            Resources["TopMistMidColor"] = Color.FromArgb(0x70, 0x0C, 0x13, 0x24);
-            Resources["BottomMistStartColor"] = Color.FromArgb(0xE6, 0x0B, 0x11, 0x20);
-            Resources["BottomMistMidColor"] = Color.FromArgb(0x66, 0x0B, 0x11, 0x20);
-            Resources["AmbientVeilBrush"] = BuildGradient(
-                Color.FromArgb(0xA6, 0x0B, 0x11, 0x20),
-                Color.FromArgb(0x88, 0x10, 0x1A, 0x32),
-                Color.FromArgb(0xA2, 0x0C, 0x14, 0x28));
-            AmbientBlurLayer.Opacity = 0.62;
+            Resources["PillStripBg"] = Frozen(Color.FromRgb(0x1B, 0x24, 0x3D));
+            Resources["InputBg"] = Frozen(Color.FromRgb(0x1B, 0x24, 0x3D));
+            Resources["DrawerBg"] = Frozen(Color.FromRgb(0x13, 0x19, 0x2C));
+            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
+            Resources["BrandSky"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
+            Resources["BrandTint"] = Frozen(Color.FromRgb(0x17, 0x2D, 0x4B));
+            Resources["BrandInk"] = Frozen(Color.FromRgb(0x07, 0x12, 0x22));
+            Resources["SakuraPink"] = Frozen(Color.FromRgb(0xFF, 0x5C, 0x98));
+            Resources["SakuraSoft"] = Frozen(Color.FromRgb(0x3B, 0x19, 0x2B));
+            Resources["CelYellow"] = Frozen(Color.FromRgb(0xFF, 0xC7, 0x2C));
+            Resources["CelYellowInk"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["IslandBg"] = Frozen(Color.FromArgb(0xE6, 0x0C, 0x14, 0x26));
+            Resources["IslandBorder"] = Frozen(Color.FromRgb(0x66, 0xB8, 0xFF));
+            Resources["IslandBarBg"] = Frozen(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            Resources["IslandBarFill"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
+            Resources["HeaderBg"] = Frozen(Color.FromRgb(0x11, 0x16, 0x26));
+            Resources["HeaderScrolledBg"] = Frozen(Color.FromRgb(0x11, 0x16, 0x26));
+            Resources["HeaderBorderBrush"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
+            Resources["NavDockBg"] = Frozen(Color.FromRgb(0x1B, 0x24, 0x3D));
+            Resources["NavActiveBg"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
+            Resources["NavActiveBorder"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
+            Resources["SearchBg"] = Frozen(Color.FromRgb(0x14, 0x1A, 0x2E));
+            Resources["SearchFocusBg"] = Frozen(Color.FromRgb(0x14, 0x1A, 0x2E));
+            Resources["KeycapBg"] = Frozen(Color.FromRgb(0x1D, 0x27, 0x42));
+            Resources["DropdownBg"] = Frozen(Color.FromRgb(0x13, 0x19, 0x2C));
+            Resources["HeaderShadowStartColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
+            Resources["HeaderShadowMidColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
+            Resources["RailShadowStartColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
+            Resources["RailShadowMidColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
+            Resources["TopMistStartColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
+            Resources["TopMistMidColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
+            Resources["BottomMistStartColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
+            Resources["BottomMistMidColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
+            Resources["PrimaryGradient"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
+            AmbientBlurLayer.Opacity = 0;
             RailThemeIcon.Data = AtelierIcons.Sun;
             RailThemeLabel.Text = "晴空";
+            ThemeToggleBtn.ToolTip = "切换至晴空外观";
         }
 
-        Resources["DetailCardBg"] = light
-            ? BuildGradient(Color.FromArgb(0xCB, 0xF4, 0xEC, 0xFF), Color.FromArgb(0xA8, 0xDA, 0xDE, 0xFF), Color.FromArgb(0xCA, 0xEC, 0xEF, 0xFF))
-            : BuildGradient(Color.FromArgb(0xC2, 0x32, 0x32, 0x54), Color.FromArgb(0xAC, 0x26, 0x32, 0x54), Color.FromArgb(0xBF, 0x38, 0x35, 0x55));
-        Resources["DetailVeil"] = light
-            ? BuildGradient(Color.FromArgb(0xB5, 0xB2, 0xA7, 0xE0), Color.FromArgb(0xB0, 0xA9, 0xB7, 0xEF), Color.FromArgb(0xD7, 0xE5, 0xD9, 0xF8))
-            : BuildGradient(Color.FromArgb(0xB5, 0x30, 0x2A, 0x56), Color.FromArgb(0xA0, 0x28, 0x37, 0x60), Color.FromArgb(0xB0, 0x4D, 0x41, 0x68));
+        Resources["DetailCardBg"] = Resources["CardBg"];
+        Resources["DetailVeil"] = Resources["CanvasBg"];
+        Resources["AmbientVeilBrush"] = Resources["CanvasBg"];
         UpdateSearchCapsuleAppearance(SearchBox.IsKeyboardFocused);
         UpdateHeaderChromeState();
     }
@@ -299,7 +321,9 @@ public partial class AtelierWindow : Window
         LoadingBanner.Visibility = Visibility.Visible;
         EmptyStage.Visibility = Visibility.Collapsed;
 
-        var token = (scanToken = new CancellationTokenSource()).Token;
+        var work = new CancellationTokenSource();
+        scanToken = work;
+        var token = work.Token;
         var ratings = includeAllRatings ? AtelierCatalog.AllRatings : AtelierCatalog.DefaultRatings;
         try
         {
@@ -334,6 +358,10 @@ public partial class AtelierWindow : Window
         }
         catch (OperationCanceledException)
         {
+            if (ReferenceEquals(scanToken, work))
+            {
+                LoadingBanner.Visibility = Visibility.Collapsed;
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -419,10 +447,46 @@ public partial class AtelierWindow : Window
         }
     }
 
+    /// <summary>按当前窗口宽度收敛顶栏搜索框与胶囊内边距，避免最小尺寸下挤压路由槽。</summary>
+    private void UpdateCompactChrome()
+    {
+        double w = ActualWidth > 0 ? ActualWidth : Width;
+        if (w < 1100)
+        {
+            SearchCapsule.Width = 152;
+            SearchShortcutBadge.Visibility = Visibility.Collapsed;
+            SearchBox.Margin = new Thickness(30, 0, 28, 0);
+            SearchHint.Margin = new Thickness(32, 0, 10, 0);
+            HeaderStatusBtn.Margin = new Thickness(0, 0, 6, 0);
+            HeaderStatusPill.Padding = new Thickness(7, 5, 7, 5);
+            RouteTabs.Margin = new Thickness(8, 0, 0, 0);
+        }
+        else if (w < 1220)
+        {
+            SearchCapsule.Width = 232;
+            SearchShortcutBadge.Visibility = SearchBox.Text.Length == 0 && !SearchBox.IsKeyboardFocused ? Visibility.Visible : Visibility.Collapsed;
+            SearchBox.Margin = new Thickness(30, 0, 54, 0);
+            SearchHint.Margin = new Thickness(32, 0, 54, 0);
+            HeaderStatusBtn.Margin = new Thickness(0, 0, 10, 0);
+            HeaderStatusPill.Padding = new Thickness(9, 6, 9, 6);
+            RouteTabs.Margin = new Thickness(12, 0, 0, 0);
+        }
+        else
+        {
+            SearchCapsule.Width = 288;
+            SearchShortcutBadge.Visibility = SearchBox.Text.Length == 0 && !SearchBox.IsKeyboardFocused ? Visibility.Visible : Visibility.Collapsed;
+            SearchBox.Margin = new Thickness(30, 0, 54, 0);
+            SearchHint.Margin = new Thickness(32, 0, 54, 0);
+            HeaderStatusBtn.Margin = new Thickness(0, 0, 10, 0);
+            HeaderStatusPill.Padding = new Thickness(10, 6, 10, 6);
+            RouteTabs.Margin = new Thickness(14, 0, 0, 0);
+        }
+    }
+
     private double WorkspaceInnerWidth(out double margin)
     {
-        margin = 24;
-        double hostWidth = RouteHost.ActualWidth > 200 ? RouteHost.ActualWidth : Math.Max(700, ActualWidth - 76);
+        margin = 22;
+        double hostWidth = RouteHost.ActualWidth > 200 ? RouteHost.ActualWidth : Math.Max(700, ActualWidth - 62);
         return Math.Max(460, hostWidth - margin * 2 - 8);
     }
 
@@ -438,7 +502,7 @@ public partial class AtelierWindow : Window
         {
             items.Add(new HeroFlowItem
             {
-                Height = fullCollection.PieceCount <= 6 ? 336 : 418,
+                Height = 396,
                 Margin = margin,
                 Slides = fullCollection.Featured,
             });
@@ -670,6 +734,8 @@ public partial class AtelierWindow : Window
         var result = ApplySearch(filtered.ToList(), query);
         bool hasFilter = activeArtist.Length > 0 || activeExploreTag.Length > 0 || query.Length > 0;
         ExploreResetBtn.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
+        ExploreEmpty.Visibility = result.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ExploreList.Visibility = result.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         var parts = new List<string>();
         if (activeArtist.Length > 0) parts.Add($"画师：{activeArtist}");
@@ -772,7 +838,6 @@ public partial class AtelierWindow : Window
         RouteHost.Visibility = open ? Visibility.Hidden : Visibility.Visible;
         RouteTabs.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
         DetailContext.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        AmbientVeil.SetResourceReference(Border.BackgroundProperty, open ? "DetailVeil" : "AmbientVeilBrush");
         UpdateHeaderChromeState();
         if (!open)
         {
@@ -941,9 +1006,12 @@ public partial class AtelierWindow : Window
         {
             CloseNovelGroupEditor();
         }
-        NovelHeader.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        bool reading = visible && NovelReaderHost.Content is not null;
+        NovelHeader.Visibility = visible && !reading ? Visibility.Visible : Visibility.Collapsed;
+        NovelHeaderTools.Visibility = visible && !reading ? Visibility.Visible : Visibility.Collapsed;
         RouteTabs.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
-        SearchCapsule.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+        SearchCapsuleHost.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+        HeaderStatusBtn.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ShowNovelRoute()
@@ -956,6 +1024,7 @@ public partial class AtelierWindow : Window
         bool reading = NovelReaderHost.Content is not null;
         NovelView.Visibility = reading ? Visibility.Collapsed : Visibility.Visible;
         SetNovelHeader(true);
+        NovelHeader.Visibility = reading ? Visibility.Collapsed : Visibility.Visible;
         SyncNovelWallpaper();
         if (!novelLoaded)
         {
@@ -1042,6 +1111,68 @@ public partial class AtelierWindow : Window
         NovelShelfScroll?.ScrollToTop();
     }
 
+    private void NovelViewModeClick(object sender, RoutedEventArgs e)
+    {
+        novelTableView = ReferenceEquals(sender, NovelViewTableBtn);
+        ApplyNovelViewMode();
+    }
+
+    private void ApplyNovelViewMode()
+    {
+        if (NovelViewCoverBtn is null || NovelViewTableBtn is null || NovelShelfList is null || NovelSpineTable is null)
+        {
+            return;
+        }
+        NovelViewCoverBtn.Tag = novelTableView ? null : "active";
+        NovelViewTableBtn.Tag = novelTableView ? "active" : null;
+        bool hasCards = !showingNovelFavorites && NovelAllSection.Visibility == Visibility.Visible;
+        NovelShelfList.Visibility = hasCards && !novelTableView ? Visibility.Visible : Visibility.Collapsed;
+        NovelSpineTable.Visibility = hasCards && novelTableView ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UpdateNovelFavFilterChips(IReadOnlyList<NovelShelfEntry> allFavorites)
+    {
+        if (NovelFavFilterChips is null)
+        {
+            return;
+        }
+        var groups = allFavorites.Select(b => b.Group)
+            .Where(g => g.Length > 0)
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        var tabs = new List<string> { "全部珍藏" };
+        tabs.AddRange(groups);
+        if (allFavorites.Any(b => b.Group.Length == 0))
+        {
+            tabs.Add("未分组");
+        }
+        if (!tabs.Contains(activeNovelFavGroup, StringComparer.CurrentCultureIgnoreCase))
+        {
+            activeNovelFavGroup = "全部珍藏";
+        }
+        NovelFavFilterChips.Items.Clear();
+        foreach (string tab in tabs)
+        {
+            string captured = tab;
+            var btn = new Button
+            {
+                Content = tab,
+                Style = (Style)Resources["SegmentChipButton"],
+                Tag = string.Equals(activeNovelFavGroup, tab, StringComparison.CurrentCultureIgnoreCase) ? "active" : null,
+                Margin = new Thickness(6, 0, 0, 0),
+                Padding = new Thickness(11, 5, 11, 5),
+                FontSize = 11.5,
+            };
+            btn.Click += (_, _) =>
+            {
+                activeNovelFavGroup = captured;
+                ApplyNovelFilter();
+            };
+            NovelFavFilterChips.Items.Add(btn);
+        }
+    }
+
     private void ApplyNovelFilter()
     {
         if (novelScanning || NovelEmptyAction is null || store is null)
@@ -1051,31 +1182,86 @@ public partial class AtelierWindow : Window
         NovelSeaTab.Tag = showingNovelFavorites ? null : "active";
         NovelFavoritesTab.Tag = showingNovelFavorites ? "active" : null;
         string query = NovelSearchBox.Text.Trim();
+        var allFavs = novelEntries.Where(entry => store.IsNovelFavorite(entry.File)).Select(DecorateNovel).ToList();
+        NovelFavCountText.Text = allFavs.Count.ToString();
+        NovelFavBadgeBox.SetResourceReference(Border.BackgroundProperty, showingNovelFavorites ? "BrandInk" : "SakuraSoft");
+        NovelFavCountText.SetResourceReference(TextBlock.ForegroundProperty, showingNovelFavorites ? "BrandBlue" : "SakuraPink");
+        if (showingNovelFavorites)
+        {
+            NovelFavBadgeBox.Background = Frozen(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
+            NovelFavCountText.SetResourceReference(TextBlock.ForegroundProperty, "BrandInk");
+        }
+
         var scope = showingNovelFavorites ? novelEntries.Where(entry => store.IsNovelFavorite(entry.File)).ToList() : novelEntries;
-        var cards = scope.Where(entry => entry.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+        var matched = scope.Where(entry => entry.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
             entry.Meta.Contains(query, StringComparison.CurrentCultureIgnoreCase)).Select(DecorateNovel).ToList();
+        var cards = matched.Select((entry, i) => entry with { IndexLabel = (i + 1).ToString("00") }).ToList();
+
+        // 更新顶部窗景档案横幅
+        int readingTotal = novelEntries.Count(entry => store.HasNovelProgress(entry.File));
+        NovelBannerTitle.Text = showingNovelFavorites ? "我的珍藏档案" : "轻小说档案库";
+        NovelBannerBadgeText.Text = showingNovelFavorites ? "COLLECTIONS" : "LOCAL SHELF";
+        NovelBannerBadge.SetResourceReference(Border.BackgroundProperty, showingNovelFavorites ? "SakuraPink" : "CelYellow");
+        NovelBannerBadgeText.Foreground = showingNovelFavorites ? Brushes.White : Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+        NovelBannerStats.Text = $"馆藏 {novelEntries.Count} 册　·　正在追读 {readingTotal} 本　·　我的珍藏 {allFavs.Count} 本";
+
+        // 最近阅读手风琴
         bool showRecent = !showingNovelFavorites && query.Length == 0 && novelEntries.Count > 0;
         NovelRecentSection.Visibility = showRecent ? Visibility.Visible : Visibility.Collapsed;
         if (showRecent)
         {
             var recent = cards.Where(entry => store.HasNovelProgress(entry.File))
-                .OrderByDescending(entry => store.GetNovelLastRead(entry.File)).Take(12).ToList();
+                .OrderByDescending(entry => store.GetNovelLastRead(entry.File)).Take(12)
+                .Select((entry, i) => entry with { IndexLabel = (i + 1).ToString("00") }).ToList();
             if (recent.Count > 0 && store.GetNovelLastRead(recent[0].File) != default)
             {
                 recent[0] = recent[0] with { RecentBadge = "上次阅读" };
             }
+            NovelRecentCountText.Text = recent.Count.ToString();
             NovelRecentBooks.ShowBooks(recent);
             NovelRecentBooks.Visibility = recent.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             NovelNoHistory.Visibility = recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        // 双视图书海绑定（隐藏视图清空 ItemsSource 避免重复 AutomationId 节点）
+        NovelAllCountText.Text = $"{cards.Count} 本";
         NovelShelfList.ItemsSource = showingNovelFavorites ? null : cards;
+        NovelSpineList.ItemsSource = showingNovelFavorites ? null : cards;
         NovelAllSection.Visibility = !showingNovelFavorites && cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        NovelFavoriteWall.Visibility = showingNovelFavorites ? Visibility.Visible : Visibility.Collapsed;
-        NovelFavoriteWall.ItemsSource = showingNovelFavorites ? cards.GroupBy(entry => entry.Group, StringComparer.CurrentCultureIgnoreCase)
-            .OrderBy(group => group.Key.Length == 0).ThenBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase)
-            .Select(group => new { Title = group.Key.Length > 0 ? group.Key : "未分组", Books = group.ToList() }).ToList() : null;
+        ApplyNovelViewMode();
+
+        // 珍藏分组视图
+        NovelFavoriteSection.Visibility = showingNovelFavorites ? Visibility.Visible : Visibility.Collapsed;
+        NovelFavoriteWall.Visibility = showingNovelFavorites && cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (showingNovelFavorites)
+        {
+            UpdateNovelFavFilterChips(allFavs);
+            var favFiltered = activeNovelFavGroup == "全部珍藏"
+                ? cards
+                : cards.Where(entry => (entry.Group.Length > 0 ? entry.Group : "未分组") == activeNovelFavGroup).ToList();
+            NovelFavoriteWall.ItemsSource = favFiltered.GroupBy(entry => entry.Group, StringComparer.CurrentCultureIgnoreCase)
+                .OrderBy(group => group.Key.Length == 0).ThenBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase)
+                .Select(group => new { Title = group.Key.Length > 0 ? group.Key : "未分组", Books = group.ToList() }).ToList();
+            NovelFavoriteWall.Visibility = favFiltered.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        else
+        {
+            NovelFavoriteWall.ItemsSource = null;
+        }
+
+        // 顶栏状态胶囊：保持 NovelSummaryText 精确字符串契约（不拼装装饰星标）
         NovelSummaryText.Text = query.Length > 0 ? $"找到 {cards.Count} / {scope.Count} 本" :
             showingNovelFavorites ? $"珍藏 {scope.Count} 本" : $"{scope.Count} 本 EPUB · 本地书架";
+        bool filtering = query.Length > 0;
+        NovelStatusPill.SetResourceReference(Border.BackgroundProperty, filtering ? "SakuraPink" : "CelYellow");
+        NovelStatusStar.SetResourceReference(TextBlock.ForegroundProperty, filtering ? "BrandInk" : "CelYellowInk");
+        NovelSummaryText.SetResourceReference(TextBlock.ForegroundProperty, filtering ? "BrandInk" : "CelYellowInk");
+        if (filtering)
+        {
+            NovelStatusStar.Foreground = Brushes.White;
+            NovelSummaryText.Foreground = Brushes.White;
+        }
+
         NovelEmpty.Visibility = cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (query.Length > 0)
         {
@@ -1201,8 +1387,8 @@ public partial class AtelierWindow : Window
         bool saved = store.SetNovelFavorite(entry.File, favorite, group);
         CloseNovelGroupEditor();
         ApplyNovelFilter();
-        NovelProgressText.Text = saved ? (favorite ? $"《{entry.Title}》已收入{(group.Length > 0 ? group : "未分组")}。" : $"《{entry.Title}》已移出珍藏。") :
-            "珍藏更改未能写入本地设置。";
+        SetNovelProgress(saved ? (favorite ? $"《{entry.Title}》已收入{(group.Length > 0 ? group : "未分组")}。" : $"《{entry.Title}》已移出珍藏。") :
+            "珍藏更改未能写入本地设置。");
         (showingNovelFavorites ? NovelFavoritesTab : NovelSeaTab).Focus();
     }
 
@@ -1232,7 +1418,7 @@ public partial class AtelierWindow : Window
         if (dialog.ShowDialog(this) == true)
         {
             bool saved = store.SelectNovelDirectory(dialog.FolderName);
-            NovelProgressText.Text = saved ? "已选择本地书架。" : "目录仅在当前窗口生效，未能写入本地设置。";
+            SetNovelProgress(saved ? "已选择本地书架。" : "目录仅在当前窗口生效，未能写入本地设置。");
             await LoadNovelShelfAsync();
         }
     }
@@ -1249,16 +1435,23 @@ public partial class AtelierWindow : Window
     private void OpenNovel(NovelShelfEntry entry)
     {
         CloseNovelGroupEditor();
-        NovelView.Visibility = Visibility.Collapsed;
         NovelReaderHost.Content = new NovelReaderView(entry, store.GetNovelPosition(entry.File),
             position => store.SetNovelPosition(entry.File, position), store.NovelSettings, store.SetNovelSettings, ReturnToNovelShelf);
+        NovelView.Visibility = Visibility.Collapsed;
+        // 阅读器自带标题与操作按钮，隐藏书架路由与搜索工具组避免重复。
+        NovelHeader.Visibility = Visibility.Collapsed;
+        NovelHeaderTools.Visibility = Visibility.Collapsed;
+        SyncNovelWallpaper();
     }
 
     private void ReturnToNovelShelf()
     {
         NovelReaderHost.Content = null;
         NovelView.Visibility = Visibility.Visible;
+        NovelHeader.Visibility = Visibility.Visible;
+        NovelHeaderTools.Visibility = Visibility.Visible;
         ApplyNovelFilter();
+        SyncNovelWallpaper();
         RailNovelBtn.Focus();
     }
 
@@ -1268,12 +1461,12 @@ public partial class AtelierWindow : Window
     {
         if (!Uri.TryCreate(NovelAddressBox.Text.Trim(), UriKind.Absolute, out Uri? uri) || uri.Scheme is not ("http" or "https"))
         {
-            NovelProgressText.Text = "请输入轻之国度书籍页或完整 EPUB 下载地址。";
+            SetNovelProgress("请输入轻之国度书籍页或完整 EPUB 下载地址。");
             return;
         }
         if (!NativeNovelImport.CanRead(uri))
         {
-            NovelProgressText.Text = "轻之国度请使用单本书籍页（/book/…）或公开 EPUB 直链。试读、轻币和第三方网盘不会入库。";
+            SetNovelProgress("轻之国度请使用单本书籍页（/book/…）或公开 EPUB 直链。试读、轻币和第三方网盘不会入库。");
             return;
         }
         await RunNovelImportAsync(async (progress, token) =>
@@ -1308,7 +1501,7 @@ public partial class AtelierWindow : Window
         {
             if (ReferenceEquals(novelFetch, work) && !work.IsCancellationRequested)
             {
-                NovelProgressText.Text = line;
+                SetNovelProgress(line, busy: true);
             }
         });
         NovelSetBusy(true);
@@ -1317,15 +1510,15 @@ public partial class AtelierWindow : Window
             string title = await import(progress, work.Token);
             NovelSearchBox.Clear();
             await LoadNovelShelfAsync();
-            NovelProgressText.Text = $"已收入书架：{title}";
+            SetNovelProgress($"已收入书架：{title}");
         }
         catch (OperationCanceledException) when (work.IsCancellationRequested)
         {
-            NovelProgressText.Text = "已取消导入。";
+            SetNovelProgress("已取消导入。");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            NovelProgressText.Text = "导入失败：" + ex.Message;
+            SetNovelProgress("导入失败：" + ex.Message);
         }
         finally
         {
@@ -1339,11 +1532,32 @@ public partial class AtelierWindow : Window
         NovelFetchBtn.IsEnabled = !busy;
         NovelFolderBtn.IsEnabled = !busy;
         NovelFileBtn.IsEnabled = !busy;
-        NovelCancelBtn.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         NovelAddressBox.IsEnabled = !busy;
         if (busy)
         {
-            NovelProgressText.Text = "正在检查 EPUB 来源…";
+            SetNovelProgress("正在检查 EPUB 来源…", busy: true);
+        }
+        else
+        {
+            NovelProgressBar.IsIndeterminate = false;
+            NovelProgressBar.Visibility = Visibility.Collapsed;
+            NovelCancelBtn.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>更新文库顶部非阻塞状态胶囊；忙碌时显示细进度条与取消按钮，完成后自动收起。</summary>
+    private void SetNovelProgress(string text, bool busy = false)
+    {
+        novelProgressTimer.Stop();
+        NovelProgressText.Text = text;
+        bool show = !string.IsNullOrWhiteSpace(text);
+        NovelProgressCapsule.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        NovelProgressBar.IsIndeterminate = busy;
+        NovelProgressBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        NovelCancelBtn.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        if (show && !busy)
+        {
+            novelProgressTimer.Start();
         }
     }
 
@@ -1372,10 +1586,6 @@ public partial class AtelierWindow : Window
             isHeaderScrolled = scrolled;
             UpdateHeaderChromeState();
         }
-
-        HeaderTransitionOverlay.Opacity = Math.Clamp(verticalOffset / 28.0, 0.0, 1.0);
-        double remaining = sv is { ScrollableHeight: > 6 } ? sv.ScrollableHeight - verticalOffset : 0;
-        FooterTransitionOverlay.Opacity = sv is { ScrollableHeight: > 6 } ? Math.Clamp(remaining / 36.0, 0.0, 1.0) : 0.0;
     }
 
     private void UpdateHeaderChromeState()
@@ -1383,7 +1593,7 @@ public partial class AtelierWindow : Window
         if (TopHeaderBar is null) return;
         bool scrolled = isHeaderScrolled && !Lightbox.IsOpen;
         TopHeaderBar.SetResourceReference(Border.BackgroundProperty, scrolled ? "HeaderScrolledBg" : "HeaderBg");
-        TopHeaderBar.BorderThickness = new Thickness(0, 0, 0, scrolled ? 1 : 0);
+        TopHeaderBar.BorderThickness = new Thickness(0, 0, 0, 2);
         UpdateHeaderStatus();
     }
 
@@ -1394,22 +1604,23 @@ public partial class AtelierWindow : Window
         {
             HeaderStatusText.Text = $"筛选：{activeSearchFilter}";
             HeaderStatusClearIcon.Visibility = Visibility.Visible;
-            HeaderStatusPill.SetResourceReference(Border.BackgroundProperty, "BrandTint");
-            HeaderStatusText.SetResourceReference(TextBlock.ForegroundProperty, "BrandBlue");
+            HeaderStatusPill.SetResourceReference(Border.BackgroundProperty, "SakuraPink");
+            HeaderStatusText.SetResourceReference(TextBlock.ForegroundProperty, "BrandInk");
+            HeaderStatusClearIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "BrandInk");
         }
         else if (fullCollection.PieceCount > 0)
         {
             HeaderStatusText.Text = $"✦ {fullCollection.PieceCount:N0} 幅馆藏";
             HeaderStatusClearIcon.Visibility = Visibility.Collapsed;
-            HeaderStatusPill.SetResourceReference(Border.BackgroundProperty, "NavDockBg");
-            HeaderStatusText.SetResourceReference(TextBlock.ForegroundProperty, "InkSecondary");
+            HeaderStatusPill.SetResourceReference(Border.BackgroundProperty, "CelYellow");
+            HeaderStatusText.SetResourceReference(TextBlock.ForegroundProperty, "CelYellowInk");
         }
         else
         {
             HeaderStatusText.Text = "✦ 准备就绪";
             HeaderStatusClearIcon.Visibility = Visibility.Collapsed;
-            HeaderStatusPill.SetResourceReference(Border.BackgroundProperty, "NavDockBg");
-            HeaderStatusText.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
+            HeaderStatusPill.SetResourceReference(Border.BackgroundProperty, "CelYellow");
+            HeaderStatusText.SetResourceReference(TextBlock.ForegroundProperty, "CelYellowInk");
         }
     }
 
@@ -1519,9 +1730,20 @@ public partial class AtelierWindow : Window
 
     private void WindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (currentRoute != GalleryRoute.Novel && e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
+        if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
         {
-            FocusSearchAndOpenDropdown();
+            if (currentRoute == GalleryRoute.Novel)
+            {
+                if (NovelReaderHost.Content is null)
+                {
+                    NovelSearchBox.Focus();
+                    NovelSearchBox.SelectAll();
+                }
+            }
+            else
+            {
+                FocusSearchAndOpenDropdown();
+            }
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && SearchDropdownOverlay.Visibility == Visibility.Visible)
@@ -1580,6 +1802,16 @@ public partial class AtelierWindow : Window
         scanToken = null;
     }
 
+    private void LoadingCancelClick(object sender, RoutedEventArgs e)
+    {
+        CancelScan();
+        LoadingBanner.Visibility = Visibility.Collapsed;
+        if (fullCollection.Chapters.Count == 0)
+        {
+            ShowEmptyState(null);
+        }
+    }
+
     private static ScrollViewer? GetScroller(DependencyObject root) => FindVisualChildren<ScrollViewer>(root).FirstOrDefault();
 
     private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root) where T : DependencyObject
@@ -1604,12 +1836,12 @@ public partial class AtelierWindow : Window
         }
         else
         {
-            WindowShell.CornerRadius = new CornerRadius(16);
-            WindowShell.BorderThickness = new Thickness(1);
+            WindowShell.CornerRadius = new CornerRadius(12);
+            WindowShell.BorderThickness = new Thickness(2);
             var size = WindowShell.RenderSize;
             if (size.Width > 0 && size.Height > 0)
             {
-                WindowShell.Clip = new RectangleGeometry(new Rect(size), 16, 16);
+                WindowShell.Clip = new RectangleGeometry(new Rect(size), 12, 12);
             }
         }
     }
@@ -1682,6 +1914,23 @@ public partial class AtelierWindow : Window
         public POINT ptMaxPosition;
         public POINT ptMinTrackSize;
         public POINT ptMaxTrackSize;
+    }
+
+    /// <summary>生成 18px 间距的原画点阵底纹，点色带透明度，平铺时零模糊开销。</summary>
+    private static Brush BuildDotBrush(Color color, double spacing)
+    {
+        var dot = new GeometryDrawing(new SolidColorBrush(color), null, new EllipseGeometry(new Point(1, 1), 1, 1));
+        var group = new DrawingGroup();
+        group.Children.Add(dot);
+        var brush = new DrawingBrush(group)
+        {
+            TileMode = TileMode.Tile,
+            Viewport = new Rect(0, 0, spacing, spacing),
+            ViewportUnits = BrushMappingMode.Absolute,
+            Stretch = Stretch.None,
+        };
+        brush.Freeze();
+        return brush;
     }
 
     private static Brush BuildHorizontalGradient(Color left, Color right)

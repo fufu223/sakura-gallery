@@ -11,21 +11,6 @@ public partial class App : Application
         if (Environment.GetEnvironmentVariable("PRISMSHELF_SOFTWARE_RENDER") == "1")
             RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         base.OnStartup(e);
-        // 显式入口优先于兼容环境变量开关；未指定时进入当前 Atelier 版本。
-        bool atelier = e.Args.Contains("--atelier");
-        bool studio = e.Args.Contains("--studio");
-        bool classic = e.Args.Contains("--classic");
-        if (!atelier && studio)
-        {
-            new Shell.StudioWindow().Show();
-            return;
-        }
-        if (!atelier && (classic || (Environment.GetEnvironmentVariable("PRISMSHELF_ATELIER") != "1" &&
-            Environment.GetEnvironmentVariable("PRISMSHELF_CLASSIC") == "1")))
-        {
-            new MainWindow().Show();
-            return;
-        }
 
         string? dir = e.Args.Contains("--empty") ? "" : null;
         double? width = null;

@@ -32,6 +32,27 @@ public sealed record NovelShelfEntry(string File, string Title, string Meta, str
     /// <summary>标记珍藏墙的大封面布局。</summary>
     public bool OnFavoriteWall { get; init; }
 
+    /// <summary>作者名称，缺失时为「佚名」。</summary>
+    public string Author { get; init; } = "佚名";
+
+    /// <summary>卡片或目录表中的两位序号标签（如 01）。</summary>
+    public string IndexLabel { get; init; } = "01";
+
+    /// <summary>封面左上角等宽章数贴纸文案。</summary>
+    public string ChapterBadge => ChapterCount > 0 ? $"{ChapterCount} CH" : "EPUB";
+
+    /// <summary>底部进度百分比文案，未读时显示「未开封」。</summary>
+    public string ProgressText => HasProgress ? $"{ReadFraction:P0}" : "未开封";
+
+    /// <summary>是否已产生阅读进度。</summary>
+    public bool HasProgress => ReadFraction > 0;
+
+    /// <summary>目录表分组印章文案。</summary>
+    public string GroupDisplay => Favorite ? (Group.Length > 0 ? Group : "未分组") : "书海";
+
+    /// <summary>是否为最新阅读记录。</summary>
+    public bool IsLastRead => RecentBadge == "上次阅读";
+
     /// <summary>卡片的可访问标识，沿用原书架入口。</summary>
     public string BookAutomationId => OnFavoriteWall ? "AtelierNovelFavoriteBook" : "AtelierNovelBook";
 }
@@ -66,13 +87,17 @@ public static class NovelShelf
                 string author = string.IsNullOrWhiteSpace(book.Author) ? "佚名" : book.Author;
                 items.Add(new NovelShelfEntry(path, title, $"{author} · {book.Chapters.Count} 章", First(title), book.Cover)
                 {
+                    Author = author,
                     ChapterCount = book.Chapters.Count
                 });
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
             {
                 // 单本损坏不挡书架。
-                items.Add(new NovelShelfEntry(path, fallback, "无法读取书脊", First(fallback), null));
+                items.Add(new NovelShelfEntry(path, fallback, "无法读取书脊", First(fallback), null)
+                {
+                    Author = "未知作者"
+                });
             }
         }
         return items.OrderBy(item => item.Title, StringComparer.CurrentCulture).ToList();

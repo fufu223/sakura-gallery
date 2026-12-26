@@ -5,11 +5,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 
 namespace PrismShelf.Atelier;
 
-/// <summary>策展视觉主题卡片，展示主题代表作、柔和底部渐隐与收录计数。</summary>
+/// <summary>方案 E 策展视觉主题卡：2px 墨线 + 3px 硬阴影 + 右上角黑底数字角标，选中态切樱绯。</summary>
 public sealed class AtelierThemeCard : Border
 {
     public static readonly DependencyProperty ThemeDataProperty = DependencyProperty.Register(
@@ -18,16 +17,14 @@ public sealed class AtelierThemeCard : Border
     public static readonly DependencyProperty IsSelectedProperty = DependencyProperty.Register(
         nameof(IsSelected), typeof(bool), typeof(AtelierThemeCard), new PropertyMetadata(false, (d, _) => ((AtelierThemeCard)d).UpdateSelection()));
 
-    private static readonly Brush BrandBlue = Frozen(Color.FromRgb(0x3B, 0x7E, 0xFF));
-    private static readonly Brush BrandSky = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
-    private static readonly Brush GlassRim = Frozen(Color.FromArgb(0x88, 0xFF, 0xFF, 0xFF));
-    private static readonly Effect CardShadow = FrozenEffect(Color.FromRgb(0x1F, 0x2E, 0x56), 14, 4, 0.20);
+    private readonly Border shadow = new() { CornerRadius = new CornerRadius(4) };
     private readonly Border cardFrame = new();
     private readonly Image cover = new() { Stretch = Stretch.UniformToFill, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5) };
     private readonly ScaleTransform zoom = new(1, 1);
+    private readonly TranslateTransform lift = new(0, 0);
     private readonly Border scrim = new();
     private readonly TextBlock titleText = new() { FontSize = 14.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
-    private readonly TextBlock countText = new() { FontSize = 11, Foreground = Frozen(Color.FromRgb(0xE8, 0xF1, 0xFC)) };
+    private readonly TextBlock countText = new() { FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White, FontFamily = new FontFamily("Consolas") };
     private CancellationTokenSource? loading;
     private bool hovered;
 
@@ -38,7 +35,6 @@ public sealed class AtelierThemeCard : Border
         Background = Brushes.Transparent;
         BorderThickness = new Thickness(0);
         ClipToBounds = false;
-        Effect = CardShadow;
         Cursor = Cursors.Hand;
 
         cover.RenderTransform = zoom;
@@ -48,7 +44,7 @@ public sealed class AtelierThemeCard : Border
             new GradientStopCollection
             {
                 new(Color.FromArgb(0x0A, 0x10, 0x1A, 0x32), 0),
-                new(Color.FromArgb(0xCC, 0x0E, 0x16, 0x2C), 0.96),
+                new(Color.FromArgb(0xD8, 0x0E, 0x16, 0x2C), 0.96),
             },
             new Point(0.5, 0),
             new Point(0.5, 1));
@@ -57,24 +53,31 @@ public sealed class AtelierThemeCard : Border
         {
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 8, 8, 0),
-            Padding = new Thickness(7, 2, 7, 2),
-            CornerRadius = new CornerRadius(8),
-            Background = Frozen(Color.FromArgb(0x88, 0x0D, 0x15, 0x26)),
+            Margin = new Thickness(0, 6, 6, 0),
+            Padding = new Thickness(6, 2, 6, 2),
+            CornerRadius = new CornerRadius(2),
+            Background = Frozen(Color.FromArgb(0xE6, 0x14, 0x19, 0x26)),
+            BorderBrush = Brushes.White,
+            BorderThickness = new Thickness(1),
             Child = countText,
         };
 
         titleText.VerticalAlignment = VerticalAlignment.Bottom;
-        titleText.Margin = new Thickness(12, 0, 10, 10);
+        titleText.Margin = new Thickness(10, 0, 10, 8);
 
-        cardFrame.CornerRadius = new CornerRadius(14);
-        cardFrame.BorderThickness = new Thickness(1.2);
-        cardFrame.BorderBrush = GlassRim;
+        cardFrame.CornerRadius = new CornerRadius(4);
+        cardFrame.BorderThickness = new Thickness(2);
         cardFrame.Background = Frozen(Color.FromRgb(0x16, 0x20, 0x35));
         cardFrame.ClipToBounds = true;
+        cardFrame.RenderTransform = lift;
+        cardFrame.Margin = new Thickness(0, 0, 3, 3);
         cardFrame.Child = new Grid { Children = { cover, scrim, countPill, titleText } };
-        cardFrame.SizeChanged += (_, e) => cardFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 14, 14);
-        Child = cardFrame;
+        cardFrame.SizeChanged += (_, e) => cardFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 4, 4);
+        cardFrame.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
+
+        shadow.Margin = new Thickness(3, 3, 0, 0);
+        shadow.SetResourceReference(Border.BackgroundProperty, "CelShadowBrush");
+        Child = new Grid { Children = { shadow, cardFrame } };
 
         Loaded += (_, _) => Reload();
         Unloaded += (_, _) => Cancel();
@@ -130,18 +133,18 @@ public sealed class AtelierThemeCard : Border
     {
         if (IsSelected)
         {
-            cardFrame.BorderBrush = BrandBlue;
-            cardFrame.BorderThickness = new Thickness(2);
+            cardFrame.SetResourceReference(Border.BorderBrushProperty, "SakuraPink");
+            shadow.SetResourceReference(Border.BackgroundProperty, "SakuraPink");
         }
         else if (hovered)
         {
-            cardFrame.BorderBrush = BrandSky;
-            cardFrame.BorderThickness = new Thickness(1.5);
+            cardFrame.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
+            shadow.SetResourceReference(Border.BackgroundProperty, "BrandBlue");
         }
         else
         {
-            cardFrame.BorderBrush = GlassRim;
-            cardFrame.BorderThickness = new Thickness(1.2);
+            cardFrame.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
+            shadow.SetResourceReference(Border.BackgroundProperty, "CelShadowBrush");
         }
     }
 
@@ -150,8 +153,11 @@ public sealed class AtelierThemeCard : Border
         hovered = on;
         UpdateSelection();
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        zoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(on ? 1.05 : 1, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
-        zoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(on ? 1.05 : 1, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
+        var time = TimeSpan.FromMilliseconds(160);
+        zoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(on ? 1.05 : 1, time) { EasingFunction = ease });
+        zoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(on ? 1.05 : 1, time) { EasingFunction = ease });
+        lift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(on ? -2 : 0, time) { EasingFunction = ease });
+        lift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(on ? -2 : 0, time) { EasingFunction = ease });
     }
 
     private void Cancel()
@@ -159,20 +165,6 @@ public sealed class AtelierThemeCard : Border
         loading?.Cancel();
         loading?.Dispose();
         loading = null;
-    }
-
-    private static Effect FrozenEffect(Color color, double blur, double depth, double opacity)
-    {
-        var effect = new DropShadowEffect
-        {
-            Color = color,
-            BlurRadius = blur,
-            ShadowDepth = depth,
-            Direction = 270,
-            Opacity = opacity,
-        };
-        effect.Freeze();
-        return effect;
     }
 
     private static Brush Frozen(Color color)
@@ -196,38 +188,36 @@ internal sealed record AtelierThemeCardModel(
     public string AutomationId => $"ThemeCard_{Id}";
 }
 
-/// <summary>典藏目录三联拼贴封面卡，固定 2:1 拼贴与简洁两行页脚。</summary>
+/// <summary>典藏目录三联拼贴封面卡：2px 墨线 + 4px 硬阴影，Hover 左上抬起 2px 且阴影切电光蓝。</summary>
 public sealed class AtelierCollectionCard : Border
 {
     public static readonly DependencyProperty ModelProperty = DependencyProperty.Register(
         nameof(Model), typeof(object), typeof(AtelierCollectionCard), new PropertyMetadata(null, (d, _) => ((AtelierCollectionCard)d).Reload()));
 
-    private static readonly Brush BrandSky = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
+    private readonly Border shadow = new() { CornerRadius = new CornerRadius(5) };
+    private readonly Border frame = new();
     private readonly Image leadImg = new() { Stretch = Stretch.UniformToFill, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5) };
     private readonly Image sub1Img = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
     private readonly Image sub2Img = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
     private readonly ScaleTransform leadZoom = new(1, 1);
     private readonly TranslateTransform cardLift = new(0, 0);
-    private readonly Border rimOverlay = new() { CornerRadius = new CornerRadius(14), BorderBrush = BrandSky, BorderThickness = new Thickness(1.2), Opacity = 0, IsHitTestVisible = false };
-    private readonly TextBlock kindText = new() { FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
-    private readonly TextBlock countText = new() { FontSize = 10.5, Foreground = Frozen(Color.FromRgb(0xE6, 0xF0, 0xFC)) };
-    private readonly TextBlock numeralText = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
+    private readonly TextBlock kindText = new() { FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
+    private readonly TextBlock countText = new() { FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
+    private readonly TextBlock numeralText = new() { FontSize = 12, FontFamily = new FontFamily("Consolas"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
     private readonly TextBlock titleText = new() { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock bylineText = new() { FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) };
     private CancellationTokenSource? loading;
 
     public AtelierCollectionCard()
     {
-        CornerRadius = new CornerRadius(14);
-        BorderThickness = new Thickness(1);
-        SetResourceReference(BackgroundProperty, "CardBg");
-        SetResourceReference(BorderBrushProperty, "CardGlassBorder");
+        Background = Brushes.Transparent;
+        BorderThickness = new Thickness(0);
+        ClipToBounds = false;
+        Cursor = Cursors.Hand;
+
         numeralText.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
         titleText.SetResourceReference(TextBlock.ForegroundProperty, "InkPrimary");
         bylineText.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
-        ClipToBounds = true;
-        Cursor = Cursors.Hand;
-        RenderTransform = cardLift;
 
         leadImg.RenderTransform = leadZoom;
         RenderOptions.SetBitmapScalingMode(leadImg, BitmapScalingMode.HighQuality);
@@ -259,10 +249,12 @@ public sealed class AtelierCollectionCard : Border
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(10, 10, 0, 0),
-            Padding = new Thickness(8, 3, 8, 3),
-            CornerRadius = new CornerRadius(7),
-            Background = Frozen(Color.FromArgb(0x8A, 0x0D, 0x15, 0x26)),
+            Margin = new Thickness(8, 8, 0, 0),
+            Padding = new Thickness(7, 3, 7, 3),
+            CornerRadius = new CornerRadius(2),
+            Background = Frozen(Color.FromArgb(0xE6, 0x14, 0x19, 0x26)),
+            BorderBrush = Brushes.White,
+            BorderThickness = new Thickness(1),
             Child = kindText,
         };
         Grid.SetColumnSpan(kindPill, 3);
@@ -271,10 +263,12 @@ public sealed class AtelierCollectionCard : Border
         {
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 10, 10, 0),
-            Padding = new Thickness(8, 3, 8, 3),
-            CornerRadius = new CornerRadius(7),
-            Background = Frozen(Color.FromArgb(0x8A, 0x0D, 0x15, 0x26)),
+            Margin = new Thickness(0, 8, 8, 0),
+            Padding = new Thickness(7, 3, 7, 3),
+            CornerRadius = new CornerRadius(2),
+            Background = Frozen(Color.FromArgb(0xE6, 0x14, 0x19, 0x26)),
+            BorderBrush = Brushes.White,
+            BorderThickness = new Thickness(1),
             Child = countText,
         };
         Grid.SetColumnSpan(countPill, 3);
@@ -296,9 +290,20 @@ public sealed class AtelierCollectionCard : Border
         };
 
         var stack = new StackPanel { Children = { collage, footer } };
-        Child = new Grid { Children = { stack, rimOverlay } };
+        frame.CornerRadius = new CornerRadius(5);
+        frame.BorderThickness = new Thickness(2);
+        frame.ClipToBounds = true;
+        frame.Margin = new Thickness(0, 0, 4, 4);
+        frame.RenderTransform = cardLift;
+        frame.Child = stack;
+        frame.SetResourceReference(Border.BackgroundProperty, "CardBg");
+        frame.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
+        frame.SizeChanged += (_, e) => frame.Clip = new RectangleGeometry(new Rect(e.NewSize), 5, 5);
 
-        SizeChanged += (_, e) => Clip = new RectangleGeometry(new Rect(e.NewSize), 14, 14);
+        shadow.Margin = new Thickness(4, 4, 0, 0);
+        shadow.SetResourceReference(Border.BackgroundProperty, "CelShadowBrush");
+        Child = new Grid { Children = { shadow, frame } };
+
         Loaded += (_, _) => Reload();
         Unloaded += (_, _) => Cancel();
         MouseEnter += (_, _) => Hover(true);
@@ -360,11 +365,12 @@ public sealed class AtelierCollectionCard : Border
     private void Hover(bool on)
     {
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var time = TimeSpan.FromMilliseconds(180);
+        var time = TimeSpan.FromMilliseconds(160);
         leadZoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(on ? 1.04 : 1, time) { EasingFunction = ease });
         leadZoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(on ? 1.04 : 1, time) { EasingFunction = ease });
+        cardLift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(on ? -2 : 0, time) { EasingFunction = ease });
         cardLift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(on ? -2 : 0, time) { EasingFunction = ease });
-        rimOverlay.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, time) { EasingFunction = ease });
+        shadow.SetResourceReference(Border.BackgroundProperty, on ? "BrandBlue" : "CelShadowBrush");
     }
 
     private void Cancel()
@@ -396,9 +402,9 @@ public sealed class AtelierArtistAvatar : Border
         Width = 36;
         Height = 36;
         CornerRadius = new CornerRadius(18);
-        BorderThickness = new Thickness(1.4);
-        BorderBrush = Frozen(Color.FromArgb(0x66, 0x62, 0xA8, 0xF5));
-        Background = Frozen(Color.FromRgb(0x18, 0x24, 0x3B));
+        BorderThickness = new Thickness(2);
+        SetResourceReference(BorderBrushProperty, "CelBorderBrush");
+        SetResourceReference(BackgroundProperty, "CardSoftBg");
         ClipToBounds = true;
         RenderOptions.SetBitmapScalingMode(avatar, BitmapScalingMode.HighQuality);
         Child = avatar;
@@ -438,12 +444,5 @@ public sealed class AtelierArtistAvatar : Border
         loading?.Cancel();
         loading?.Dispose();
         loading = null;
-    }
-
-    private static Brush Frozen(Color color)
-    {
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
     }
 }

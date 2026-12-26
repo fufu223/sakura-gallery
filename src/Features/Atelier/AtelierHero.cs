@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -12,8 +11,8 @@ using System.Windows.Threading;
 namespace PrismShelf.Atelier;
 
 /// <summary>
-/// 展厅顶部的浮层精选舞台。使用定制矢量斜角箭头、克制深透徽章、天青主按钮与五格缩略图轮播条，
-/// 并向主窗口广播当前主图用于驱动背景环境光晕。
+/// 方案 E · 赛璐璐影棚的左右分栏官方设定集扉页：左侧 KEY VISUAL / 类别印章、CUT 编号、标题简介、
+/// 立即鉴赏与收藏、ARTIST / SIZE / SCORE 参数表与切幕方块；右侧斜切原画视窗与 #postId 贴纸。
 /// </summary>
 public sealed class AtelierHero : Border
 {
@@ -25,177 +24,142 @@ public sealed class AtelierHero : Border
     public event EventHandler<BitmapSource?>? SlideChanged;
 
     private static readonly FontFamily DisplayFont = new(new Uri("pack://application:,,,/"), "./Assets/Fonts/#Noto Serif SC, Microsoft YaHei UI");
-    private static readonly Brush StageBlack = Frozen(Color.FromRgb(0x0D, 0x15, 0x26));
-    private static readonly Brush BrandBlue = Frozen(Color.FromRgb(0x36, 0x79, 0xFF));
-    private static readonly Brush BrandSky = Frozen(Color.FromRgb(0x62, 0xA8, 0xF5));
-    private static readonly Brush SakuraPink = Frozen(Color.FromRgb(0xFB, 0x72, 0x99));
-    private static readonly Brush ActiveThumbRim = Frozen(Color.FromRgb(0x78, 0xB8, 0xFF));
-    private static readonly Brush PrimaryGradient = BuildPrimaryBrush();
+    private static readonly FontFamily MonoFont = new("Consolas");
+    private static readonly Brush StageBlack = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
     private static readonly Geometry PlayTriangle = Geometry.Parse("M 7,5 L 18,12 L 7,19 Z");
-    private static readonly Effect HeroDropShadow = FrozenEffect(Color.FromRgb(0x24, 0x35, 0x5E), 28, 8, 0.26);
-    private static readonly Effect TitleDropShadow = FrozenEffect(Color.FromRgb(0x06, 0x0A, 0x18), 12, 2, 0.45);
-    private static readonly Effect PrimaryGlow = FrozenEffect(Color.FromRgb(0x36, 0x79, 0xFF), 16, 3, 0.48);
-    private static readonly Effect ThumbGlow = FrozenEffect(Color.FromRgb(0x42, 0x8B, 0xFF), 14, 0, 0.85);
 
-    private readonly Border stageFrame;
-    private readonly Grid stage = new() { Background = StageBlack, ClipToBounds = true };
-    private readonly Image backImage = new() { Stretch = Stretch.UniformToFill, RenderTransformOrigin = new Point(0.5, 0.5) };
-    private readonly Image frontImage = new() { Stretch = Stretch.UniformToFill, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5) };
-    private readonly ScaleTransform frontScale = new(1, 1);
-
-    private readonly TextBlock badgeText = new() { FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock titleText = new() { FontFamily = DisplayFont, FontSize = 34, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left, TextWrapping = TextWrapping.Wrap, MaxWidth = 620, Margin = new Thickness(0, 8, 0, 10) };
-    private readonly TextBlock authorText = new() { FontSize = 12, Foreground = Frozen(Color.FromRgb(0xE8, 0xF0, 0xFC)) };
-    private readonly TextBlock specText = new() { FontSize = 12, Foreground = Frozen(Color.FromRgb(0xC2, 0xD2, 0xE8)) };
+    private readonly Border card = new();
+    private readonly Grid stageHost = new();
+    private readonly Border stageClip = new() { Background = StageBlack, ClipToBounds = true };
+    private readonly Path stageRim = new() { StrokeThickness = 2, IsHitTestVisible = false, Fill = Brushes.Transparent };
+    private readonly Image backImage = new() { Stretch = Stretch.UniformToFill };
+    private readonly Image frontImage = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
+    private readonly TextBlock stickerText = new() { FontFamily = MonoFont, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
+    private readonly TextBlock kindStampText = new() { FontFamily = MonoFont, FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
+    private readonly TextBlock cutNoText = new() { FontFamily = MonoFont, FontSize = 40, FontWeight = FontWeights.Bold, LineHeight = 40, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
+    private readonly TextBlock titleText = new() { FontFamily = DisplayFont, FontSize = 24, FontWeight = FontWeights.Bold, LineHeight = 30, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 60 };
+    private readonly TextBlock descText = new() { FontSize = 12, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock artistValue = new() { FontFamily = MonoFont, FontSize = 12, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock sizeValue = new() { FontFamily = MonoFont, FontSize = 12, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock scoreValue = new() { FontFamily = MonoFont, FontSize = 12, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Button openButton;
     private readonly Button favButton;
     private readonly Path favIcon;
-    private readonly TextBlock favLabel = new() { Text = "收藏", FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock favLabel = new() { Text = "收藏", FontSize = 12.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Button prevButton;
     private readonly Button nextButton;
-    private readonly StackPanel thumbStrip = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 26, 26) };
+    private readonly StackPanel cutBar = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+    private readonly List<(Button Button, TextBlock Label)> cutButtons = [];
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(7) };
 
     private IReadOnlyList<AtelierFeatured> slides = [];
-    private readonly List<(Border Frame, Image Thumb, Border Progress)> thumbCards = [];
     private int slideIndex;
     private string? activePath;
     private CancellationTokenSource? loading;
-    private CancellationTokenSource? thumbLoading;
 
     public AtelierHero()
     {
         Background = Brushes.Transparent;
         BorderThickness = new Thickness(0);
         ClipToBounds = false;
-        Effect = HeroDropShadow;
-        titleText.Effect = TitleDropShadow;
 
         RenderOptions.SetBitmapScalingMode(backImage, BitmapScalingMode.HighQuality);
         RenderOptions.SetBitmapScalingMode(frontImage, BitmapScalingMode.HighQuality);
-        frontImage.RenderTransform = frontScale;
 
-        var scrimBottom = new Border
+        // 右侧斜切原画视窗：左上 / 右下切角，2px 墨线沿切角描边。
+        var sticker = new Border
         {
-            IsHitTestVisible = false,
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new Point(0, 0.25),
-                EndPoint = new Point(0, 1),
-                GradientStops =
-                {
-                    new GradientStop(Color.FromArgb(0x00, 0x0A, 0x10, 0x1E), 0),
-                    new GradientStop(Color.FromArgb(0x88, 0x0A, 0x10, 0x1E), 0.62),
-                    new GradientStop(Color.FromArgb(0xE0, 0x0A, 0x10, 0x1E), 1),
-                },
-            },
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 12, 14, 0),
+            Padding = new Thickness(8, 4, 8, 4),
+            Background = StageBlack,
+            BorderBrush = Brushes.White,
+            BorderThickness = new Thickness(1.5),
+            Child = stickerText,
         };
-        var scrimLeft = new Border
-        {
-            IsHitTestVisible = false,
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new Point(0, 0.75),
-                EndPoint = new Point(0.65, 0.3),
-                GradientStops =
-                {
-                    new GradientStop(Color.FromArgb(0xA4, 0x0A, 0x10, 0x1E), 0),
-                    new GradientStop(Color.FromArgb(0x00, 0x0A, 0x10, 0x1E), 1),
-                },
-            },
-        };
+        stageClip.Child = new Grid { Children = { backImage, frontImage, sticker } };
+        stageHost.Children.Add(stageClip);
+        stageHost.Children.Add(stageRim);
+        stageHost.MinHeight = 260;
+        stageHost.SizeChanged += (_, e) => UpdateStageGeometry(e.NewSize);
 
-        var badgePill = new Border
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
-            CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(10, 4, 11, 4),
-            Background = Frozen(Color.FromArgb(0x90, 0x0D, 0x15, 0x26)),
-            BorderBrush = Frozen(Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF)),
-            BorderThickness = new Thickness(1),
-            Child = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Children =
-                {
-                    AtelierIcons.CreateIcon(AtelierIcons.Sparkle, 11, BrandSky, BrandSky, 1.2),
-                    new Border { Width = 6 },
-                    badgeText,
-                },
-            },
-        };
+        prevButton = CreateChevronButton(AtelierIcons.ChevronLeft, "AtelierHeroPrev", "上一幅推荐", HorizontalAlignment.Left);
+        prevButton.Click += (_, _) => Step(-1);
+        nextButton = CreateChevronButton(AtelierIcons.ChevronRight, "AtelierHeroNext", "下一幅推荐", HorizontalAlignment.Right);
+        nextButton.Click += (_, _) => Step(1);
+        stageHost.Children.Add(prevButton);
+        stageHost.Children.Add(nextButton);
 
-        var metaRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 18) };
-        metaRow.Children.Add(new Border
-        {
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(10, 4, 10, 4),
-            Background = Frozen(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
-            Margin = new Thickness(0, 0, 8, 0),
-            Child = authorText,
-        });
-        metaRow.Children.Add(new Border
-        {
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(10, 4, 10, 4),
-            Background = Frozen(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF)),
-            Child = specText,
-        });
+        // 左侧设定集文案。
+        var badgeRow = new StackPanel { Orientation = Orientation.Horizontal };
+        badgeRow.Children.Add(CreateStamp("KEY VISUAL", pink: false));
+        badgeRow.Children.Add(CreateStamp(kindStampText, pink: true, margin: new Thickness(8, 0, 0, 0)));
+        cutNoText.SetResourceReference(TextBlock.ForegroundProperty, "BrandBlue");
+        cutNoText.Margin = new Thickness(0, 6, 0, 2);
+        titleText.SetResourceReference(TextBlock.ForegroundProperty, "InkPrimary");
+        titleText.Margin = new Thickness(0, 0, 0, 4);
+        descText.SetResourceReference(TextBlock.ForegroundProperty, "InkSecondary");
+        descText.Margin = new Thickness(0, 0, 0, 6);
 
-        openButton = CreatePrimaryButton("立即鉴赏", "AtelierHeroOpen");
+        openButton = CreateOpenButton();
         openButton.Click += (_, _) => OpenCurrent();
-
-        favIcon = AtelierIcons.CreateIcon(AtelierIcons.HeartFilled, 14, Brushes.White, Brushes.Transparent, 1.7);
+        favIcon = AtelierIcons.CreateIcon(AtelierIcons.HeartFilled, 14, null, Brushes.Transparent, 1.7);
         favButton = CreateFavButton();
-        favButton.Margin = new Thickness(10, 0, 0, 0);
         favButton.Click += (_, _) => ToggleCurrentFavorite();
-
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal };
         actions.Children.Add(openButton);
         actions.Children.Add(favButton);
 
-        var editorial = new StackPanel
+        var specs = new Border
+        {
+            BorderThickness = new Thickness(2),
+            Margin = new Thickness(0, 10, 0, 0),
+            Child = BuildSpecs(),
+        };
+        specs.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
+        specs.SetResourceReference(Border.BackgroundProperty, "CardSoftBg");
+
+        // 顶部信息区与底部操作/切幕区分行布局，确保任意长标题都不会挤压或裁切参数表与切幕按钮。
+        var infoGroup = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Top,
+            Children = { badgeRow, cutNoText, titleText, descText },
+        };
+        var footerGroup = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Bottom,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(34, 0, 0, 28),
+            Margin = new Thickness(0, 8, 0, 0),
+            Children = { actions, specs, cutBar },
         };
-        editorial.Children.Add(badgePill);
-        editorial.Children.Add(titleText);
-        editorial.Children.Add(metaRow);
-        editorial.Children.Add(actions);
+        var left = new Grid();
+        left.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        left.Children.Add(infoGroup);
+        Grid.SetRow(footerGroup, 1);
+        left.Children.Add(footerGroup);
 
-        prevButton = CreateChevronButton(AtelierIcons.ChevronLeft, "AtelierHeroPrev", "上一幅推荐", HorizontalAlignment.Left, new Thickness(16, 96, 0, 0));
-        prevButton.Click += (_, _) => Step(-1);
-        nextButton = CreateChevronButton(AtelierIcons.ChevronRight, "AtelierHeroNext", "下一幅推荐", HorizontalAlignment.Right, new Thickness(0, 96, 16, 0));
-        nextButton.Click += (_, _) => Step(1);
+        var split = new Grid();
+        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.9, GridUnitType.Star), MinWidth = 300 });
+        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
+        split.Children.Add(left);
+        Grid.SetColumn(stageHost, 2);
+        split.Children.Add(stageHost);
 
-        stage.Children.Add(backImage);
-        stage.Children.Add(frontImage);
-        stage.Children.Add(scrimBottom);
-        stage.Children.Add(scrimLeft);
-        stage.Children.Add(editorial);
-        stage.Children.Add(thumbStrip);
-        stage.Children.Add(prevButton);
-        stage.Children.Add(nextButton);
+        card.Padding = new Thickness(18);
+        card.CornerRadius = new CornerRadius(6);
+        card.BorderThickness = new Thickness(2);
+        card.Margin = new Thickness(0, 0, 6, 6);
+        card.SetResourceReference(Border.BackgroundProperty, "CardBg");
+        card.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
+        card.Child = split;
 
-        stageFrame = new Border
-        {
-            CornerRadius = new CornerRadius(18),
-            BorderThickness = new Thickness(1.2),
-            BorderBrush = Frozen(Color.FromArgb(0x85, 0xFF, 0xFF, 0xFF)),
-            ClipToBounds = true,
-            Child = stage,
-        };
-        Child = stageFrame;
+        var shadow = new Border { CornerRadius = new CornerRadius(6), Margin = new Thickness(6, 6, 0, 0) };
+        shadow.SetResourceReference(Border.BackgroundProperty, "CelShadowBrush");
 
-        stageFrame.SizeChanged += (_, e) =>
-        {
-            stageFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 18, 18);
-            double top = Math.Clamp((e.NewSize.Height - 190) * 0.56, 20, 136);
-            prevButton.Margin = new Thickness(16, top, 0, 0);
-            nextButton.Margin = new Thickness(0, top, 16, 0);
-        };
+        Child = new Grid { Children = { shadow, card } };
+
         timer.Tick += (_, _) => Step(1);
         MouseEnter += (_, _) => timer.Stop();
         MouseLeave += (_, _) => RestartTimer();
@@ -208,9 +172,6 @@ public sealed class AtelierHero : Border
         {
             timer.Stop();
             CancelLoad();
-            thumbLoading?.Cancel();
-            thumbLoading?.Dispose();
-            thumbLoading = null;
         };
     }
 
@@ -225,8 +186,16 @@ public sealed class AtelierHero : Border
     {
         if (slides.Count == 0) return;
         bool fav = PieceTile.FavoriteLookup?.Invoke(slides[slideIndex].Piece.FilePath) ?? false;
-        favIcon.Stroke = fav ? SakuraPink : Brushes.White;
-        favIcon.Fill = fav ? SakuraPink : Brushes.Transparent;
+        if (fav)
+        {
+            favIcon.SetResourceReference(Shape.StrokeProperty, "SakuraPink");
+            favIcon.SetResourceReference(Shape.FillProperty, "SakuraPink");
+        }
+        else
+        {
+            favIcon.SetResourceReference(Shape.StrokeProperty, "InkPrimary");
+            favIcon.Fill = Brushes.Transparent;
+        }
         favLabel.Text = fav ? "已收藏" : "收藏";
     }
 
@@ -242,7 +211,7 @@ public sealed class AtelierHero : Border
         {
             slideIndex = 0;
             activePath = null;
-            BuildThumbStrip();
+            BuildCutBar();
         }
         else if (slideIndex >= slides.Count)
         {
@@ -252,75 +221,39 @@ public sealed class AtelierHero : Border
         bool multi = slides.Count > 1;
         prevButton.Visibility = multi ? Visibility.Visible : Visibility.Collapsed;
         nextButton.Visibility = multi ? Visibility.Visible : Visibility.Collapsed;
-        thumbStrip.Visibility = multi ? Visibility.Visible : Visibility.Collapsed;
+        cutBar.Visibility = multi ? Visibility.Visible : Visibility.Collapsed;
         ShowSlide(animate: false);
         RestartTimer();
     }
 
-    private async void BuildThumbStrip()
+    private void BuildCutBar()
     {
-        thumbLoading?.Cancel();
-        thumbLoading?.Dispose();
-        thumbLoading = new CancellationTokenSource();
-        var token = thumbLoading.Token;
-
-        thumbStrip.Children.Clear();
-        thumbCards.Clear();
+        cutBar.Children.Clear();
+        cutButtons.Clear();
         for (int i = 0; i < slides.Count; i++)
         {
             int target = i;
-            var img = new Image { Stretch = Stretch.UniformToFill };
-            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            var bar = new Border
+            var label = new TextBlock { Text = $"{i + 1:00}", FontFamily = MonoFont, FontSize = 11.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var button = new Button
             {
-                Height = 3,
-                Width = 0,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Background = BrandSky,
-            };
-            var grid = new Grid { Children = { img, bar } };
-            var card = new Border
-            {
-                Width = 80,
-                Height = 48,
-                CornerRadius = new CornerRadius(9),
-                ClipToBounds = true,
-                BorderThickness = new Thickness(1.4),
-                BorderBrush = Frozen(Color.FromArgb(0x45, 0xFF, 0xFF, 0xFF)),
-                Background = StageBlack,
-                Margin = new Thickness(i == 0 ? 0 : 8, 0, 0, 0),
+                Width = 42,
+                Height = 30,
+                Margin = new Thickness(0, 0, 8, 0),
+                Padding = new Thickness(0),
+                Content = label,
                 Cursor = Cursors.Hand,
-                Child = grid,
-                ToolTip = slides[i].Chapter.Title,
+                FocusVisualStyle = null,
             };
-            card.SizeChanged += (_, e) => card.Clip = new RectangleGeometry(new Rect(e.NewSize), 9, 9);
-            card.MouseLeftButtonUp += (_, e) =>
+            button.SetResourceReference(FrameworkElement.StyleProperty, "SegmentChipButton");
+            AutomationProperties.SetAutomationId(button, $"AtelierHeroCut_{i}");
+            button.Click += (_, _) =>
             {
                 slideIndex = target;
                 ShowSlide(animate: true);
                 RestartTimer();
-                e.Handled = true;
             };
-            thumbCards.Add((card, img, bar));
-            thumbStrip.Children.Add(card);
-        }
-
-        for (int i = 0; i < slides.Count; i++)
-        {
-            if (token.IsCancellationRequested) return;
-            try
-            {
-                var bmp = await AtelierThumbs.GetAsync(slides[i].Piece, AtelierThumbs.Small, token);
-                if (!token.IsCancellationRequested && i < thumbCards.Count) thumbCards[i].Thumb.Source = bmp;
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or NotSupportedException or System.IO.FileFormatException)
-            {
-            }
+            cutButtons.Add((button, label));
+            cutBar.Children.Add(button);
         }
     }
 
@@ -339,12 +272,21 @@ public sealed class AtelierHero : Border
         var piece = current.Piece;
         var chapter = current.Chapter;
 
-        badgeText.Text = $"精选策展 · {chapter.Kind}";
+        kindStampText.Text = chapter.Kind;
+        cutNoText.Text = $"CUT {slideIndex + 1:00}";
         titleText.Text = chapter.Title;
-        authorText.Text = piece.Author.Length > 0 ? $"画师 {piece.Author}" : "个人典藏";
-        specText.Text = $"{piece.Width} × {piece.Height}  ·  {chapter.Pieces.Count} 幅";
+        titleText.ToolTip = chapter.Title;
+        descText.Text = $"{chapter.Byline} · {chapter.Kind}";
+        descText.ToolTip = descText.Text;
+        artistValue.Text = piece.Author.Length > 0 ? piece.Author : "个人典藏";
+        artistValue.ToolTip = artistValue.Text;
+        sizeValue.Text = $"{piece.Width}×{piece.Height}";
+        sizeValue.ToolTip = sizeValue.Text;
+        scoreValue.Text = piece.Score > 0 ? piece.Score.ToString() : "—";
+        scoreValue.ToolTip = scoreValue.Text;
+        stickerText.Text = $"#{piece.PostId}";
         RefreshFavorite();
-        UpdateThumbHighlights();
+        UpdateCutHighlights();
 
         if (!IsLoaded || activePath == piece.FilePath) return;
         activePath = piece.FilePath;
@@ -361,17 +303,11 @@ public sealed class AtelierHero : Border
             {
                 var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
                 frontImage.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(420)) { EasingFunction = ease });
-                frontScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1.03, 1.0, TimeSpan.FromMilliseconds(650)) { EasingFunction = ease });
-                frontScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.03, 1.0, TimeSpan.FromMilliseconds(650)) { EasingFunction = ease });
             }
             else
             {
                 frontImage.BeginAnimation(OpacityProperty, null);
-                frontScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-                frontScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
                 frontImage.Opacity = 1;
-                frontScale.ScaleX = 1;
-                frontScale.ScaleY = 1;
             }
         }
         catch (OperationCanceledException)
@@ -382,26 +318,43 @@ public sealed class AtelierHero : Border
         }
     }
 
-    private void UpdateThumbHighlights()
+    private void UpdateCutHighlights()
     {
-        for (int i = 0; i < thumbCards.Count; i++)
+        for (int i = 0; i < cutButtons.Count; i++)
         {
             bool active = i == slideIndex;
-            var (frame, _, progress) = thumbCards[i];
-            frame.BorderBrush = active ? ActiveThumbRim : Frozen(Color.FromArgb(0x45, 0xFF, 0xFF, 0xFF));
-            frame.BorderThickness = new Thickness(active ? 1.8 : 1.4);
-            frame.Effect = active ? ThumbGlow : null;
-            frame.Opacity = active ? 1.0 : 0.78;
-            progress.BeginAnimation(WidthProperty, null);
-            if (active)
-            {
-                progress.BeginAnimation(WidthProperty, new DoubleAnimation(0, 80, TimeSpan.FromSeconds(7)));
-            }
-            else
-            {
-                progress.Width = 0;
-            }
+            cutButtons[i].Button.Tag = active ? "active" : null;
+            cutButtons[i].Label.SetResourceReference(TextBlock.ForegroundProperty, active ? "BrandInk" : "InkPrimary");
         }
+    }
+
+    private void UpdateStageGeometry(Size size)
+    {
+        if (size.Width <= 4 || size.Height <= 4) return;
+        double cut = Math.Clamp(Math.Min(size.Width, size.Height) * 0.06, 14, 26);
+        var geometry = BuildEditorialChamferGeometry(size, cut);
+        stageClip.Clip = geometry;
+        stageRim.Data = geometry;
+        stageRim.SetResourceReference(Shape.StrokeProperty, "CelBorderBrush");
+    }
+
+    private static Geometry BuildEditorialChamferGeometry(Size size, double cut)
+    {
+        double w = Math.Max(4, size.Width);
+        double h = Math.Max(4, size.Height);
+        double c = Math.Clamp(cut, 2, Math.Min(w, h) * 0.3);
+        var geo = new StreamGeometry();
+        using (var ctx = geo.Open())
+        {
+            ctx.BeginFigure(new Point(c, 0), true, true);
+            ctx.LineTo(new Point(w, 0), true, true);
+            ctx.LineTo(new Point(w, h - c), true, true);
+            ctx.LineTo(new Point(w - c, h), true, true);
+            ctx.LineTo(new Point(0, h), true, true);
+            ctx.LineTo(new Point(0, c), true, true);
+        }
+        geo.Freeze();
+        return geo;
     }
 
     private void OpenCurrent()
@@ -430,6 +383,96 @@ public sealed class AtelierHero : Border
         loading = null;
     }
 
+    private static Grid CreateStamp(string text, bool pink, Thickness? margin = null) =>
+        CreateStamp(new TextBlock { Text = text, FontFamily = MonoFont, FontSize = 10.5, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center }, pink, margin);
+
+    private static Grid CreateStamp(TextBlock label, bool pink, Thickness? margin = null)
+    {
+        var main = new Border
+        {
+            Padding = new Thickness(8, 3, 8, 3),
+            Margin = new Thickness(0, 0, 2, 2),
+            BorderThickness = new Thickness(2),
+            CornerRadius = new CornerRadius(2),
+            Child = label,
+        };
+        main.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
+        if (pink)
+        {
+            main.SetResourceReference(Border.BackgroundProperty, "SakuraPink");
+            label.Foreground = Brushes.White;
+        }
+        else
+        {
+            main.SetResourceReference(Border.BackgroundProperty, "CelYellow");
+            label.SetResourceReference(TextBlock.ForegroundProperty, "CelYellowInk");
+        }
+        var shadow = new Border { CornerRadius = new CornerRadius(2), Margin = new Thickness(2, 2, 0, 0) };
+        shadow.SetResourceReference(Border.BackgroundProperty, "CelShadowBrush");
+        var grid = new Grid { Margin = margin ?? new Thickness(0) };
+        grid.Children.Add(shadow);
+        grid.Children.Add(main);
+        return grid;
+    }
+
+    private Grid BuildSpecs()
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        AddSpecCell(grid, 0, "ARTIST", artistValue);
+        AddSpecCell(grid, 2, "SIZE", sizeValue);
+        AddSpecCell(grid, 4, "SCORE", scoreValue);
+        return grid;
+    }
+
+    private static void AddSpecCell(Grid grid, int column, string label, TextBlock value)
+    {
+        var key = new TextBlock { Text = label, FontFamily = MonoFont, FontSize = 9.5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) };
+        key.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
+        value.SetResourceReference(TextBlock.ForegroundProperty, "InkPrimary");
+        var cell = new StackPanel { Margin = new Thickness(10, 6, 10, 6), Children = { key, value } };
+        Grid.SetColumn(cell, column);
+        grid.Children.Add(cell);
+        if (column < 4)
+        {
+            var divider = new Border { Width = 2 };
+            divider.SetResourceReference(Border.BackgroundProperty, "CelBorderBrush");
+            Grid.SetColumn(divider, column + 1);
+            grid.Children.Add(divider);
+        }
+    }
+
+    private Button CreateOpenButton()
+    {
+        var stack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var play = AtelierIcons.CreateIcon(PlayTriangle, 10, null, null, 0);
+        play.SetResourceReference(Shape.FillProperty, "BrandInk");
+        stack.Children.Add(play);
+        stack.Children.Add(new TextBlock
+        {
+            Text = "立即鉴赏",
+            FontSize = 12.5,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(7, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        var button = new Button
+        {
+            Content = stack,
+            Padding = new Thickness(16, 8, 18, 8),
+            Cursor = Cursors.Hand,
+            FocusVisualStyle = null,
+        };
+        button.SetResourceReference(FrameworkElement.StyleProperty, "PrimaryActionButton");
+        AutomationProperties.SetAutomationId(button, "AtelierHeroOpen");
+        return button;
+    }
+
     private Button CreateFavButton()
     {
         var stack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -439,120 +482,36 @@ public sealed class AtelierHero : Border
         var button = new Button
         {
             Content = stack,
-            Padding = new Thickness(16, 9, 18, 9),
+            Padding = new Thickness(14, 8, 16, 8),
+            Margin = new Thickness(10, 0, 0, 0),
             Cursor = Cursors.Hand,
-            Template = BuildGlassButtonTemplate(11, Color.FromArgb(0x62, 0x12, 0x1A, 0x30), Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)),
+            FocusVisualStyle = null,
         };
+        button.SetResourceReference(FrameworkElement.StyleProperty, "SegmentChipButton");
         AutomationProperties.SetAutomationId(button, "AtelierHeroFav");
         return button;
     }
 
-    private static Button CreatePrimaryButton(string text, string automationId)
-    {
-        var stack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        stack.Children.Add(AtelierIcons.CreateIcon(PlayTriangle, 10, null, Brushes.White, 0));
-        stack.Children.Add(new TextBlock
-        {
-            Text = text,
-            Foreground = Brushes.White,
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(7, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        var button = new Button
-        {
-            Content = stack,
-            Padding = new Thickness(20, 9, 22, 9),
-            Cursor = Cursors.Hand,
-            Effect = PrimaryGlow,
-            Template = BuildPrimaryButtonTemplate(),
-        };
-        AutomationProperties.SetAutomationId(button, automationId);
-        return button;
-    }
-
-    private static Button CreateChevronButton(Geometry icon, string automationId, string name, HorizontalAlignment align, Thickness margin)
+    private static Button CreateChevronButton(Geometry icon, string automationId, string name, HorizontalAlignment align)
     {
         var button = new Button
         {
-            Width = 38,
-            Height = 38,
+            Width = 30,
+            Height = 30,
             Padding = new Thickness(0),
             HorizontalAlignment = align,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = margin,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = align == HorizontalAlignment.Left ? new Thickness(10, 0, 0, 0) : new Thickness(0, 0, 10, 0),
             Cursor = Cursors.Hand,
-            Content = AtelierIcons.CreateIcon(icon, 15, Brushes.White, null, 2.1),
-            Template = BuildGlassButtonTemplate(19, Color.FromArgb(0x5A, 0x0E, 0x16, 0x2B), Color.FromArgb(0x4C, 0xFF, 0xFF, 0xFF)),
+            Content = AtelierIcons.CreateIcon(icon, 13, Brushes.White, null, 2),
+            Background = Frozen(Color.FromArgb(0xCC, 0x14, 0x19, 0x26)),
+            BorderBrush = Brushes.White,
+            BorderThickness = new Thickness(1.5),
+            FocusVisualStyle = null,
         };
         AutomationProperties.SetAutomationId(button, automationId);
         AutomationProperties.SetName(button, name);
         return button;
-    }
-
-    private static ControlTemplate BuildPrimaryButtonTemplate()
-    {
-        var frame = new FrameworkElementFactory(typeof(Border), "Frame");
-        frame.SetValue(Border.BackgroundProperty, PrimaryGradient);
-        frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(11));
-        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-        presenter.SetValue(ContentPresenter.MarginProperty, new TemplateBindingExtension(Control.PaddingProperty));
-        presenter.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        presenter.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
-        frame.AppendChild(presenter);
-
-        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(UIElement.OpacityProperty, 0.92, "Frame"));
-        return new ControlTemplate(typeof(Button)) { VisualTree = frame, Triggers = { hover } };
-    }
-
-    private static ControlTemplate BuildGlassButtonTemplate(double radius, Color bg, Color border)
-    {
-        var frame = new FrameworkElementFactory(typeof(Border), "Frame");
-        frame.SetValue(Border.BackgroundProperty, Frozen(bg));
-        frame.SetValue(Border.BorderBrushProperty, Frozen(border));
-        frame.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-        frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
-        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-        presenter.SetValue(ContentPresenter.MarginProperty, new TemplateBindingExtension(Control.PaddingProperty));
-        presenter.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        presenter.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
-        frame.AppendChild(presenter);
-
-        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Border.BackgroundProperty, Frozen(Color.FromArgb(0x9C, 0x14, 0x1D, 0x35)), "Frame"));
-        hover.Setters.Add(new Setter(Border.BorderBrushProperty, BrandSky, "Frame"));
-        return new ControlTemplate(typeof(Button)) { VisualTree = frame, Triggers = { hover } };
-    }
-
-    private static Brush BuildPrimaryBrush()
-    {
-        var brush = new LinearGradientBrush(
-            new GradientStopCollection
-            {
-                new(Color.FromRgb(0x36, 0x79, 0xFF), 0),
-                new(Color.FromRgb(0x5C, 0xA4, 0xFF), 1),
-            },
-            new Point(0, 0),
-            new Point(1, 1));
-        brush.Freeze();
-        return brush;
-    }
-
-    private static Effect FrozenEffect(Color color, double blur, double depth, double opacity)
-    {
-        var effect = new DropShadowEffect
-        {
-            Color = color,
-            BlurRadius = blur,
-            ShadowDepth = depth,
-            Direction = 270,
-            Opacity = opacity,
-        };
-        effect.Freeze();
-        return effect;
     }
 
     private static Brush Frozen(Color color)

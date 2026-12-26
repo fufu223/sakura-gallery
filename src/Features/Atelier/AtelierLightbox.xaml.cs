@@ -318,7 +318,7 @@ public partial class AtelierLightbox : UserControl
 
     private void ViewportSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        Viewport.Clip = new RectangleGeometry(new Rect(new Point(), e.NewSize), 15, 15);
+        Viewport.Clip = new RectangleGeometry(new Rect(new Point(), e.NewSize), 4, 4);
     }
 
     private void ApplyZoomLayout()

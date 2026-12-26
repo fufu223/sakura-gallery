@@ -184,7 +184,7 @@ function New-StressBooks {
                     $bytes = [Text.Encoding]::UTF8.GetBytes($entries[$key]); $stream.Write($bytes, 0, $bytes.Length)
                 } finally { $stream.Dispose() }
             }
-            $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $repoRoot 'src\Assets\Frames\rain-1.jpg'), 'art.jpg')
+            $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $repoRoot 'src\Assets\Frames\novel-dusk.jpg'), 'art.jpg')
         } finally { $zip.Dispose() }
     }
     return $folder
@@ -298,9 +298,14 @@ function Test-NovelShelf {
                 Write-Host 'NOVEL_ILLUSTRATION=PASS'
             }
             $captured.Add((Save-Shot $hwnd '12-novel-reading-sky.png'))
-            Invoke-Id $proc $win 'AtelierThemeToggle'
+            Invoke-Id $proc $win 'AtelierNovelSettings'
+            $null = Wait-For $proc { Find-Id $win 'AtelierNovelThemeNight' } '阅读器独立星夜按钮'
+            Invoke-Id $proc $win 'AtelierNovelThemeNight'
+            Invoke-Id $proc $win 'AtelierNovelSettings'
             Start-Sleep -Milliseconds 350
             $captured.Add((Save-Shot $hwnd '13-novel-reading-starlight.png'))
+            Invoke-Id $proc $win 'AtelierThemeToggle'
+            Start-Sleep -Milliseconds 300
         }
         Invoke-Id $proc $win 'AtelierNovelBack'
         if (-not $multiTitle) { throw '样本没有可切换章节的 EPUB。' }
@@ -308,6 +313,7 @@ function Test-NovelShelf {
         $null = Wait-For $proc { Find-Id $win 'AtelierPickFolder' } '返回画集空态'
         Invoke-Id $proc $win 'RailNovelBtn'
         $null = Wait-For $proc { Find-Id $win 'AtelierNovelRecentOpen' } '再次进入书架并显示续读入口'
+        Start-Sleep -Milliseconds 350
         $captured.Add((Save-Shot $hwnd '15-novel-recent-starlight.png'))
     } finally { Stop-Atelier $proc }
 
@@ -319,9 +325,12 @@ function Test-NovelShelf {
         $card = Wait-For $proc { $win.FindFirst($descendants, $query) } '重启恢复文库目录'
         $card.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         Wait-Chapter $proc $win 2
+        $savedCfg = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+        if ($savedCfg.NovelSettings.NightMode -ne $true) { throw '阅读器独立星夜外观未持久化。' }
         Invoke-Id $proc $win 'AtelierNovelSettings'
         $size = Wait-For $proc { Find-Id $win 'AtelierNovelFontSize' } '重启恢复字号设置'
         if ($size.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value -ne 22) { throw '字号未持久化。' }
+        Invoke-Id $proc $win 'AtelierNovelThemePaper'
         Invoke-Id $proc $win 'AtelierNovelSettings'
         Invoke-Id $proc $win 'AtelierNovelPrevious'
         Wait-Chapter $proc $win 1
@@ -492,6 +501,46 @@ try {
     $null = Wait-For $proc { Find-Id $win 'AtelierHeroOpen' } '1920 Hero'
     Start-Sleep -Milliseconds 1800
     $captured.Add((Save-Shot $hwnd '10-exhibition-1920.png'))
+} finally {
+    Stop-Atelier $proc
+}
+
+# 3. 最小尺寸 960x620 顶栏防挤压与 Hero 全切幕（含长标题）防裁切几何断言
+$compactProfile = Join-Path $runRoot 'profile-compact'
+$null = New-Item -ItemType Directory -Force -Path $compactProfile
+$proc, $win, $hwnd = Start-Atelier @('--atelier', '--dir', $Dataset, '--width', '960', '--height', '620') $compactProfile
+try {
+    $heroOpen = Wait-For $proc { Find-Id $win 'AtelierHeroOpen' } '960 Hero'
+    $themeAll = Wait-For $proc { Find-Id $win 'ThemeCard_all' } '960 主题卡'
+    $routeExplore = Wait-For $proc { Find-Id $win 'RouteExplore' } '960 顶栏探索标签'
+    $statusBtn = Wait-For $proc { Find-Id $win 'HeaderStatusBtn' } '960 顶栏状态胶囊'
+    Start-Sleep -Milliseconds 600
+    $rExplore = $routeExplore.Current.BoundingRectangle
+    $rStatus = $statusBtn.Current.BoundingRectangle
+    if ($rExplore.Right -gt $rStatus.Left) {
+        throw "960px 顶栏路由槽与状态胶囊发生挤压重叠：RouteExplore.Right=$($rExplore.Right) > HeaderStatusBtn.Left=$($rStatus.Left)"
+    }
+    $cutIdx = 0
+    while ($true) {
+        $cutBtn = Find-Id $win "AtelierHeroCut_$cutIdx"
+        if (-not $cutBtn) { break }
+        $cutBtn.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 250
+        $rOpen = (Find-Id $win 'AtelierHeroOpen').Current.BoundingRectangle
+        $rTheme = (Find-Id $win 'ThemeCard_all').Current.BoundingRectangle
+        $rCut = $cutBtn.Current.BoundingRectangle
+        if ($rOpen.Height -lt 28) { throw "CUT $($cutIdx + 1) 立即鉴赏按钮高度异常：$($rOpen.Height)" }
+        if ($rCut.Height -lt 28) { throw "CUT $($cutIdx + 1) 切幕按钮被挤压裁切：Height=$($rCut.Height)" }
+        if ($rCut.Top -lt ($rOpen.Bottom + 40)) { throw "CUT $($cutIdx + 1) 切幕按钮覆盖操作钮或参数表：Cut.Top=$($rCut.Top), Open.Bottom=$($rOpen.Bottom)" }
+        if ($rCut.Bottom -gt ($rTheme.Top - 20)) { throw "CUT $($cutIdx + 1) 切幕按钮超出 Hero 边界：Cut.Bottom=$($rCut.Bottom), Theme.Top=$($rTheme.Top)" }
+        $cutIdx++
+    }
+    if ($cutIdx -lt 2) { throw "未找到足够的 Hero 切幕按钮进行长标题回归（找到 $cutIdx 个）" }
+    # 回到长标题 CUT 02 截图留证。
+    Invoke-Id $proc $win 'AtelierHeroCut_1'
+    Start-Sleep -Milliseconds 900
+    $captured.Add((Save-Shot $hwnd '12-exhibition-compact-960.png'))
+    Write-Host "HERO_COMPACT_BOUNDS=PASS (cuts=$cutIdx)"
 } finally {
     Stop-Atelier $proc
 }

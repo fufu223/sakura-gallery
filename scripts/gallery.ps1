@@ -1,15 +1,13 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
-构建或启动映集桌面客户端。
+构建或启动映集桌面客户端（画集艺术室与轻小说文库）。
 .DESCRIPTION
-默认发布当前源码并启动画集艺术室。使用 -Studio 或 -Classic 进入兼容入口，使用 -Build 只构建发布包。
+默认发布当前源码并启动画集艺术室。使用 -Build 只构建发布包，使用 -NoBuild 复用已有发布物。
 .PARAMETER Build
 只执行 Windows x64 框架依赖单文件发布，不启动应用。
-.PARAMETER Studio
-启动私人藏馆兼容入口。
-.PARAMETER Classic
-启动经典图片整理兼容入口。
+.PARAMETER Atelier
+显式指定启动画集艺术室（默认行为）。
 .PARAMETER Dir
 为艺术室指定只读图片目录。
 .PARAMETER NoBuild
@@ -23,13 +21,7 @@ param(
     [switch] $Atelier,
     [Parameter(ParameterSetName = 'Atelier')]
     [string] $Dir,
-    [Parameter(ParameterSetName = 'Studio', Mandatory)]
-    [switch] $Studio,
-    [Parameter(ParameterSetName = 'Classic', Mandatory)]
-    [switch] $Classic,
     [Parameter(ParameterSetName = 'Atelier')]
-    [Parameter(ParameterSetName = 'Studio')]
-    [Parameter(ParameterSetName = 'Classic')]
     [switch] $NoBuild
 )
 
@@ -62,17 +54,10 @@ if (-not $NoBuild) {
     throw "找不到发布程序 $exe。请移除 -NoBuild 或先执行 gallery.ps1 -Build。"
 }
 
-$applicationArguments = @()
-switch ($PSCmdlet.ParameterSetName) {
-    'Studio' { $applicationArguments += '--studio' }
-    'Classic' { $applicationArguments += '--classic' }
-    default {
-        $applicationArguments += '--atelier'
-        if (-not [string]::IsNullOrWhiteSpace($Dir)) {
-            $applicationArguments += '--dir'
-            $applicationArguments += $Dir
-        }
-    }
+$applicationArguments = @('--atelier')
+if (-not [string]::IsNullOrWhiteSpace($Dir)) {
+    $applicationArguments += '--dir'
+    $applicationArguments += $Dir
 }
 $quotedArguments = foreach ($argument in $applicationArguments) {
     if ($argument -match '[\s"]') {

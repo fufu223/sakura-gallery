@@ -142,7 +142,7 @@ internal static class JustifiedLayout
 /// <summary>将任意作品列表编排为交错艺术框墙或斜切透卡墙。</summary>
 internal static class AtelierWallBuilder
 {
-    public const double Gap = 12;
+    public const double Gap = 14;
 
     /// <summary>生成完整的艺术展墙行序列。</summary>
     public static List<FlowItem> BuildWall(
@@ -156,7 +156,7 @@ internal static class AtelierWallBuilder
         if (pieces.Count == 0) return items;
 
         var shown = pieces.Count > displayLimit ? pieces.Take(displayLimit).ToList() : pieces;
-        if (shown.Count < 6)
+        if (shown.Count < 4)
         {
             BuildSmall(shown, inner, margin, chamfered, items);
         }
@@ -221,114 +221,90 @@ internal static class AtelierWallBuilder
         bool chamfered,
         List<FlowItem> items)
     {
-        double unitH = Math.Clamp(Math.Round(inner * 0.36), 340, 450);
-        double rowTarget = Math.Clamp(Math.Round(inner / 4.8), 185, 250);
+        // 漫画分镜不规则拼贴：4 列网格，首格（及每 7 幅的周期焦点）跨 2 列 2 行。
+        double rowH = Math.Clamp(Math.Round(inner * 0.145), 150, 190);
+        double colW = Math.Round((inner - Gap * 3) / 4);
         int i = 0;
-        int phase = 0;
 
         while (i < pieces.Count)
         {
             int left = pieces.Count - i;
-            if (phase % 2 == 0 && left >= 4)
+            if (left >= 7)
             {
-                if (phase % 4 == 0)
-                {
-                    items.Add(ModuleSpotlightLeft(pieces, i, inner, margin, unitH, chamfered));
-                }
-                else
-                {
-                    items.Add(ModuleTriptychRightTall(pieces, i, inner, margin, unitH, chamfered));
-                }
-
+                items.Add(ModuleManga(pieces, i, margin, colW, rowH, chamfered));
+                i += 7;
+            }
+            else if (left >= 4)
+            {
+                items.Add(ModuleMangaFour(pieces, i, margin, colW, rowH, chamfered));
                 i += 4;
             }
             else
             {
-                int take = Math.Min(left, phase % 3 == 1 ? 4 : 3);
-                var slice = pieces.Skip(i).Take(take).ToList();
-                var rows = JustifiedLayout.Rows(slice.Select(p => p.Aspect).ToList(), inner, rowTarget, Gap);
+                var slice = pieces.Skip(i).ToList();
+                var rows = JustifiedLayout.Rows(slice.Select(p => p.Aspect).ToList(), inner, Math.Clamp(rowH * 1.2, 180, 240), Gap);
                 foreach (var row in rows) items.Add(BuildRow(slice, row, inner, margin, chamfered));
-                i += take;
+                i = pieces.Count;
             }
-
-            phase++;
         }
     }
 
-    private static TilesItem ModuleSpotlightLeft(
+    private static TilesItem ModuleManga(
         IReadOnlyList<AtelierPiece> pieces,
         int start,
-        double inner,
         double margin,
-        double height,
+        double colW,
+        double rowH,
         bool chamfered)
     {
-        double wLead = Math.Round((inner - Gap) * 0.56);
-        double wRight = inner - Gap - wLead;
-        double hTop = Math.Round((height - Gap) * 0.47);
-        double hBot = height - Gap - hTop;
-        double wSub1 = Math.Round((wRight - Gap) * 0.5);
-        double wSub2 = wRight - Gap - wSub1;
-
-        var p0 = pieces[start];
-        var p1 = pieces[start + 1];
-        var p2 = pieces[start + 2];
-        var p3 = pieces[start + 3];
+        double w2 = colW * 2 + Gap;
+        double x2 = w2 + Gap;
+        double x3 = x2 + colW + Gap;
+        double y1 = rowH + Gap;
+        double y2 = (rowH + Gap) * 2;
+        var quad = new[] { pieces[start], pieces[start + 1], pieces[start + 2], pieces[start + 3], pieces[start + 4], pieces[start + 5], pieces[start + 6] };
 
         return new TilesItem
         {
-            Height = height + Gap,
+            Height = rowH * 3 + Gap * 3,
             Margin = margin,
             Tiles =
             [
-                new TileSlot(p0, 0, 0, wLead, height, AtelierThumbs.Large, chamfered, BadgeOf(p0)),
-                new TileSlot(p1, wLead + Gap, 0, wSub1, hTop, AtelierThumbs.Small, chamfered, BadgeOf(p1)),
-                new TileSlot(p2, wLead + Gap + wSub1 + Gap, 0, wSub2, hTop, AtelierThumbs.Small, chamfered, BadgeOf(p2)),
-                new TileSlot(p3, wLead + Gap, hTop + Gap, wRight, hBot, AtelierThumbs.Large, chamfered, BadgeOf(p3)),
+                new TileSlot(quad[0], 0, 0, w2, rowH * 2 + Gap, AtelierThumbs.Large, chamfered, BadgeOf(quad[0])),
+                new TileSlot(quad[1], x2, 0, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[1])),
+                new TileSlot(quad[2], x3, 0, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[2])),
+                new TileSlot(quad[3], x2, y1, w2, rowH, AtelierThumbs.Large, chamfered, BadgeOf(quad[3])),
+                new TileSlot(quad[4], 0, y2, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[4])),
+                new TileSlot(quad[5], colW + Gap, y2, w2, rowH, AtelierThumbs.Large, chamfered, BadgeOf(quad[5])),
+                new TileSlot(quad[6], x3, y2, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[6])),
             ],
         };
     }
 
-    private static TilesItem ModuleTriptychRightTall(
+    private static TilesItem ModuleMangaFour(
         IReadOnlyList<AtelierPiece> pieces,
         int start,
-        double inner,
         double margin,
-        double height,
+        double colW,
+        double rowH,
         bool chamfered)
     {
-        double wLeft = Math.Round((inner - Gap) * 0.66);
-        double wTall = inner - Gap - wLeft;
-        double hTop = Math.Round((height - Gap) * 0.46);
-        double hBot = height - Gap - hTop;
-        double wL1 = Math.Round((wLeft - Gap) * 0.5);
-        double wL2 = wLeft - Gap - wL1;
-
+        double w2 = colW * 2 + Gap;
+        double x2 = w2 + Gap;
+        double x3 = x2 + colW + Gap;
+        double y1 = rowH + Gap;
         var quad = new[] { pieces[start], pieces[start + 1], pieces[start + 2], pieces[start + 3] };
-        // 最窄长（宽高比最小）的作品放入右侧竖幅高框，减少裁剪。
-        int tallIdx = 3;
-        double minAspect = quad[3].Aspect;
-        for (int k = 0; k < 3; k++)
-        {
-            if (quad[k].Aspect < minAspect)
-            {
-                minAspect = quad[k].Aspect;
-                tallIdx = k;
-            }
-        }
-
-        if (tallIdx != 3) (quad[3], quad[tallIdx]) = (quad[tallIdx], quad[3]);
 
         return new TilesItem
         {
-            Height = height + Gap,
+            Height = rowH * 2 + Gap * 2,
             Margin = margin,
             Tiles =
             [
-                new TileSlot(quad[0], 0, 0, wL1, hTop, AtelierThumbs.Small, chamfered, BadgeOf(quad[0])),
-                new TileSlot(quad[1], wL1 + Gap, 0, wL2, hTop, AtelierThumbs.Small, chamfered, BadgeOf(quad[1])),
-                new TileSlot(quad[2], 0, hTop + Gap, wLeft, hBot, AtelierThumbs.Large, chamfered, BadgeOf(quad[2])),
-                new TileSlot(quad[3], wLeft + Gap, 0, wTall, height, AtelierThumbs.Large, chamfered, BadgeOf(quad[3])),
+                new TileSlot(quad[0], 0, 0, w2, rowH * 2 + Gap, AtelierThumbs.Large, chamfered, BadgeOf(quad[0])),
+                new TileSlot(quad[1], x2, 0, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[1])),
+                new TileSlot(quad[2], x3, 0, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[2])),
+                new TileSlot(quad[3], x2, y1, w2, rowH, AtelierThumbs.Large, chamfered, BadgeOf(quad[3])),
             ],
         };
     }

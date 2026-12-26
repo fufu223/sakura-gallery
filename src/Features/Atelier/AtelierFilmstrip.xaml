@@ -8,21 +8,24 @@
       <Setter Property="Height" Value="28"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Glass" CornerRadius="14" Background="{DynamicResource NavDockBg}"
-              BorderBrush="{DynamicResource CardGlassBorder}" BorderThickness="1">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+            <Grid Background="Transparent">
+              <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
+              <Border x:Name="Glass" CornerRadius="4" Margin="0,0,2,2" Background="{DynamicResource CardBg}"
+                BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Glass" Property="Background" Value="{DynamicResource NavActiveBg}"/>
-                <Setter TargetName="Glass" Property="BorderBrush" Value="{DynamicResource BrandSky}"/>
+                <Setter TargetName="Glass" Property="Background" Value="{DynamicResource CardSoftBg}"/>
+                <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="Glass" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
-                <Setter TargetName="Glass" Property="BorderThickness" Value="2"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Opacity" Value="0.45"/>
@@ -36,23 +39,25 @@
       <Setter Property="Margin" Value="3,0"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Background" Value="{DynamicResource CardSoftBg}"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Grid>
-              <Border CornerRadius="8" Background="{TemplateBinding Background}"
-                RenderOptions.BitmapScalingMode="HighQuality"/>
-              <Border x:Name="Rim" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource CardGlassBorder}"/>
-              <Border x:Name="FocusRing" Margin="3" CornerRadius="5" BorderThickness="1"
-                BorderBrush="{DynamicResource InkPrimary}" Visibility="Collapsed"/>
+            <Grid Background="Transparent">
+              <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
+              <Border x:Name="Rim" CornerRadius="4" Margin="0,0,2,2" Background="{TemplateBinding Background}"
+                BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" RenderOptions.BitmapScalingMode="HighQuality"/>
+              <Border x:Name="FocusRing" Margin="4" CornerRadius="2" BorderThickness="2"
+                BorderBrush="{DynamicResource CelYellow}" Visibility="Collapsed"/>
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource BrandSky}"/>
+                <Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+                <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
               </Trigger>
               <Trigger Property="Tag" Value="active">
-                <Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource BrandSky}"/>
-                <Setter TargetName="Rim" Property="BorderThickness" Value="2.5"/>
+                <Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+                <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/>
@@ -64,7 +69,7 @@
     </Style>
   </UserControl.Resources>
   <StackPanel>
-    <TextBlock Text="同组画作" Foreground="{DynamicResource InkPrimary}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+    <TextBlock x:Name="CountLabel" Text="同组画作" Foreground="{DynamicResource InkPrimary}" FontSize="13.5" FontWeight="Bold" Margin="0,0,0,8"/>
     <Grid>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/>

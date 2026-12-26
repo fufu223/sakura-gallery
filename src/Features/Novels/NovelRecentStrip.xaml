@@ -5,62 +5,151 @@
     <ResourceDictionary Source="pack://application:,,,/Features/Novels/NovelShelfVisuals.xaml"/>
   </UserControl.Resources>
   <ListBox x:Name="RecentList" AutomationProperties.AutomationId="AtelierNovelRecent" AutomationProperties.Name="最近阅读"
-           Background="Transparent" BorderThickness="0" Padding="0"
+           Background="Transparent" BorderThickness="0" Padding="0,2,0,8"
            ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
            ScrollViewer.CanContentScroll="False" ScrollViewer.PanningMode="HorizontalOnly" PreviewMouseWheel="ScrollRecent"
            PreviewMouseMove="HoverRecent" PreviewTouchDown="StartSwipe" PreviewTouchUp="FinishSwipe">
     <ListBox.Template>
       <ControlTemplate TargetType="ListBox">
         <ScrollViewer x:Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
-                      PanningMode="HorizontalOnly" Focusable="False"><ItemsPresenter/></ScrollViewer>
+                      PanningMode="HorizontalOnly" Focusable="False">
+          <ItemsPresenter/>
+        </ScrollViewer>
       </ControlTemplate>
     </ListBox.Template>
-    <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+    <ListBox.ItemsPanel>
+      <ItemsPanelTemplate>
+        <StackPanel Orientation="Horizontal"/>
+      </ItemsPanelTemplate>
+    </ListBox.ItemsPanel>
     <ListBox.ItemContainerStyle>
       <Style TargetType="ListBoxItem">
         <Setter Property="AutomationProperties.AutomationId" Value="AtelierNovelRecentItem"/>
         <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
         <Setter Property="ToolTip" Value="{Binding Title}"/>
-        <Setter Property="Margin" Value="0,0,23,2"/>
+        <Setter Property="Margin" Value="0,0,12,4"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Template"><Setter.Value>
-          <ControlTemplate TargetType="ListBoxItem">
-            <Grid x:Name="Card" Width="128" Height="179" ClipToBounds="True">
-              <Border x:Name="Glass" CornerRadius="11" Background="{StaticResource NovelGlass}" BorderBrush="{StaticResource NovelRim}" BorderThickness="1"/>
-              <ContentPresenter Width="128" Height="179" HorizontalAlignment="Left" Content="{Binding}" ContentTemplate="{StaticResource NovelJacket}"/>
-              <Grid Margin="128,0,0,0" ClipToBounds="True" x:Name="Details" Opacity="0">
-                <StackPanel Margin="23,0,13,0" Width="242" HorizontalAlignment="Left" VerticalAlignment="Center">
-                  <Border Background="#CE3279EF" CornerRadius="13" Padding="13,4" HorizontalAlignment="Left" BorderBrush="#705DADFF" BorderThickness="1">
-                    <TextBlock Text="{Binding RecentBadge}" Foreground="White" FontSize="13" FontWeight="SemiBold"/>
-                  </Border>
-                  <TextBlock Text="{Binding Title}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="23"
-                             FontWeight="SemiBold" Foreground="{StaticResource NovelInk}" Margin="0,7,0,3" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Text="{Binding Meta}" Foreground="{StaticResource NovelByline}" FontSize="14" TextTrimming="CharacterEllipsis"/>
-                  <Button x:Name="ReadButton" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,11,0,0" MinHeight="34" Padding="13,5"
-                          Style="{StaticResource NovelGlassButton}" AutomationProperties.Name="{Binding StateLabel}" AutomationProperties.AutomationId="AtelierNovelRecentOpen" Click="OpenRecent">
-                    <StackPanel Orientation="Horizontal"><Path Data="M0,0 L0,10 L8,5 Z" Width="9" Height="11" Stretch="Fill" Fill="#EAF9FF" VerticalAlignment="Center"/>
-                      <TextBlock Margin="8,0,0,0" Text="{Binding StateLabel}" Foreground="{StaticResource NovelInk}" FontSize="14"/>
-                    </StackPanel>
-                  </Button>
-                </StackPanel>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ListBoxItem">
+              <Grid x:Name="Card" Width="126" Height="184" ClipToBounds="False">
+                <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="5" Margin="4,4,0,0"/>
+                <Border x:Name="Shell" CornerRadius="5" Margin="0,0,4,4" Background="{DynamicResource CardBg}"
+                        BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" ClipToBounds="True">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="118"/>
+                      <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- 左侧封面 + 等宽黑底序号贴纸 + 2px 竖分隔线 -->
+                    <Border Grid.Column="0" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,0,2,0" ClipToBounds="True">
+                      <Grid>
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource NovelJacketCompact}"/>
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,6,0,0"
+                                Background="#E6141926" BorderBrush="#FFFFFF" BorderThickness="1" CornerRadius="2" Padding="5,1">
+                          <TextBlock Text="{Binding IndexLabel}" FontFamily="Consolas" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF"/>
+                        </Border>
+                      </Grid>
+                    </Border>
+                    <!-- 右侧展开续读卡 -->
+                    <Grid x:Name="Details" Grid.Column="1" Opacity="0" ClipToBounds="True">
+                      <StackPanel Width="262" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,14,0">
+                        <Border x:Name="Badge" HorizontalAlignment="Left" Background="{DynamicResource CardSoftBg}"
+                                BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="3" Padding="8,2">
+                          <TextBlock x:Name="BadgeText" Text="RECENT" FontFamily="Consolas" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource InkSecondary}"/>
+                        </Border>
+                        <TextBlock Text="{Binding Title}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="18"
+                                   FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" Margin="0,8,0,3" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Meta}" Foreground="{DynamicResource InkMuted}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                        <Grid Margin="0,10,0,12">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                          </Grid.ColumnDefinitions>
+                          <ProgressBar Height="6" Minimum="0" Maximum="1" Value="{Binding ReadFraction, Mode=OneWay}"
+                                       VerticalAlignment="Center" AutomationProperties.Name="全书阅读进度">
+                            <ProgressBar.Template>
+                              <ControlTemplate TargetType="ProgressBar">
+                                <Border x:Name="PART_Track" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5" CornerRadius="2" ClipToBounds="True">
+                                  <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{DynamicResource BrandBlue}"/>
+                                </Border>
+                              </ControlTemplate>
+                            </ProgressBar.Template>
+                          </ProgressBar>
+                          <TextBlock Grid.Column="1" Text="{Binding ProgressText}" FontFamily="Consolas" FontSize="11" FontWeight="Bold"
+                                     Foreground="{DynamicResource BrandBlue}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Button x:Name="ReadButton" Visibility="Collapsed" HorizontalAlignment="Left"
+                                Padding="12,6" FontSize="12" Foreground="{DynamicResource BrandInk}" Background="{DynamicResource BrandBlue}"
+                                BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                AutomationProperties.Name="{Binding StateLabel}" AutomationProperties.AutomationId="AtelierNovelRecentOpen" Click="OpenRecent">
+                          <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                              <Grid Background="Transparent">
+                                <Border x:Name="BtnShadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
+                                <Border x:Name="BtnBox" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="4" Padding="{TemplateBinding Padding}" Margin="0,0,2,2">
+                                  <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                              </Grid>
+                              <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                  <Setter TargetName="BtnShadow" Property="Background" Value="{DynamicResource CelYellow}"/>
+                                  <Setter TargetName="BtnBox" Property="Opacity" Value="0.92"/>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                  <Setter TargetName="BtnBox" Property="BorderBrush" Value="{DynamicResource CelYellow}"/>
+                                </Trigger>
+                              </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                          </Button.Template>
+                          <StackPanel Orientation="Horizontal">
+                            <Path Data="M0,0 L0,10 L8,5 Z" Width="8" Height="10" Stretch="Fill" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+                            <TextBlock Margin="7,0,0,0" Text="{Binding StateLabel}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+                    </Grid>
+                  </Grid>
+                </Border>
               </Grid>
-            </Grid>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Glass" Property="BorderBrush" Value="#C8E7FF"/></Trigger>
-              <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="ReadButton" Property="Visibility" Value="Visible"/>
-                <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                  <DoubleAnimation Storyboard.TargetName="Card" Storyboard.TargetProperty="Width" To="414" Duration="0:0:0.22" DecelerationRatio="0.75"/>
-                  <DoubleAnimation Storyboard.TargetName="Details" Storyboard.TargetProperty="Opacity" To="1" BeginTime="0:0:0.05" Duration="0:0:0.15"/>
-                </Storyboard></BeginStoryboard></Trigger.EnterActions>
-                <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                  <DoubleAnimation Storyboard.TargetName="Card" Storyboard.TargetProperty="Width" To="128" Duration="0:0:0.18" DecelerationRatio="0.75"/>
-                  <DoubleAnimation Storyboard.TargetName="Details" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.09"/>
-                </Storyboard></BeginStoryboard></Trigger.ExitActions>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value></Setter>
+              <ControlTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsLastRead}" Value="True">
+                  <Setter TargetName="Badge" Property="Background" Value="{DynamicResource CelYellow}"/>
+                  <Setter TargetName="BadgeText" Property="Text" Value="LAST READ"/>
+                  <Setter TargetName="BadgeText" Property="Foreground" Value="{DynamicResource CelYellowInk}"/>
+                </DataTrigger>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                  <Setter TargetName="Shell" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                  <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
+                  <Setter TargetName="ReadButton" Property="Visibility" Value="Visible"/>
+                  <Trigger.EnterActions>
+                    <BeginStoryboard>
+                      <Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="Card" Storyboard.TargetProperty="Width" To="420" Duration="0:0:0.22" DecelerationRatio="0.75"/>
+                        <DoubleAnimation Storyboard.TargetName="Details" Storyboard.TargetProperty="Opacity" To="1" BeginTime="0:0:0.05" Duration="0:0:0.15"/>
+                      </Storyboard>
+                    </BeginStoryboard>
+                  </Trigger.EnterActions>
+                  <Trigger.ExitActions>
+                    <BeginStoryboard>
+                      <Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="Card" Storyboard.TargetProperty="Width" To="126" Duration="0:0:0.18" DecelerationRatio="0.75"/>
+                        <DoubleAnimation Storyboard.TargetName="Details" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.09"/>
+                      </Storyboard>
+                    </BeginStoryboard>
+                  </Trigger.ExitActions>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
       </Style>
     </ListBox.ItemContainerStyle>
   </ListBox>

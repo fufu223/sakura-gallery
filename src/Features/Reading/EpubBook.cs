@@ -3,7 +3,6 @@ using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Xml;
 using System.Xml.Linq;
@@ -16,13 +15,12 @@ internal sealed record ChapterPage(string Title, IReadOnlyList<ReadingBlock> Blo
 
 internal sealed partial record EpubBook(string? FilePath, string Title, string Author, IReadOnlyList<ChapterRef> Chapters)
 {
-    private static readonly string[] sampleTitles = ["雨落在铁皮上", "寄往明天的信", "放晴时刻"];
     internal BitmapSource? Cover { get; private init; }
     private const int maxXml = 3 * 1024 * 1024;
     private const int maxImage = 12 * 1024 * 1024;
 
-    /// <summary>读取容器与 OPF 书脊，不提取文件到磁盘；空路径表示内置原创试读。</summary>
-    /// <param name="file">本地文件或内置试读。</param>
+    /// <summary>读取本地 EPUB 容器与 OPF 书脊，不提取文件到磁盘。</summary>
+    /// <param name="file">本地 EPUB 文件。</param>
     /// <param name="token">取消令牌。</param>
     /// <param name="requireCompleteSpine">若为 true，任何缺失或不支持的书脊条目均拒绝导入。</param>
     internal static EpubBook Open(ShelfFile file, CancellationToken token, bool requireCompleteSpine = false)
@@ -34,9 +32,9 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
 
     private static EpubBook OpenPackage(ShelfFile file, CancellationToken token, bool requireCompleteSpine, bool readCover)
     {
-        if (file.Path is null)
+        if (string.IsNullOrWhiteSpace(file.Path))
         {
-            return new(null, "雨棚下", "映集原创试读", sampleTitles.Select(t => new ChapterRef("", t)).ToList());
+            throw new InvalidOperationException("需要提供本地 EPUB 文件路径。");
         }
         using var stream = File.OpenRead(file.Path);
         using var zip = OpenArchive(stream);
@@ -267,7 +265,7 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
     {
         if (FilePath is null)
         {
-            return Sample(index);
+            throw new InvalidOperationException("需要提供本地 EPUB 文件路径。");
         }
         using var stream = File.OpenRead(FilePath);
         using var zip = OpenArchive(stream);
@@ -366,34 +364,6 @@ internal sealed partial record EpubBook(string? FilePath, string Title, string A
         }
         Flush();
         return new(title, blocks);
-    }
-
-    private static ChapterPage Sample(int index)
-    {
-        string[] passages = index switch
-        {
-            0 => ["末班车刚走，雨才落下来。先是两声，像有人在铁皮棚上扣门。然后整条街都响了。", "阿澄把书包抱到膝上。身边的空位压着一张褪色的车票，票角折成小小的船头。她认出背面的字迹：如果雨一直下，就在这里等。", "她把票翻过来，日期是明天。"],
-            1 => ["棚外的信箱有一条窄窄的缝，正好容那张票通过。阿澄没有投。她从练习簿上撕下一页，写了四个字：我会带伞。", "纸落到底的声音很轻。坐回长椅时，她发现脚边多了一把蓝格子的折伞。伞柄上缠着旧胶带，正是小时候弄丢的那把。", "这回她没有急着打开。她想听清雨慢下来的声音。"],
-            _ => ["天快亮时，第一辆车从雾里驶来。司机推开窗问她去哪里。", "阿澄摇摇头，把蓝格伞留给跑来的送报人。雨棚下少了那张票，却多出一小块干净的长椅。", "她往家走。屋檐的最后一滴水正好落进早餐铺门口的碗里，像一声很轻的早安。"]
-        };
-        var blocks = passages.Select(p => new ReadingBlock(p)).ToList();
-        try
-        {
-            var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/Frames/rain-3.jpg"));
-            if (resource != null)
-            {
-                using var stream = resource.Stream;
-                using var memory = new MemoryStream();
-                stream.CopyTo(memory);
-                memory.Position = 0;
-                blocks.Insert(2, new("雨棚下 · 原创试读插画", LocalShelf.Decode(memory, 1500)));
-            }
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // 安装包的试读图片缺失时仍可阅读完整原创文字。
-        }
-        return new(sampleTitles[index], blocks);
     }
 
     private static string NormalizeNamedEntities(string source) => NamedEntity().Replace(source, static match =>

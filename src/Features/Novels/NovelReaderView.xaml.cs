@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrismShelf.Features.Reading;
@@ -28,8 +29,8 @@ public sealed class NovelReaderItems : ItemsControl
     }
 }
 
-/// <summary>阅读样式及目录的默认显示方式。</summary>
-internal sealed record NovelReaderSettings(double FontSize = 19, double LineHeight = 32, bool FocusMode = false);
+/// <summary>阅读样式、目录默认显示方式与独立于艺术室的纸页 / 星夜外观。</summary>
+internal sealed record NovelReaderSettings(double FontSize = 18, double LineHeight = 34, bool FocusMode = false, bool NightMode = false);
 
 /// <summary>零基章节索引及章内滚动比例。</summary>
 internal sealed record NovelReadingPosition(int Chapter, double ScrollFraction, int? AnchorRow = null, double RowFraction = 0);
@@ -57,6 +58,7 @@ public partial class NovelReaderView : UserControl
     private NovelReadingPosition? resume;
     private bool ready;
     private bool focusMode;
+    private bool nightMode;
     private int displayedChapter = -1;
     private double displayedFraction;
     private int? anchorRow;
@@ -85,8 +87,10 @@ public partial class NovelReaderView : UserControl
         progressTimer.Tick += (_, _) => FlushProgress();
         BookTitle.Text = entry.Title;
         BookMeta.Text = entry.Meta;
-        FontSizeSlider.Value = Clamp(settings.FontSize, 14, 24, 19);
-        LineSpacingSlider.Value = Clamp(settings.LineHeight, 24, 44, 32);
+        FontSizeSlider.Value = Clamp(settings.FontSize, 15, 24, 18);
+        LineSpacingSlider.Value = Clamp(settings.LineHeight, 28, 46, 34);
+        nightMode = settings.NightMode;
+        ApplyReaderTheme();
         ApplyTypography();
         ApplyFocusMode(settings.FocusMode);
         ready = true;
@@ -112,6 +116,7 @@ public partial class NovelReaderView : UserControl
             book = opened;
             BookTitle.Text = opened.Title;
             BookMeta.Text = $"{(opened.Author.Length == 0 ? "佚名" : opened.Author)} · {opened.Chapters.Count} 章";
+            ChapterTotal.Text = $"{opened.Chapters.Count} 章";
             Chapters.ItemsSource = opened.Chapters;
             Chapters.SelectedIndex = Math.Clamp(resume?.Chapter ?? 0, 0, opened.Chapters.Count - 1);
         }
@@ -250,6 +255,7 @@ public partial class NovelReaderView : UserControl
     private void UpdateChapterPercent()
     {
         ChapterPercent.Text = readingScroll is { ScrollableHeight: > 0 } ? $"章内 {displayedFraction:P0}" : "本章一屏可读";
+        ChapterProgress.Value = displayedFraction;
     }
 
     private static VirtualizingStackPanel? FindRowsPanel(DependencyObject parent)
@@ -343,16 +349,16 @@ public partial class NovelReaderView : UserControl
     private void ApplyTypography()
     {
         SetValue(ReaderFontSizeProperty, FontSizeSlider.Value);
-        SetValue(ReaderLineHeightProperty, Math.Max(FontSizeSlider.Value + 4, LineSpacingSlider.Value));
-        FontSizeLabel.Text = $"{ReaderFontSize:0}";
-        LineSpacingLabel.Text = $"{ReaderLineHeight:0}";
+        SetValue(ReaderLineHeightProperty, Math.Max(FontSizeSlider.Value * 1.55, LineSpacingSlider.Value));
+        FontSizeLabel.Text = $"{ReaderFontSize:0} px";
+        LineSpacingLabel.Text = $"{ReaderLineHeight:0} px";
     }
 
     private void ApplyFocusMode(bool enabled)
     {
         focusMode = enabled;
-        ChapterPane.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
-        ChapterColumn.Width = new GridLength(enabled ? 0 : 216);
+        ChapterPaneHost.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+        ChapterColumn.Width = new GridLength(enabled ? 0 : 256);
         FocusButton.Content = enabled ? "退出专注" : "专注模式";
         if (!enabled)
         {
@@ -371,8 +377,37 @@ public partial class NovelReaderView : UserControl
 
     private void SaveSettings()
     {
-        SettingsStatus.Text = saveSettings(new(ReaderFontSize, LineSpacingSlider.Value, focusMode))
+        SettingsStatus.Text = saveSettings(new(ReaderFontSize, LineSpacingSlider.Value, focusMode, nightMode))
             ? "" : "设置已暂存，未能写入磁盘。";
+    }
+
+    /// <summary>切换阅读器独立外观：晴空纸页与星夜深读只改纸页配色，不影响艺术室全局主题。</summary>
+    private void ApplyReaderTheme()
+    {
+        Resources["PaperBg"] = Frozen(nightMode ? Color.FromRgb(0x14, 0x1A, 0x29) : Color.FromRgb(0xF9, 0xF4, 0xE8));
+        Resources["PaperInk"] = Frozen(nightMode ? Color.FromRgb(0xE8, 0xE2, 0xD7) : Color.FromRgb(0x2A, 0x24, 0x1E));
+        Resources["PaperMuted"] = Frozen(nightMode ? Color.FromRgb(0x94, 0xA0, 0xB8) : Color.FromRgb(0x85, 0x79, 0x66));
+        Resources["PaperRule"] = Frozen(nightMode ? Color.FromRgb(0x28, 0x34, 0x4E) : Color.FromRgb(0xDD, 0xD2, 0xBE));
+        Resources["PaperBorder"] = Frozen(nightMode ? Color.FromRgb(0xC8, 0xD8, 0xFA) : Color.FromRgb(0x14, 0x19, 0x26));
+        Resources["PaperShadow"] = Frozen(nightMode ? Color.FromRgb(0x25, 0x37, 0x5F) : Color.FromRgb(0x14, 0x19, 0x26));
+        Resources["PaperSoftBg"] = Frozen(nightMode ? Color.FromRgb(0x1B, 0x24, 0x3D) : Color.FromRgb(0xEF, 0xE9, 0xDC));
+        Resources["PaperScrollThumb"] = Frozen(nightMode ? Color.FromArgb(0x66, 0x8D, 0xA0, 0xC7) : Color.FromArgb(0x2E, 0x6B, 0x5E, 0x42));
+        PaperThemeBtn.Tag = nightMode ? null : "active";
+        NightThemeBtn.Tag = nightMode ? "active" : null;
+    }
+
+    private void ReaderThemeClick(object sender, RoutedEventArgs e)
+    {
+        nightMode = ReferenceEquals(sender, NightThemeBtn);
+        ApplyReaderTheme();
+        SaveSettings();
+    }
+
+    private static Brush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private void FocusModeClick(object sender, RoutedEventArgs e)

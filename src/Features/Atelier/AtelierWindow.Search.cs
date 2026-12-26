@@ -188,7 +188,7 @@ public partial class AtelierWindow
     {
         if (SearchCapsule is null) return;
         SearchCapsule.SetResourceReference(Border.BackgroundProperty, focused ? "SearchFocusBg" : "SearchBg");
-        SearchCapsule.SetResourceReference(Border.BorderBrushProperty, focused ? "BrandBlue" : "CardGlassBorder");
+        SearchCapsule.SetResourceReference(Border.BorderBrushProperty, focused ? "BrandBlue" : "CelBorderBrush");
     }
 
     private void PopulateSearchDropdown()

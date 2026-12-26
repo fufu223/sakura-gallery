@@ -38,6 +38,7 @@ public partial class AtelierFilmstrip : UserControl
         PreviousPage.IsEnabled = false;
         NextPage.IsEnabled = false;
         Visibility = items.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        CountLabel.Text = items.Count > 1 ? $"同组画作 · {items.Count} 幅" : "同组画作";
     }
 
     /// <summary>在界面线程同步主图选中状态，并展示该索引所在的一组缩略图。</summary>

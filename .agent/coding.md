@@ -13,14 +13,13 @@ C# 保留可空引用类型检查。文件流、监听器和取消令牌源由�
 
 ## 哪些方法需要注释
 
-- 新增或改变的公共 API、跨组件调用的 `internal` 方法写 `/// <summary>`，说明调用意图与可观察的结果。存在单位、空值语义、特殊返回值、调用线程、取消、磁盘写入或可恢复异常时，在 `<param>`、`<returns>`、`<remarks>` 或 `<exception>` 写明相应契约。实现接口时优先用 `<inheritdoc/>`。
+- 新增或改变的公共 API、跨组件调用的 `internal` 方法写 `/// <summary>`，说明调用意图与可观察的结果。存在单位、空值语义、特殊返回值、调用线程、取消、磁盘写入或可恢复异常时，在 `<param>`、`<returns>`、`<remarks>` 或 `<exception>` 写明相应契约。
 - 私有方法中的兼容分支、并发时序、回滚或看似可删的防护，用 `//` 就近写明原因和需要维持的条件。常规事件转发与取值器用清楚的命名表达。修改签名或失败语义时一并更新注释。
 - PowerShell 工具入口用注释帮助记录用途、参数和失败条件。XAML 注释适合记录特殊资源或焦点顺序的原因。历史改动原因放在提交记录中。
 
-以下示例基于现有的查看器关闭方法。返回值的解释告诉窗口调用方何时应取消关闭。[Viewer.xaml.cs](../src/Features/Viewer/Viewer.xaml.cs)
+以下示例基于现有的轻小说阅读器设置保存方法。[NovelReaderView.xaml.cs](../src/Features/Novels/NovelReaderView.xaml.cs)
 
 ```csharp
-/// <summary>尝试保存当前标签草稿并退出鉴赏。</summary>
-/// <returns>已退出时为 true。保存失败时为 false，调用方应保持查看器打开。</returns>
-public bool RequestExit()
+/// <summary>切换阅读器独立外观：晴空纸页与星夜深读只改纸页配色，不影响艺术室全局主题。</summary>
+private void ApplyReaderTheme()
 ```

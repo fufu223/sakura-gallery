@@ -27,13 +27,17 @@ public partial class AtelierWindow
 
     private void SyncNovelWallpaper()
     {
-        bool visible = currentRoute == GalleryRoute.Novel && NovelView.IsVisible && NovelReaderHost.Content == null;
-        NovelWallpaperBell.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        if (visible == wallpaperShelfVisible)
+        bool onNovelRoute = currentRoute == GalleryRoute.Novel;
+        bool shelf = onNovelRoute && NovelView.IsVisible && NovelReaderHost.Content == null;
+        NovelHeaderTools.Visibility = shelf ? Visibility.Visible : Visibility.Collapsed;
+        NovelWallpaperBell.Visibility = shelf ? Visibility.Visible : Visibility.Collapsed;
+        SetReadingScrim(onNovelRoute && !shelf);
+        ApplyNovelChrome(onNovelRoute);
+        if (onNovelRoute == wallpaperShelfVisible)
         {
             return;
         }
-        if (visible)
+        if (onNovelRoute)
         {
             wallpaperShelfVisible = true;
             _ = LoadNovelWallpaperAsync(store.NovelWallpaperPath, persist: false);
@@ -41,6 +45,32 @@ public partial class AtelierWindow
         else
         {
             HideNovelWallpaper();
+        }
+    }
+
+    // 方案 B：书架壁纸在窗景档案横幅内清晰呈现，阅读器打开时才显现低饱和模糊底衬避免白闪。
+    private void SetReadingScrim(bool reading)
+    {
+        if (NovelWallpaperLayer is null || NovelReadingScrim is null)
+        {
+            return;
+        }
+        if (reading)
+        {
+            NovelWallpaperLayer.Visibility = Visibility.Visible;
+            NovelReadingScrim.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(
+                1, TimeSpan.FromMilliseconds(220))
+            {
+                FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop,
+                EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
+            });
+            NovelReadingScrim.Opacity = 1;
+        }
+        else
+        {
+            NovelReadingScrim.BeginAnimation(UIElement.OpacityProperty, null);
+            NovelReadingScrim.Opacity = 0;
+            NovelWallpaperLayer.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -54,6 +84,12 @@ public partial class AtelierWindow
         }
         NovelWallpaperLayer.Visibility = Visibility.Collapsed;
         NovelWallpaperImage.Source = null;
+        NovelReaderBackdropImage.Source = null;
+        if (NovelReadingScrim is not null)
+        {
+            NovelReadingScrim.BeginAnimation(UIElement.OpacityProperty, null);
+            NovelReadingScrim.Opacity = 0;
+        }
     }
 
     private void NovelWallpaperClick(object sender, RoutedEventArgs e)
@@ -64,7 +100,7 @@ public partial class AtelierWindow
         }
         var menu = new ContextMenu
         {
-            PlacementTarget = NovelWallpaperBell,
+            PlacementTarget = sender as UIElement ?? NovelWallpaperBell,
             Placement = PlacementMode.Bottom,
             MinWidth = 200,
             MaxWidth = 400,
@@ -143,9 +179,13 @@ public partial class AtelierWindow
             {
                 status += "（仅在本次会话生效）";
             }
+            string wallpaperLabel = path == null ? "默认壁纸" : Path.GetFileName(path);
             NovelWallpaperImage.Source = image;
-            AutomationProperties.SetName(NovelWallpaperImage, path == null ? "默认壁纸" : Path.GetFileName(path));
-            NovelWallpaperLayer.Visibility = Visibility.Visible;
+            NovelReaderBackdropImage.Source = image;
+            NovelBannerWallpaperName.Text = wallpaperLabel;
+            AutomationProperties.SetName(NovelWallpaperImage, wallpaperLabel);
+            bool reading = currentRoute == GalleryRoute.Novel && NovelReaderHost.Content != null;
+            NovelWallpaperLayer.Visibility = reading ? Visibility.Visible : Visibility.Collapsed;
             SetWallpaperStatus(status);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

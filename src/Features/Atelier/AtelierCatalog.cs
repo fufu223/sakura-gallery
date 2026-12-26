@@ -17,6 +17,18 @@ internal sealed record AtelierPiece(
 {
     /// <summary>宽高比。尺寸未知时按 3:2 排版。</summary>
     public double Aspect => Width <= 0 || Height <= 0 ? 1.5 : (double)Width / Height;
+
+    /// <summary>画片编号贴纸：取文件名中下划线前的 postId，缺失时截取文件名前 10 个字符。</summary>
+    public string PostId
+    {
+        get
+        {
+            string stem = Path.GetFileNameWithoutExtension(FilePath);
+            int cut = stem.IndexOf('_');
+            string id = cut > 0 ? stem[..cut] : stem;
+            return id.Length > 10 ? id[..10] : id;
+        }
+    }
 }
 
 /// <summary>按来源编成的一章，供典藏目录与章节详情使用。</summary>

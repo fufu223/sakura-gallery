@@ -1,11 +1,11 @@
 # 映集 · Agent 工作入口
 
-本约定适用于整个仓库。开始改动前先从业务索引选定主题，按编号读取相关章节，再打开章节指向的源码或验证脚本。工程类任务先确认涉及的业务边界，再使用下表。
+本约定适用于整个仓库。项目按分支管理版本，当前分支仅维护 **V008 · 赛璐璐影棚**画集艺术室与轻小说文库。开始改动前先从业务索引选定主题，按编号读取相关章节，再打开章节指向的源码或验证脚本。
 
 ```powershell
 # 在仓库根目录运行。第一条只返回索引，第二条只返回一个主题。
 powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\business.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\business.ps1 -Id BIZ-VIEWER
+powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\business.ps1 -Id BIZ-ATELIER-GALLERY
 ```
 
 | 需要做什么 | 读哪里 |
