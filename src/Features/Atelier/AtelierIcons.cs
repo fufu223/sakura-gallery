@@ -36,6 +36,25 @@ internal static class AtelierIcons
     public static Geometry CloseCross { get; } = Parse("M 5,5 L 19,19 M 19,5 L 5,19");
     public static Geometry WinMin { get; } = Parse("M 5,12 L 19,12");
     public static Geometry WinMax { get; } = Parse("M 5,5 L 19,5 L 19,19 L 5,19 Z");
+    public static Geometry Play { get; } = Parse("M 7,4 L 20,12 L 7,20 Z");
+    public static Geometry Pause { get; } = Parse("M 6,4 L 10,4 L 10,20 L 6,20 Z M 14,4 L 18,4 L 18,20 L 14,20 Z");
+    public static Geometry SkipPrev { get; } = Parse("M 19,5 L 9,12 L 19,19 Z M 6,5 L 6,19");
+    public static Geometry SkipNext { get; } = Parse("M 5,5 L 15,12 L 5,19 Z M 18,5 L 18,19");
+    public static Geometry Repeat { get; } = Parse("M 17,2 L 21,6 L 17,10 M 3,11 L 3,10 A 4,4 0 0 1 7,6 L 21,6 M 7,22 L 3,18 L 7,14 M 21,13 L 21,14 A 4,4 0 0 1 17,18 L 3,18");
+    public static Geometry VolumeHigh { get; } = Parse("M 11,5 L 6,9 L 2,9 L 2,15 L 6,15 L 11,19 Z M 15.5,8.5 A 5,5 0 0 1 15.5,15.5 M 18.8,5.2 A 9.5,9.5 0 0 1 18.8,18.8");
+    public static Geometry VolumeMute { get; } = Parse("M 11,5 L 6,9 L 2,9 L 2,15 L 6,15 L 11,19 Z M 22,9 L 16,15 M 16,9 L 22,15");
+    public static Geometry Sliders { get; } = Parse("M 4,21 L 4,14 M 4,10 L 4,3 M 12,21 L 12,12 M 12,8 L 12,3 M 20,21 L 20,16 M 20,12 L 20,3 M 1,14 L 7,14 M 9,8 L 15,8 M 17,16 L 23,16");
+    public static Geometry Lyrics { get; } = Parse("M 4,6 L 20,6 M 4,11 L 16,11 M 4,16 L 13,16 M 18,13 L 18,19 A 2,2 0 1 1 16,17 L 18,17");
+    public static Geometry QueueList { get; } = Parse("M 8,6 L 21,6 M 8,12 L 21,12 M 8,18 L 21,18 M 3.5,6 L 4.5,6 M 3.5,12 L 4.5,12 M 3.5,18 L 4.5,18");
+    public static Geometry Clock { get; } = Parse("M 12,3 A 9,9 0 1 0 12,21 A 9,9 0 1 0 12,3 M 12,7 L 12,12 L 15.5,14");
+    public static Geometry Disc { get; } = Parse("M 12,3 A 9,9 0 1 0 12,21 A 9,9 0 1 0 12,3 M 12,9.5 A 2.5,2.5 0 1 0 12,14.5 A 2.5,2.5 0 1 0 12,9.5");
+    public static Geometry Rain { get; } = Parse("M 4,14.9 A 6,6 0 1 1 15.7,8 L 17.5,8 A 4,4 0 0 1 19.5,15.5 M 8,18.5 L 7,21 M 12,18.5 L 11,21 M 16,18.5 L 15,21");
+    public static Geometry Flame { get; } = Parse("M 12,3 C 14,7 18,9.5 18,14 A 6,6 0 1 1 6,14 C 6,11.5 7.5,9.5 9,8 C 9,10 10,11 11,11 C 10.5,8.5 11,5.5 12,3 Z");
+    public static Geometry Wind { get; } = Parse("M 17.5,7.5 A 2.5,2.5 0 1 1 19.5,10 L 2,10 M 9.5,4.5 A 2,2 0 1 1 11,6.5 L 2,6.5 M 12.5,19.5 A 2,2 0 1 0 14,17 L 2,17");
+    public static Geometry Coffee { get; } = Parse("M 17,8 L 18,8 A 4,4 0 1 1 18,16 L 17,16 M 3,8 L 17,8 L 17,17 A 4,4 0 0 1 13,21 L 7,21 A 4,4 0 0 1 3,17 Z M 6,3 L 6,5 M 10,3 L 10,5 M 14,3 L 14,5");
+    public static Geometry PinOut { get; } = Parse("M 15,3 L 21,3 L 21,9 M 10,14 L 21,3 M 18,13 L 18,19 A 2,2 0 0 1 16,21 L 5,21 A 2,2 0 0 1 3,19 L 3,8 A 2,2 0 0 1 5,6 L 11,6");
+    public static Geometry Users { get; } = Parse("M 16,21 L 16,19 A 4,4 0 0 0 12,15 L 6,15 A 4,4 0 0 0 2,19 L 2,21 M 9,11 A 4,4 0 1 0 9,3 A 4,4 0 1 0 9,11 M 22,21 L 22,19 A 4,4 0 0 0 19,15.1 M 16,3.1 A 4,4 0 0 1 16,10.9");
+    public static Geometry Upload { get; } = Parse("M 12,15 L 12,3 M 7,8 L 12,3 L 17,8 M 5,20 L 19,20");
 
     /// <summary>生成非对称 45° 斜切角路径（右上与左下切去 <paramref name="cut"/>），用于赛璐璐透卡。</summary>
     public static Geometry BuildChamferGeometry(Size size, double cut = 14)

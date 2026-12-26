@@ -25,7 +25,9 @@ param(
     [switch] $NovelStress,
     [Parameter(ParameterSetName = 'Stress', Mandatory)]
     [Parameter(ParameterSetName = 'Novels', Mandatory)]
-    [switch] $NovelOnly
+    [switch] $NovelOnly,
+    [Parameter(ParameterSetName = 'Bgm', Mandatory)]
+    [switch] $BgmOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,7 +37,7 @@ if (-not [IO.File]::Exists($exe)) { throw "找不到发布程序 $exe，请先�
 if ($NovelBooks) {
     if (-not (Test-Path -LiteralPath $NovelBooks -PathType Container)) { throw "找不到 EPUB 目录：$NovelBooks" }
     $NovelBooks = (Get-Item -LiteralPath $NovelBooks).FullName
-} elseif (-not $NovelOnly) {
+} elseif (-not $NovelOnly -and -not $BgmOnly) {
     if (-not (Test-Path -LiteralPath $Dataset -PathType Container)) { throw "找不到测试图库目录：$Dataset" }
     $Dataset = (Get-Item -LiteralPath $Dataset).FullName
 }
@@ -368,8 +370,178 @@ function Test-NovelShelf {
     Write-Host 'NOVELS=PASS'
 }
 
+function New-WavWithInfo([string]$Path, [double]$Seconds, [double]$Freq, [hashtable]$Info) {
+    $sr = 22050
+    $samples = [int]($sr * $Seconds)
+    $dataBytes = $samples * 2
+    $infoMs = [IO.MemoryStream]::new()
+    $infoBw = [IO.BinaryWriter]::new($infoMs)
+    $infoBw.Write([Text.Encoding]::ASCII.GetBytes('INFO'))
+    foreach ($key in $Info.Keys) {
+        $valBytes = [Text.Encoding]::UTF8.GetBytes([string]$Info[$key] + "`0")
+        $infoBw.Write([Text.Encoding]::ASCII.GetBytes($key))
+        $infoBw.Write([uint32]$valBytes.Length)
+        $infoBw.Write($valBytes)
+        if ($valBytes.Length -band 1) { $infoBw.Write([byte]0) }
+    }
+    $infoBytes = $infoMs.ToArray()
+    $totalSize = 4 + 24 + 8 + $dataBytes + 8 + $infoBytes.Length
+    $fs = [IO.File]::Create($Path)
+    $bw = [IO.BinaryWriter]::new($fs)
+    try {
+        $bw.Write([Text.Encoding]::ASCII.GetBytes('RIFF'))
+        $bw.Write([uint32]$totalSize)
+        $bw.Write([Text.Encoding]::ASCII.GetBytes('WAVE'))
+        $bw.Write([Text.Encoding]::ASCII.GetBytes('fmt '))
+        $bw.Write([uint32]16)
+        $bw.Write([uint16]1)
+        $bw.Write([uint16]1)
+        $bw.Write([uint32]$sr)
+        $bw.Write([uint32]($sr * 2))
+        $bw.Write([uint16]2)
+        $bw.Write([uint16]16)
+        $bw.Write([Text.Encoding]::ASCII.GetBytes('data'))
+        $bw.Write([uint32]$dataBytes)
+        for ($i = 0; $i -lt $samples; $i++) {
+            $env = [Math]::Min(1.0, [Math]::Min($i / 1000.0, ($samples - $i) / 1000.0))
+            $pcm = [int16]([Math]::Sin(2 * [Math]::PI * $Freq * $i / $sr) * 4000 * $env)
+            $bw.Write($pcm)
+        }
+        $bw.Write([Text.Encoding]::ASCII.GetBytes('LIST'))
+        $bw.Write([uint32]$infoBytes.Length)
+        $bw.Write($infoBytes)
+    } finally {
+        $bw.Dispose()
+        $fs.Dispose()
+        $infoBw.Dispose()
+        $infoMs.Dispose()
+    }
+}
+
+function Test-BgmShelf {
+    $emptyGallery = Join-Path $runRoot 'empty-gallery'
+    $bgmRoot = Join-Path $runRoot 'bgm-source'
+    $alb1 = Join-Path $bgmRoot '01_Frieren_OST'
+    $alb2 = Join-Path $bgmRoot '02_Rain_Platform'
+    $alb3 = Join-Path $bgmRoot '03_Sakura_Piano'
+    $null = New-Item -ItemType Directory -Force -Path $emptyGallery, $alb1, $alb2, $alb3
+
+    # 合成带真实 LIST/INFO 标签、封面与三语 LRC 的只读样本目录
+    New-WavWithInfo (Join-Path $alb1 '01 Journey of a Thousand Years.wav') 18 261.63 @{
+        INAM = 'Journey of a Thousand Years'; IART = 'Evan Call'; IPRD = 'Frieren Original Soundtrack'; ICRD = '2024'; IGNR = '深夜阅读 OST'; ITRK = '1'; IENG = 'Evan Call'; ICOP = 'TOHO animation'
+    }
+    New-WavWithInfo (Join-Path $alb1 '02 Blue Moon Weed.wav') 14 329.63 @{
+        INAM = 'Blue Moon Weed'; IART = 'Evan Call'; IPRD = 'Frieren Original Soundtrack'; ICRD = '2024'; IGNR = '治愈日常 OST'; ITRK = '2'; IENG = 'Evan Call'; ICOP = 'TOHO animation'
+    }
+    Set-Content -LiteralPath (Join-Path $alb1 '01 Journey of a Thousand Years.lrc') -Encoding UTF8 -Value @(
+        '[00:00.00]蒼い星屑が　古びた石の門を照らす',
+        '[00:00.00]Aoi hoshikuzu ga furubita ishi no mon o terasu',
+        '[00:00.00]苍蓝的星屑 映亮了古老的石门',
+        '[00:05.00]千年の旅路も　君の声があれば短い',
+        '[00:05.00]Sennen no tabiji mo kimi no koe ga areba mijikai',
+        '[00:05.00]纵使千年旅途 只要有你的声音便觉得短暂',
+        '[00:10.00]ページをめくる音　静かに夜へ溶けてゆく',
+        '[00:10.00]Peeji o mekuru oto shizuka ni yoru e tokete yuku',
+        '[00:10.00]轻翻书页的声响 悄然融进了夜色之中'
+    )
+    Set-Content -LiteralPath (Join-Path $alb1 'liner.txt') -Encoding UTF8 -Value '融合凯尔特竖琴、木笛与弦乐群，展现跨越千年的温柔旅途。'
+
+    New-WavWithInfo (Join-Path $alb2 '01 Platform 4 in Drizzle.wav') 15 293.66 @{
+        INAM = 'Platform 4 in Drizzle'; IART = 'RADWIMPS'; IPRD = '雨上がりのホーム'; ICRD = '2023'; IGNR = '雨夜独白 Piano'; ITRK = '1'; IENG = 'RADWIMPS'; ICOP = 'FlyingDog'
+    }
+    New-WavWithInfo (Join-Path $alb3 '01 After-School Upright.wav') 15 392.00 @{
+        INAM = 'After-School Upright'; IART = '麻枝准'; IPRD = '放課後ピアノ · 桜風の音楽室'; ICRD = '2022'; IGNR = '樱风午后 Piano'; ITRK = '1'; IENG = '麻枝准'; ICOP = 'Key Sounds'
+    }
+
+    $protoAssets = Join-Path $PSScriptRoot 'runs\bgm-prototype\assets'
+    $fallbackCover = Join-Path $repoRoot 'src\Assets\Frames\novel-dusk.jpg'
+    $c1 = if (Test-Path (Join-Path $protoAssets 'cover-frieren.jpg')) { Join-Path $protoAssets 'cover-frieren.jpg' } else { $fallbackCover }
+    $c2 = if (Test-Path (Join-Path $protoAssets 'cover-rain.jpg')) { Join-Path $protoAssets 'cover-rain.jpg' } else { $fallbackCover }
+    $c3 = if (Test-Path (Join-Path $protoAssets 'cover-classroom.jpg')) { Join-Path $protoAssets 'cover-classroom.jpg' } else { $fallbackCover }
+    Copy-Item -LiteralPath $c1 -Destination (Join-Path $alb1 'cover.jpg')
+    Copy-Item -LiteralPath $c2 -Destination (Join-Path $alb2 'cover.jpg')
+    Copy-Item -LiteralPath $c3 -Destination (Join-Path $alb3 'cover.jpg')
+
+    $before = @(Get-ChildItem -LiteralPath $bgmRoot -Recurse -File | Sort-Object FullName | Get-FileHash | ForEach-Object Hash)
+    $settings = Join-Path $profileRoot 'atelier.json'
+    $argsList = @('--atelier', '--dir', $emptyGallery, '--width', '1280', '--height', '800')
+
+    # 1. 空配置进入原声唱片馆显示空态
+    $proc, $win, $hwnd = Start-Atelier $argsList $profileRoot
+    try {
+        Invoke-Id $proc $win 'RailAudioBtn'
+        $null = Wait-For $proc {
+            $summary = Find-Id $win 'AtelierBgmSummary'
+            $pick = Find-Id $win 'AtelierBgmPickFolder'
+            if ($summary -and $summary.Current.Name -eq '0 张原声辑 · 原声唱片架' -and $pick) { $pick }
+        } '空配置原声空态'
+    } finally { Stop-Atelier $proc }
+
+    # 2. 预置 Audio.Directory 验收方案 A 唱片架、歌词抽屉、A-B、星夜与跨馆伴读胶囊
+    @{ LightTheme = $true; Audio = @{ Directory = $bgmRoot; Volume = 60; Muted = $true; PlayMode = 0 } } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $settings -Encoding UTF8
+    $proc, $win, $hwnd = Start-Atelier $argsList $profileRoot
+    try {
+        Invoke-Id $proc $win 'RailAudioBtn'
+        $null = Wait-For $proc {
+            $summary = Find-Id $win 'AtelierBgmSummary'
+            if ($summary -and $summary.Current.Name -eq '3 张原声辑 · 4 首精选') { Find-Id $win 'AtelierBgmHeroPlay' }
+        } '三张原声辑加载完成'
+        Start-Sleep -Milliseconds 1200
+        $captured.Add((Save-Shot $hwnd '15-bgm-shelf-sky.png'))
+
+        # 播放 + A-B 循环标记 + 搜索过滤 + 珍藏歌单与作曲家路由
+        Invoke-Id $proc $win 'AtelierBgmHeroPlay'
+        Start-Sleep -Milliseconds 600
+        Invoke-Id $proc $win 'AtelierBgmAbBtn'
+        Start-Sleep -Milliseconds 250
+        Invoke-Id $proc $win 'AtelierBgmLyricsBtn'
+        $null = Wait-For $proc { Find-Id $win 'AtelierBgmDrawerClose' } '打开三语歌词与小册子抽屉'
+        Invoke-Id $proc $win 'AtelierBgmDrawerClose'
+
+        $search = Find-Id $win 'AtelierBgmSearch'
+        $sv = $search.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+        $sv.SetValue('Drizzle')
+        $null = Wait-For $proc {
+            $summary = Find-Id $win 'AtelierBgmSummary'
+            if ($summary -and $summary.Current.Name -eq '筛选：Drizzle') { $summary }
+        } '原声实时搜索过滤'
+        $sv.SetValue('')
+        Start-Sleep -Milliseconds 300
+
+        Invoke-Id $proc $win 'AtelierBgmComposers'
+        Start-Sleep -Milliseconds 350
+        Invoke-Id $proc $win 'AtelierBgmShelf'
+        Start-Sleep -Milliseconds 350
+
+        # 星夜深色外观截图
+        Invoke-Id $proc $win 'AtelierThemeToggle'
+        Start-Sleep -Milliseconds 800
+        $captured.Add((Save-Shot $hwnd '16-bgm-shelf-starlight.png'))
+
+        # 切到轻小说文库验收跨馆伴读灵动胶囊
+        Invoke-Id $proc $win 'AtelierThemeToggle'
+        Start-Sleep -Milliseconds 400
+        Invoke-Id $proc $win 'RailNovelBtn'
+        $null = Wait-For $proc { Find-Id $win 'AtelierBgmCompExpand' } '跨馆伴读灵动胶囊可见'
+        Start-Sleep -Milliseconds 800
+        $captured.Add((Save-Shot $hwnd '17-bgm-companion.png'))
+    } finally { Stop-Atelier $proc }
+
+    # 验证只读边界：原目录所有文件哈希未发生变化
+    $after = @(Get-ChildItem -LiteralPath $bgmRoot -Recurse -File | Sort-Object FullName | Get-FileHash | ForEach-Object Hash)
+    if (($before -join ',') -ne ($after -join ',')) { throw '原声只读目录文件发生意外变动。' }
+    Write-Host 'BGM=PASS'
+}
+
 if ($NovelOnly) {
     Test-NovelShelf
+    Write-Host "ATELIER_RUN=$runRoot"
+    $captured | ForEach-Object { Write-Host "SHOT=$_" }
+    return
+}
+
+if ($BgmOnly) {
+    Test-BgmShelf
     Write-Host "ATELIER_RUN=$runRoot"
     $captured | ForEach-Object { Write-Host "SHOT=$_" }
     return

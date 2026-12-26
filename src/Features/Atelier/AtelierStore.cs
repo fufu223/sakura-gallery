@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using PrismShelf.Features.Audio;
 using PrismShelf.Features.Novels;
 
 namespace PrismShelf.Atelier;
@@ -143,6 +144,50 @@ internal sealed class AtelierStore
         return TrySave();
     }
 
+    /// <summary>获取原声唱片馆所选的只读本地目录，未选择时返回空字符串。</summary>
+    internal string AudioDirectory => data.Audio?.Directory ?? "";
+
+    /// <summary>获取并归一化原声唱片馆偏好；旧版存档缺少 <c>Audio</c> 节点时按默认值返回。</summary>
+    internal AudioPreferences AudioSettings => (data.Audio ??= new AudioPreferences()).Normalize();
+
+    /// <summary>记录原声唱片馆只读目录；写入失败时仍保留当前会话状态并返回 false。</summary>
+    internal bool SelectAudioDirectory(string directory)
+    {
+        AudioSettings.Directory = directory?.Trim() ?? "";
+        return TrySave();
+    }
+
+    /// <summary>查询曲目是否已加入原声珍藏歌单。</summary>
+    internal bool IsAudioFavorite(string filePath) =>
+        AudioSettings.FavoritePaths.Contains(filePath, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>切换曲目珍藏状态，返回切换后的收藏结果。</summary>
+    internal bool ToggleAudioFavorite(string filePath)
+    {
+        var prefs = AudioSettings;
+        int idx = prefs.FavoritePaths.FindIndex(p => string.Equals(p, filePath, StringComparison.OrdinalIgnoreCase));
+        bool nowFavorite;
+        if (idx >= 0)
+        {
+            prefs.FavoritePaths.RemoveAt(idx);
+            nowFavorite = false;
+        }
+        else
+        {
+            prefs.FavoritePaths.Insert(0, filePath);
+            nowFavorite = true;
+        }
+        TrySave();
+        return nowFavorite;
+    }
+
+    /// <summary>持久化原声音量、播放模式、最近曲目与氛围混音参数；失败时保留会话内状态。</summary>
+    internal bool SaveAudioSettings(AudioPreferences settings)
+    {
+        data.Audio = settings.Normalize();
+        return TrySave();
+    }
+
     public IReadOnlyList<string> FavoritePaths => data.Favorites;
 
     /// <summary>首次使用且收藏为空时，从当前画集挑选不同章节的精选作品预置三个个人展架。</summary>
@@ -260,6 +305,7 @@ internal sealed class AtelierStore
             {
                 loaded.NovelWallpaperPath = null;
             }
+            loaded.Audio = (loaded.Audio ?? new AudioPreferences()).Normalize();
             return loaded;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
@@ -291,6 +337,7 @@ internal sealed class AtelierStore
         public Dictionary<string, string> NovelFavorites { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, DateTimeOffset> NovelLastRead { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public NovelReaderSettings? NovelSettings { get; set; }
+        public AudioPreferences? Audio { get; set; }
         public bool Seeded { get; set; }
         public List<string> Favorites { get; set; } = [];
         public Dictionary<string, string> Shelves { get; set; } = new(StringComparer.OrdinalIgnoreCase);

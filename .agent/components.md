@@ -7,6 +7,7 @@
 | 应用入口、启动参数与工程约束 | [App.xaml.cs](../src/App.xaml.cs) · [App.xaml](../src/App.xaml) | `src/` |
 | 画集艺术室主窗口、四路由、搜索、空间抽屉、缩略缓存与嵌入式详情 | [AtelierWindow](../src/Features/Atelier/AtelierWindow.xaml.cs) · [AtelierCatalog](../src/Features/Atelier/AtelierCatalog.cs) · [AtelierStore](../src/Features/Atelier/AtelierStore.cs) · [AtelierLightbox](../src/Features/Atelier/AtelierLightbox.xaml.cs) | `src/Features/Atelier/` |
 | 轻小说书海、珍藏分组、原版 EPUB 导入与内置阅读器 | [NovelShelf](../src/Features/Novels/NovelShelf.cs) · [NativeNovelImport](../src/Features/Novels/NativeNovelImport.cs) · [NovelReaderView](../src/Features/Novels/NovelReaderView.xaml.cs) | `src/Features/Novels/` |
+| 原声唱片馆、无损标签解析、伴读播控与 6 路氛围混音 | [BgmShelfView](../src/Features/Audio/BgmShelfView.xaml.cs) · [AudioCatalog](../src/Features/Audio/AudioCatalog.cs) · [AudioMetadataReader](../src/Features/Audio/AudioMetadataReader.cs) · [AudioPlaybackController](../src/Features/Audio/AudioPlaybackController.cs) | `src/Features/Audio/` |
 | EPUB 容器解析、流式章节读取与位图安全解码核心 | [EpubBook](../src/Features/Reading/EpubBook.cs) · [EpubReaderChapter](../src/Features/Reading/EpubReaderChapter.cs) · [LocalShelf](../src/Features/Reading/LocalShelf.cs) | `src/Features/Reading/` |
 
 各组件沿用现有目录。新增独立组件时先登记 `CMP` 号，再按下列依赖规则接线。移动或退役已登记组件时遵守迁移规则。[分包清单](packages.json) · [包号与迁移规则](packages.md)

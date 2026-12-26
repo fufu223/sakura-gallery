@@ -8,6 +8,7 @@
 | [BIZ-ATELIER-GALLERY](#biz-atelier-gallery) | 展厅、典藏目录、我的收藏、灵感探索、搜索、空间抽屉、晴空、星夜、分镜墙 |
 | [BIZ-ATELIER-LIGHTBOX](#biz-atelier-lightbox) | 嵌入式壁纸详情、翻图、缩略带、原像素缩放、收藏、展架、设为文库壁纸 |
 | [BIZ-ATELIER-NOVELS](#biz-atelier-novels) | 文库、书海、珍藏分组、EPUB 导入、壁纸铃铛、虚拟化阅读、独立阅读外观、续读 |
+| [BIZ-ATELIER-BGM](#biz-atelier-bgm) | 原声、BGM、OST、唱片架、专辑库、珍藏歌单、作曲家、歌词、A-B 循环、白噪音、混音、休眠、跨馆伴读胶囊 |
 
 ## BIZ-LAUNCH
 
@@ -42,3 +43,13 @@
 - 「珍藏」支持分组筛选胶囊并按自定义分组排列大封面，留空归入「未分组」。支持本地 EPUB 复制与轻之国度单本书籍页公开 `.epub` 直链导入，失败或取消不留半成品。[原档导入](../src/Features/Novels/NativeNovelImport.cs) · [文本导入](../src/Features/Novels/NovelImport.cs)
 - 阅读器外框随全局晴空 / 星夜双外观同步，按书脊流式解析（`EpubReaderChapter`，XHTML 上限 32 MiB），视口复用控件并按需载入插画。支持目录、左右键切章、插画放大、专注、字号 / 行距，以及独立于艺术室的晴空纸页 / 星夜深读外观（`NovelReaderSettings.NightMode` 默认 `false` 兼容旧配置）。[章节核心](../src/Features/Reading/EpubReaderChapter.cs) · [阅读器](../src/Features/Novels/NovelReaderView.xaml.cs)
 - 验收：`-NovelOnly -NovelBooks <目录>` 验证筛选、珍藏分组、切章、独立阅读外观与重启续读；`-NovelOnly -NovelStress` 验证首屏控件数与长章末段恢复。[桌面验收](../verify/verify-atelier.ps1)
+
+## BIZ-ATELIER-BGM
+
+**原声唱片馆（方案 A · 赛璐璐唱片行）与跨馆伴读**
+
+- 独立组件位于 `src/Features/Audio/`（`CMP-018`），零外部 NuGet 依赖。首次切入右侧 `RailAudioBtn` 时惰性只读扫描 `Audio.Directory`（支持 FLAC / WAV / MP3 / M4A 等与目录封面 / 同名 `.lrc` 三语歌词），全程不改写原目录。[目录扫描](../src/Features/Audio/AudioCatalog.cs) · [标签解析](../src/Features/Audio/AudioMetadataReader.cs)
+- 四子路由：唱片架（40/60 CD 侧标 Obi + 旋转唱片盘扉页、伴读情绪磁带条、3 列唱片墙、当前专辑曲目清单与氛围白噪音快捷卡）、专辑库、珍藏歌单（红心曲目）、作曲家索引。[视图](../src/Features/Audio/BgmShelfView.xaml.cs) · [主窗集成](../src/Features/Atelier/AtelierWindow.Bgm.cs)
+- 底部 `68px` 播控条提供播停、上下曲、循环模式、A-B 区间循环、进度跳转、静音音量、三语同步歌词与小册子抽屉（点击歌词跳时）、6 路本地合成氛围白噪音混音器（3 键伴读预设）、播放队列与定时休眠平滑淡出。[播控引擎](../src/Features/Audio/AudioPlaybackController.cs) · [氛围合成](../src/Features/Audio/AmbientAudioEngine.cs)
+- 偏好持久化至 `atelier.json` 的向后兼容节点 `Audio`；切换至画集或文库时原声不中断，窗口底部居中悬浮非阻塞**跨馆伴读灵动胶囊**（`BgmCompanionPill`）。
+- 验收：`verify-atelier.ps1 -BgmOnly` 验证空态、WAV `LIST/INFO` 与封面/LRC 解析、原目录只读哈希、A-B 打点、搜索过滤、歌词抽屉、双外观及跨馆伴读胶囊。[桌面验收](../verify/verify-atelier.ps1)

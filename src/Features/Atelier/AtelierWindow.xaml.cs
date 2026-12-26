@@ -30,6 +30,7 @@ public partial class AtelierWindow : Window
         Favorites,
         Explore,
         Novel,
+        Audio,
     }
 
     private readonly AtelierStore store;
@@ -101,6 +102,7 @@ public partial class AtelierWindow : Window
         PieceTile.FavoriteLookup = p => store.IsFavorite(p);
         Lightbox.SetStore(store);
         InitializeNovelWallpaper();
+        InitializeBgmModule();
         Lightbox.FavoriteChanged += (_, _) => OnFavoritesMutated();
         Lightbox.TagRequested += (_, tag) => JumpToExploreTag(tag);
         Lightbox.PreviewChanged += SetAmbientImage;
@@ -151,6 +153,7 @@ public partial class AtelierWindow : Window
             CancelScan();
             novelFetch?.Cancel();
             novelScan?.Cancel();
+            BgmView.Shutdown();
         };
     }
 
@@ -300,6 +303,7 @@ public partial class AtelierWindow : Window
         Resources["AmbientVeilBrush"] = Resources["CanvasBg"];
         UpdateSearchCapsuleAppearance(SearchBox.IsKeyboardFocused);
         UpdateHeaderChromeState();
+        BgmView?.SyncThemeResources(Resources);
     }
 
     private async Task LoadDirectoryAsync(string directory)
@@ -396,8 +400,17 @@ public partial class AtelierWindow : Window
         RouteCollectionsBtn.Tag = route == GalleryRoute.Collections ? "active" : null;
         RouteFavoritesBtn.Tag = route == GalleryRoute.Favorites ? "active" : null;
         RouteExploreBtn.Tag = route == GalleryRoute.Explore ? "active" : null;
-        RailGalleryBtn.Tag = route != GalleryRoute.Novel ? "active" : null;
+        RailGalleryBtn.Tag = route is not (GalleryRoute.Novel or GalleryRoute.Audio) ? "active" : null;
         RailNovelBtn.Tag = route == GalleryRoute.Novel ? "active" : null;
+        RailAudioBtn.Tag = route == GalleryRoute.Audio ? "active" : null;
+
+        if (route == GalleryRoute.Audio)
+        {
+            ShowBgmRoute();
+            return;
+        }
+        BgmView.Visibility = Visibility.Collapsed;
+        SetBgmHeader(false);
 
         if (route == GalleryRoute.Novel)
         {
@@ -1732,7 +1745,12 @@ public partial class AtelierWindow : Window
     {
         if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
         {
-            if (currentRoute == GalleryRoute.Novel)
+            if (currentRoute == GalleryRoute.Audio)
+            {
+                BgmSearchBox.Focus();
+                BgmSearchBox.SelectAll();
+            }
+            else if (currentRoute == GalleryRoute.Novel)
             {
                 if (NovelReaderHost.Content is null)
                 {
@@ -1744,6 +1762,15 @@ public partial class AtelierWindow : Window
             {
                 FocusSearchAndOpenDropdown();
             }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && currentRoute == GalleryRoute.Audio && BgmView.CloseOverlays())
+        {
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Space && currentRoute == GalleryRoute.Audio && Keyboard.Modifiers == ModifierKeys.None && !BgmSearchBox.IsKeyboardFocused && !BgmView.HasOverlayOpen)
+        {
+            BgmView.TogglePlay();
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && SearchDropdownOverlay.Visibility == Visibility.Visible)

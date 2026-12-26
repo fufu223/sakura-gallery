@@ -1,0 +1,159 @@
+using System.Windows.Media.Imaging;
+
+namespace PrismShelf.Features.Audio;
+
+/// <summary>原声循环播放模式。</summary>
+internal enum AudioPlayMode
+{
+    Loop,
+    Single,
+    Shuffle,
+}
+
+/// <summary>单行同步歌词，支持日文原文、罗马音与中文译词。</summary>
+/// <param name="Time">该行对应的起播时间戳。</param>
+/// <param name="Primary">主歌词行（通常为原文）。</param>
+/// <param name="Secondary">可选的第二行（如罗马音）。</param>
+/// <param name="Translation">可选的中文译词。</param>
+internal sealed record AudioLyricLine(TimeSpan Time, string Primary, string Secondary = "", string Translation = "")
+{
+    public string TimeLabel => FormatDuration(Time);
+
+    public static string FormatDuration(TimeSpan duration)
+    {
+        if (duration < TimeSpan.Zero)
+        {
+            duration = TimeSpan.Zero;
+        }
+        int totalSeconds = (int)Math.Round(duration.TotalSeconds);
+        return $"{totalSeconds / 60}:{totalSeconds % 60:00}";
+    }
+}
+
+/// <summary>单首原声曲目的只读索引信息。</summary>
+internal sealed record AudioTrack(
+    string FilePath,
+    string AlbumId,
+    string TrackNumber,
+    int TrackSort,
+    string Title,
+    string Subtitle,
+    string Artist,
+    string Composer,
+    string AlbumTitle,
+    string WorkName,
+    string FormatLabel,
+    TimeSpan Duration,
+    IReadOnlyList<AudioLyricLine> Lyrics,
+    IReadOnlyList<string> Moods)
+{
+    public string DurationLabel => AudioLyricLine.FormatDuration(Duration);
+}
+
+/// <summary>原声唱片专辑视图模型，聚合同一目录或同名专辑下的曲目。</summary>
+internal sealed record AudioAlbum(
+    string Id,
+    string Code,
+    string CatalogNumber,
+    string Title,
+    string WorkName,
+    string Category,
+    string Year,
+    string Composer,
+    string Label,
+    string FormatLabel,
+    string ObiText,
+    string LinerNotes,
+    IReadOnlyList<string> Moods,
+    BitmapSource? Cover,
+    IReadOnlyList<AudioTrack> Tracks)
+{
+    public string TrackCountLabel => $"{Tracks.Count} 首";
+    public string CatalogSummary => $"{CatalogNumber} · {Tracks.Count} 轨";
+    public string TypoTitle => Title.Length > 20 ? Title[..20].TrimEnd() + "…" : Title;
+}
+
+/// <summary>按作曲家汇总的检索索引条目。</summary>
+internal sealed record AudioComposerEntry(
+    string Name,
+    string Initial,
+    int AlbumCount,
+    int TrackCount,
+    string RepresentativeWork,
+    string LabelBadge,
+    string FirstAlbumId)
+{
+    public string Summary => $"{RepresentativeWork} 等 {AlbumCount} 辑 · {TrackCount} 首";
+}
+
+/// <summary>一次只读扫描产出的完整原声馆藏。</summary>
+internal sealed class AudioCollection
+{
+    public static readonly AudioCollection Empty = new([], [], []);
+
+    public AudioCollection(
+        IReadOnlyList<AudioAlbum> albums,
+        IReadOnlyList<AudioTrack> tracks,
+        IReadOnlyList<AudioComposerEntry> composers)
+    {
+        Albums = albums;
+        Tracks = tracks;
+        Composers = composers;
+    }
+
+    public IReadOnlyList<AudioAlbum> Albums { get; }
+    public IReadOnlyList<AudioTrack> Tracks { get; }
+    public IReadOnlyList<AudioComposerEntry> Composers { get; }
+
+    public AudioAlbum? FindAlbum(string? albumId) =>
+        Albums.FirstOrDefault(album => string.Equals(album.Id, albumId, StringComparison.OrdinalIgnoreCase));
+
+    public AudioTrack? FindTrack(string? filePath) =>
+        Tracks.FirstOrDefault(track => string.Equals(track.FilePath, filePath, StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>单路氛围白噪音的开关与音量配置。</summary>
+internal sealed class AmbientChannelConfig
+{
+    public bool Enabled { get; set; }
+    public int Volume { get; set; } = 40;
+}
+
+/// <summary>持久化在 <c>atelier.json</c> 中的原声模块偏好（向后兼容追加字段）。</summary>
+internal sealed class AudioPreferences
+{
+    public string Directory { get; set; } = "";
+    public int Volume { get; set; } = 76;
+    public bool Muted { get; set; }
+    public AudioPlayMode PlayMode { get; set; } = AudioPlayMode.Loop;
+    public List<string> FavoritePaths { get; set; } = [];
+    public string? LastTrackPath { get; set; }
+    public Dictionary<string, AmbientChannelConfig> AmbientChannels { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>补全缺失字段与 6 路默认环境声，兼容旧版或不完整的 JSON 存档。</summary>
+    public AudioPreferences Normalize()
+    {
+        Directory ??= "";
+        Volume = Math.Clamp(Volume, 0, 100);
+        FavoritePaths = (FavoritePaths ?? [])
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        AmbientChannels = new Dictionary<string, AmbientChannelConfig>(
+            AmbientChannels ?? [],
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (key, defaultVolume) in AmbientAudioEngine.DefaultVolumes)
+        {
+            if (!AmbientChannels.TryGetValue(key, out var cfg) || cfg is null)
+            {
+                AmbientChannels[key] = new AmbientChannelConfig { Enabled = false, Volume = defaultVolume };
+            }
+            else
+            {
+                cfg.Volume = Math.Clamp(cfg.Volume, 0, 100);
+            }
+        }
+        return this;
+    }
+}
