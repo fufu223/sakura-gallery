@@ -1,7 +1,7 @@
 const stage = document.getElementById('stage');
-const v = document.getElementById('v');
+let v = document.getElementById('v');
 const glCanvas = document.getElementById('glCanvas');
-const web = document.getElementById('web');
+let web = document.getElementById('web');
 const dmCanvas = document.getElementById('dmCanvas');
 const dmCtx = dmCanvas.getContext('2d');
 const loader = document.getElementById('loader');
@@ -34,12 +34,12 @@ const muteBtn = document.getElementById('muteBtn');
 const volSlider = document.getElementById('volSlider');
 const fsBtn = document.getElementById('fsBtn');
 
-let hls = null, activeLoadId = 0, lastProgressSent = 0, mediaRecoveredOnce = false, isWebMode = false;
-let currentLines = [], currentRawUrl = '', triedMediaProxy = false;
+let hls = null, activeLoad = null, isWebMode = false;
+let currentLines = [], retryMediaProxy = null;
 let upscaleMode = 'off', aspectMode = 'contain', userSpeed = 1.0;
 let osdTimer = null, hideTimer = null, scrubbing = false;
 let holdTimer = null, holdingRight = false;
-let gl = null, glProg = null, glTex = null, glPosBuf = null, glUniforms = {}, glFailed = false, glLoopActive = false;
+let gl = null, glProg = null, glTex = null, glPosBuf = null, glUniforms = {}, glFailed = false, glFrameId = null;
 
 // ============ Canvas 固定轨道防重叠弹幕引擎 ============
 let dmItems = [], dmCursor = 0, activeDm = [];
@@ -342,11 +342,8 @@ function renderWebGLFrame() {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     return true;
   } catch (err) {
-    if (!triedMediaProxy && currentRawUrl && !currentRawUrl.includes('.m3u8')) {
-      triedMediaProxy = true;
-      const t = v.currentTime || 0;
-      v.src = `https://player.local/media-proxy?url=${encodeURIComponent(currentRawUrl)}`;
-      v.addEventListener('loadedmetadata', () => { if (t > 0.5) v.currentTime = t; safePlay(); }, { once: true });
+    if (retryMediaProxy) {
+      retryMediaProxy();
       showOsd('已切换同源代理以启用超分与截图');
       return false;
     }
@@ -357,21 +354,16 @@ function renderWebGLFrame() {
 }
 
 function scheduleVideoLoop() {
-  if (glLoopActive || upscaleMode === 'off' || isWebMode) return;
-  glLoopActive = true;
+  if (glFrameId !== null || upscaleMode === 'off' || isWebMode || !activeLoad) return;
+  const { signal } = activeLoad;
   const tick = () => {
-    if (upscaleMode === 'off' || isWebMode) { glLoopActive = false; return; }
+    if (signal.aborted) return;
+    glFrameId = null;
+    if (upscaleMode === 'off' || isWebMode) return;
     renderWebGLFrame();
-    if (v.requestVideoFrameCallback) {
-      v.requestVideoFrameCallback(tick);
-    } else if (!v.paused) {
-      requestAnimationFrame(tick);
-    } else {
-      glLoopActive = false;
-    }
+    if (!signal.aborted && !v.paused) scheduleVideoLoop();
   };
-  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(tick);
-  else requestAnimationFrame(tick);
+  glFrameId = v.requestVideoFrameCallback ? v.requestVideoFrameCallback(tick) : requestAnimationFrame(tick);
 }
 
 function applyAspectMode(mode, notify) {
@@ -559,155 +551,235 @@ function updateVolTrack() {
 }
 
 function safePlay() {
-  const p = v.play();
-  if (p && p.catch) {
-    p.catch(() => {
-      v.muted = true;
-      volSlider.value = '0';
-      updateVolTrack();
-      v.play().catch(() => {});
-    });
+  if (!activeLoad || isWebMode) return;
+  const { signal } = activeLoad;
+  v.play().catch(err => {
+    // 切源、暂停等操作也会拒绝旧的播放请求，只有自动播放策略拦截才尝试静音起播。
+    if (signal.aborted || err.name !== 'NotAllowedError') return;
+    v.muted = true;
+    volSlider.value = '0';
+    updateVolTrack();
+    v.play().catch(() => {});
+  });
+}
+
+function stopMedia() {
+  activeLoad?.abort();
+  activeLoad = null;
+  retryMediaProxy = null;
+  if (glFrameId !== null) {
+    if (v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(glFrameId);
+    else cancelAnimationFrame(glFrameId);
+    glFrameId = null;
   }
+  if (hls) { hls.destroy(); hls = null; }
+  if (isWebMode) web.removeAttribute('src');
+  isWebMode = false;
+  web.style.display = 'none';
+  glCanvas.style.display = 'none';
+  v.pause();
+  v.removeAttribute('src');
+  v.load();
+  clearTimeout(hideTimer);
+  clearTimeout(osdTimer);
+  osd.classList.remove('show');
+  clearTimeout(holdTimer);
+  holdingRight = false;
+  speedHoldBadge.style.display = 'none';
+  scrubbing = false;
+  closeMenus();
+  resetDmAt(0);
+  hideLoader();
+}
+
+function proxyUrl(path, url, loadId) {
+  return `https://player.local/${path}?url=${encodeURIComponent(url)}&loadId=${loadId}`;
 }
 
 function loadStream(msg) {
-  activeLoadId = msg.loadId || 0;
-  mediaRecoveredOnce = false;
-  lastProgressSent = 0;
-  triedMediaProxy = false;
-  currentRawUrl = msg.url || '';
-  resetDmAt(msg.resumeAt || 0);
-  if (hls) { hls.destroy(); hls = null; }
-  web.onload = null;
-
+  stopMedia();
+  activeLoad = new AbortController();
+  const { signal } = activeLoad;
+  const { loadId, url, resumeAt = 0 } = msg;
+  // 每次加载使用独立节点，避免旧媒体排队中的事件被新监听器当作当前线路的事件。
   if (msg.isWebPage) {
     isWebMode = true;
-    glCanvas.style.display = 'none';
     controls.style.display = 'none';
-    closeMenus();
+    v.style.display = 'none';
     showLoader('正在载入源站网页播放器…');
-    v.pause(); v.removeAttribute('src'); v.load(); v.style.display = 'none';
-    web.style.display = 'block';
-    const thisLoadId = activeLoadId;
-    web.onload = () => {
-      if (thisLoadId !== activeLoadId) return;
+    const frame = web.cloneNode(false);
+    frame.style.display = 'block';
+    frame.addEventListener('load', () => {
+      if (signal.aborted) return;
       hideLoader();
-      send({ evt: 'playing', loadId: thisLoadId, isWebPage: true });
-    };
-    web.src = msg.url;
+      send({ evt: 'webReady', loadId });
+    }, { once: true, signal });
+    frame.src = url;
+    web.replaceWith(frame);
+    web = frame;
     return;
   }
 
-  isWebMode = false;
+  const video = v.cloneNode(false);
+  video.volume = v.volume;
+  v.replaceWith(video);
+  v = video;
   controls.style.display = '';
-  web.style.display = 'none'; web.src = 'about:blank';
+  wakeControls();
   v.style.display = 'block';
   v.muted = false;
-  v.pause(); v.removeAttribute('src'); v.load();
+  resetDmAt(resumeAt);
   showLoader('正在缓冲视频首帧…');
-  send({ evt: 'loading', loadId: activeLoadId, detail: '正在连接视频流…' });
-  if (msg.upscale) setUpscaleMode(msg.upscale, false);
+  send({ evt: 'loading', loadId, detail: '正在连接视频流…' });
+  setUpscaleMode(msg.upscale || upscaleMode, false);
   if (msg.aspect) applyAspectMode(msg.aspect, false);
+  bindPlaybackEvents(loadId, signal);
 
-  const thisLoadId = activeLoadId;
-  const resumeAt = msg.resumeAt || 0;
   const start = () => {
-    if (thisLoadId !== activeLoadId) return;
+    if (signal.aborted) return;
     if (resumeAt > 0.5) { try { v.currentTime = resumeAt; } catch (e) {} }
     setSpeed(msg.speed || 1.0, false);
     safePlay();
     renderQualityMenu();
   };
 
-  const lower = (msg.url || '').toLowerCase();
-  if (lower.includes('.m3u8') && window.Hls && Hls.isSupported()) {
-    const isLocal = lower.startsWith('http://127.0.0.1') || lower.startsWith('https://player.local');
-    const hlsUrl = isLocal ? msg.url : (`https://player.local/hls-proxy?url=${encodeURIComponent(msg.url)}`);
-    hls = new Hls({
+  const isHls = url.toLowerCase().includes('.m3u8');
+  let source = url;
+  if (isHls) {
+    const target = new URL(url);
+    const local = target.origin === 'https://player.local' || (target.protocol === 'http:' && target.hostname === '127.0.0.1');
+    if (!local || msg.forceMediaProxy) source = proxyUrl('hls-proxy', url, loadId);
+  } else if (msg.forceMediaProxy) {
+    // 显式代理与全部直连均由宿主的媒体客户端执行，不能先让浏览器试连。
+    source = proxyUrl('media-proxy', url, loadId);
+  } else {
+    retryMediaProxy = () => {
+      if (signal.aborted) return;
+      loadStream({
+        ...msg, forceMediaProxy: true, resumeAt: v.currentTime || resumeAt,
+        speed: v.readyState ? userSpeed : msg.speed, upscale: upscaleMode, aspect: aspectMode,
+      });
+    };
+  }
+
+  if (isHls && window.Hls && Hls.isSupported()) {
+    // 起播阶段不叠加超时重试，单次请求早于宿主的 8 秒看门狗结束；总预算由宿主统一管理。
+    const startupPolicy = () => ({ default: {
+      maxTimeToFirstByteMs: 5000, maxLoadTimeMs: 6500, timeoutRetry: null,
+      errorRetry: { maxNumRetry: 1, retryDelayMs: 250, maxRetryDelayMs: 250 },
+    } });
+    const player = new Hls({
       enableWorker: true,
       lowLatencyMode: false,
-      manifestLoadingTimeOut: 12000,
-      manifestLoadingMaxRetry: 1,
-      levelLoadingTimeOut: 12000,
-      levelLoadingMaxRetry: 1,
-      fragLoadingTimeOut: 14000,
-      fragLoadingMaxRetry: 2,
+      manifestLoadPolicy: startupPolicy(),
+      playlistLoadPolicy: startupPolicy(),
+      fragLoadPolicy: startupPolicy(),
+      keyLoadPolicy: startupPolicy(),
     });
-    hls.on(Hls.Events.MANIFEST_PARSED, start);
-    hls.on(Hls.Events.LEVEL_SWITCHED, () => renderQualityMenu());
-    hls.on(Hls.Events.ERROR, (_, d) => {
-      if (thisLoadId !== activeLoadId || !d.fatal) return;
+    hls = player;
+    let mediaRecoveredOnce = false;
+    player.on(Hls.Events.MANIFEST_PARSED, start);
+    player.on(Hls.Events.LEVEL_SWITCHED, () => { if (!signal.aborted) renderQualityMenu(); });
+    player.on(Hls.Events.ERROR, (_, d) => {
+      if (signal.aborted || !d.fatal) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRecoveredOnce) {
         mediaRecoveredOnce = true;
-        hls.recoverMediaError();
+        player.recoverMediaError();
         return;
       }
-      const status = d.response && d.response.code ? ` (HTTP ${d.response.code})` : '';
-      send({ evt: 'error', loadId: thisLoadId, reason: `${d.type}:${d.details}${status}` });
+      const status = d.response?.code ? ` (HTTP ${d.response.code})` : '';
+      send({ evt: 'error', loadId, reason: `${d.type}:${d.details}${status}` });
     });
-    hls.loadSource(hlsUrl);
-    hls.attachMedia(v);
+    player.loadSource(source);
+    player.attachMedia(v);
   } else {
-    v.src = msg.url;
-    v.addEventListener('loadedmetadata', start, { once: true });
+    v.addEventListener('loadedmetadata', start, { once: true, signal });
+    v.src = source;
   }
 }
 
-function stopMedia() {
-  activeLoadId++;
-  if (hls) { hls.destroy(); hls = null; }
-  web.onload = null;
-  web.src = 'about:blank';
-  web.style.display = 'none';
-  glCanvas.style.display = 'none';
-  v.pause();
-  v.removeAttribute('src');
-  v.load();
-  resetDmAt(0);
-  hideLoader();
+function bindPlaybackEvents(loadId, signal) {
+  const video = v;
+  let confirmed = false, frameId = null, progressBase = null, lastProgressSent = 0;
+  const cancelFrame = () => {
+    if (frameId !== null) video.cancelVideoFrameCallback(frameId);
+    frameId = null;
+  };
+  signal.addEventListener('abort', cancelFrame, { once: true });
+  const confirmFrame = () => {
+    if (signal.aborted || confirmed || video.paused || video.seeking || video.error || video.readyState < 2 ||
+        !video.videoWidth || !video.videoHeight) return;
+    confirmed = true;
+    cancelFrame();
+    if (hls) {
+      // 首帧后恢复正常的分片与列表重试策略，避免慢网长片段沿用起播超时。
+      for (const name of ['playlistLoadPolicy', 'fragLoadPolicy', 'keyLoadPolicy']) {
+        hls.config[name] = Hls.DefaultConfig[name];
+      }
+    }
+    hideLoader();
+    send({ evt: 'playing', loadId, duration: isFinite(video.duration) ? video.duration : 0,
+      width: video.videoWidth, height: video.videoHeight });
+  };
+  const watchFrame = () => {
+    if (confirmed || frameId !== null || !video.requestVideoFrameCallback) return;
+    frameId = video.requestVideoFrameCallback(() => {
+      frameId = null;
+      confirmFrame();
+    });
+  };
+  video.addEventListener('playing', () => {
+    if (confirmed) hideLoader();
+    else {
+      progressBase = video.currentTime;
+      watchFrame();
+    }
+    updatePlayIcon();
+    renderQualityMenu();
+    scheduleVideoLoop();
+    ensureDmLoop();
+    wakeControls();
+  }, { signal });
+  video.addEventListener('pause', () => {
+    progressBase = null;
+    cancelFrame();
+    updatePlayIcon();
+    wakeControls();
+  }, { signal });
+  video.addEventListener('seeking', () => {
+    progressBase = null;
+    cancelFrame();
+  }, { signal });
+  video.addEventListener('seeked', () => {
+    resetDmAt(video.currentTime || 0);
+    if (!video.paused) {
+      progressBase = video.currentTime;
+      watchFrame();
+    }
+  }, { signal });
+  video.addEventListener('canplay', () => {
+    // 可播放仅说明已有缓冲，不能据此撤销宿主的首帧看门狗。
+    send({ evt: 'meta', loadId, width: video.videoWidth || 0, height: video.videoHeight || 0 });
+  }, { signal });
+  video.addEventListener('waiting', () => showLoader('正在缓冲…'), { signal });
+  video.addEventListener('timeupdate', () => {
+    updateProgressUI();
+    // 续播定位也会触发时间更新；仅接受非跳转状态下相对播放基线的正向推进。
+    if (!confirmed && progressBase !== null && video.currentTime - progressBase >= 0.05) confirmFrame();
+    if (!confirmed) return;
+    const nowMs = Date.now();
+    if (nowMs - lastProgressSent >= 900) {
+      lastProgressSent = nowMs;
+      send({ evt: 'progress', loadId, time: video.currentTime || 0, duration: isFinite(video.duration) ? video.duration : 0, playing: !video.paused });
+    }
+    pumpDanmaku(video.currentTime || 0);
+  }, { signal });
+  video.addEventListener('ended', () => { if (confirmed) send({ evt: 'ended', loadId }); }, { signal });
+  video.addEventListener('error', () => {
+    if (retryMediaProxy) retryMediaProxy();
+    else send({ evt: 'error', loadId, reason: 'VIDEO_ERR_' + (video.error?.code || 0) });
+  }, { signal });
 }
-
-v.addEventListener('playing', () => {
-  if (isWebMode) return;
-  hideLoader();
-  updatePlayIcon();
-  renderQualityMenu();
-  scheduleVideoLoop();
-  ensureDmLoop();
-  send({ evt: 'playing', loadId: activeLoadId, duration: isFinite(v.duration) ? v.duration : 0, width: v.videoWidth || 0, height: v.videoHeight || 0 });
-  wakeControls();
-});
-v.addEventListener('pause', () => { updatePlayIcon(); wakeControls(); });
-v.addEventListener('seeked', () => { if (!isWebMode) resetDmAt(v.currentTime || 0); });
-v.addEventListener('canplay', () => {
-  if (isWebMode || v.readyState < 2) return;
-  hideLoader();
-  send({ evt: 'meta', width: v.videoWidth || 0, height: v.videoHeight || 0 });
-  send({ evt: 'playing', loadId: activeLoadId, duration: isFinite(v.duration) ? v.duration : 0, width: v.videoWidth || 0, height: v.videoHeight || 0 });
-});
-v.addEventListener('waiting', () => { if (!isWebMode) showLoader('正在缓冲…'); });
-v.addEventListener('timeupdate', () => {
-  if (isWebMode) return;
-  updateProgressUI();
-  const nowMs = Date.now();
-  if (nowMs - lastProgressSent >= 900) {
-    lastProgressSent = nowMs;
-    send({ evt: 'progress', loadId: activeLoadId, time: v.currentTime || 0, duration: isFinite(v.duration) ? v.duration : 0, playing: !v.paused });
-  }
-  pumpDanmaku(v.currentTime || 0);
-});
-v.addEventListener('ended', () => { if (!isWebMode) send({ evt: 'ended', loadId: activeLoadId }); });
-v.addEventListener('error', () => {
-  if (isWebMode) return;
-  if (!triedMediaProxy && currentRawUrl && !currentRawUrl.includes('.m3u8')) {
-    triedMediaProxy = true;
-    v.src = `https://player.local/media-proxy?url=${encodeURIComponent(currentRawUrl)}`;
-    v.addEventListener('loadedmetadata', () => safePlay(), { once: true });
-    return;
-  }
-  const code = v.error ? v.error.code : 0;
-  send({ evt: 'error', loadId: activeLoadId, reason: `VIDEO_ERR_${code}` });
-});
 
 stage.addEventListener('mousemove', wakeControls);
 stage.addEventListener('click', e => {

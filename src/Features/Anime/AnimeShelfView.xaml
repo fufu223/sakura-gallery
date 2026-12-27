@@ -501,6 +501,9 @@
       </Grid>
 
       <StackPanel x:Name="CatalogFooterPanel" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,14,10">
+        <Button x:Name="RetryCachedPagesBtn" AutomationProperties.AutomationId="AtelierAnimeRefreshCached"
+                Style="{StaticResource SegmentChipButton}" Padding="12,6" Margin="0,0,12,0" FontSize="12"
+                Content="部分内容来自缓存 · 重新刷新" Click="RetryCachedPagesClick" Visibility="Collapsed"/>
         <Button x:Name="LoadMoreBtn" AutomationProperties.AutomationId="AtelierAnimeLoadMore"
                 Style="{StaticResource SegmentChipButton}" Padding="24,8" FontSize="12.5"
                 Content="加载更多番剧" Click="LoadMoreClick" Visibility="Collapsed"/>
@@ -598,6 +601,40 @@
             <StackPanel>
               <TextBlock Text="目录与放送表来自 Bangumi 开放 API；播放线路通过可插拔社区规则（MacCMS JSON / Kazumi 规则 JSON）实时聚合，客户端不托管视频文件。"
                          FontSize="12" LineHeight="19" Foreground="{DynamicResource InkSecondary}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+              <Expander AutomationProperties.AutomationId="AtelierAnimeNetwork" Header="网络与代理" Margin="0,0,0,14" Foreground="{DynamicResource InkPrimary}" FontSize="12">
+                <StackPanel Margin="2,8,2,0">
+                  <ComboBox x:Name="ProxyMode" AutomationProperties.Name="番剧代理模式" SelectedIndex="0">
+                    <ComboBoxItem Content="跟随系统"/>
+                    <ComboBoxItem Content="全部直连"/>
+                    <ComboBoxItem Content="HTTP 代理"/>
+                    <ComboBoxItem Content="SOCKS5 代理"/>
+                  </ComboBox>
+                  <StackPanel Margin="0,8,0,0">
+                    <StackPanel.Style>
+                      <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding SelectedIndex, ElementName=ProxyMode}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                          <DataTrigger Binding="{Binding SelectedIndex, ElementName=ProxyMode}" Value="1"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </StackPanel.Style>
+                    <DockPanel>
+                      <TextBox x:Name="ProxyPort" DockPanel.Dock="Right" Width="72" Margin="6,0,0,0" Padding="6,4" AutomationProperties.Name="代理端口"/>
+                      <TextBox x:Name="ProxyHost" Padding="6,4" AutomationProperties.Name="代理地址"/>
+                    </DockPanel>
+                    <TextBlock Text="目录、封面、弹幕与规则订阅使用此代理，未勾选项跟随系统。网页播放器由 WebView2 管理。" Margin="0,6" TextWrapping="Wrap" Foreground="{DynamicResource InkSecondary}"/>
+                    <StackPanel Orientation="Horizontal">
+                      <CheckBox x:Name="ProxySources" Content="源站解析" Foreground="{DynamicResource InkPrimary}"/>
+                      <CheckBox x:Name="ProxyMedia" Content="视频流媒体" Margin="16,0,0,0" Foreground="{DynamicResource InkPrimary}"/>
+                    </StackPanel>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="NetworkTest" Content="测试目录连接" Style="{StaticResource SegmentChipButton}" Padding="10,4" Click="TestNetworkClick"/>
+                    <Button AutomationProperties.AutomationId="AtelierAnimeNetworkSave" Content="保存并应用" Style="{StaticResource SegmentChipButton}" Padding="10,4" Margin="6,0,0,0" Click="SaveNetworkClick"/>
+                  </StackPanel>
+                  <TextBlock x:Name="NetworkHint" TextWrapping="Wrap" Foreground="{DynamicResource InkSecondary}" Margin="0,4,0,0"/>
+                </StackPanel>
+              </Expander>
               <DockPanel Margin="0,0,0,10">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                   <Button Style="{StaticResource SegmentChipButton}" Padding="9,3" FontSize="11" Margin="0,0,6,0" Content="同步社区源" Click="SyncCommunitySourcesClick" ToolTip="从 GitHub Predidit/KazumiRules 同步活跃 API 规则"/>

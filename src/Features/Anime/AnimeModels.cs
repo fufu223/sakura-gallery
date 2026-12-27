@@ -35,7 +35,8 @@ internal sealed record AnimeCatalogPage(
     IReadOnlyList<AnimeSubject> Items,
     int Total,
     int Offset,
-    bool HasMore);
+    bool HasMore,
+    int NextOffset);
 
 /// <summary>在线番剧条目视图模型（支持热度追番人数、格式标签与分集摘要）。</summary>
 internal sealed record AnimeSubject(
@@ -381,6 +382,7 @@ internal sealed class AnimeWideCardItem : INotifyPropertyChanged
 /// <summary>持久化于 <c>atelier.json</c> 的在线番剧偏好（向后兼容追加字段）。</summary>
 internal sealed class AnimePreferences
 {
+    public AnimeNetworkOptions Network { get; set; } = new();
     public List<AnimeRuleSource> Sources { get; set; } = [];
     public bool DefaultSourcesSeeded { get; set; }
     public int DefaultSourcesVersion { get; set; }

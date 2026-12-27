@@ -9,7 +9,7 @@
 | [BIZ-ATELIER-LIGHTBOX](#biz-atelier-lightbox) | 嵌入式壁纸详情、翻图、缩略带、原像素缩放、收藏、展架、设为文库壁纸 |
 | [BIZ-ATELIER-NOVELS](#biz-atelier-novels) | 文库、书海、珍藏分组、EPUB 导入、壁纸铃铛、虚拟化阅读、独立阅读外观、续读 |
 | [BIZ-ATELIER-BGM](#biz-atelier-bgm) | 原声、BGM、OST、唱片架、专辑库、珍藏歌单、作曲家、歌词、A-B 循环、白噪音、混音、休眠、跨馆伴读胶囊 |
-| [BIZ-ATELIER-ANIME](#biz-atelier-anime) | 番剧、动漫、在线播放、Bangumi、放送表、追番、开源规则、MacCMS、Kazumi、多源切线、弹幕、WebView2 |
+| [BIZ-ATELIER-ANIME](#biz-atelier-anime) | 番剧、动漫、在线播放、Bangumi、放送表、追番、开源规则、代理设置、弱网缓存、MacCMS、Kazumi、多源切线、弹幕、WebView2 |
 
 ## BIZ-LAUNCH
 
@@ -63,7 +63,9 @@
 **在线番剧放映馆（B 站风番剧索引）与开源多源切线**
 
 - 独立组件位于 `src/Features/Anime/`（`CMP-019`），离线 HLS 脚本位于 `src/Assets/Player/`（`RES-005`）。首次切入 `RailAnimeBtn` 时惰性拉取 **Bangumi 开放 API**（`api.bgm.tv`，默认 `sort=heat` 高热度排序、支持 `score` 带 `rank>0` 与 `recent` 筛选、放送表 6 小时 / 搜索 10 分钟 / 分集 12 小时 JSON 缓存、并发节流去重封面缓存与 `PRISMSHELF_ANIME_API_BASE` 覆盖）。[目录客户端](../src/Features/Anime/BangumiCatalogClient.cs) · [多源引擎](../src/Features/Anime/AnimeSourceEngine.cs)
-- 四子路由：推荐（Hero 轮播、最多 8 部今日新番放送、18 部自适应 3:4 热门海报墙）、全部番剧（顶置多行横向筛选：排序 / 地区 / 风格 + 可折叠版本与 `2026`~`更早` 年份，服务端分页首屏 40 部与无限滚动加载更多，320ms 去抖关键词检索自动跳转并忽略残留筛选）、放送表（周一~周日）、追番（持久化追番列表，支持「全部 / 在看 / 想看 / 已看完」状态分组、进度条续播、卡片一键切换状态与取消追番后 4.8s 撤销恢复）；海报卡、宽卡、首页 Hero（悬停切换为「取消追番」）与放映室顶栏/右侧双入口均支持追番/取消追番实时联动及 Fufu 粒子爆发。[视图](../src/Features/Anime/AnimeShelfView.xaml.cs) · [主窗集成](../src/Features/Atelier/AtelierWindow.Anime.cs)
-- 嵌入式在线放映室基于官方 `Microsoft.Web.WebView2` + 离线 `hls.min.js` + 自定义 B 站风浮动控制引擎：顶部 HUD 独立于 WebView2 上方避免 HWND Airspace 遮挡，错误/重试面板与视频画布互斥显示；打开规则源抽屉或主窗收藏空间抽屉时自动挂起隐藏 WebView2 HWND（保留播放实例与缓冲不中断），放映室内状态提示优先投递播放器内 `#osd`，忙态/抽屉态胶囊自动避让到底部居中；底栏控制条与顶部 HUD 采用弹性布局及窄窗响应式规则，防止文字错位、折行或按钮溢出；网页播放器模式下自动隐藏自绘底栏并禁用仅作用于原生 `<video>` 的右侧播控按钮；放映室顶栏集成一键追番切换按钮；内置 `https://player.local/hls-proxy`（M3U8 列表改写与 CORS 注入）与 `/media-proxy`（直链 MP4 `Range` 透传与 CORS 代理），解决跨站 HLS/MP4 黑屏及画布污染；支持 **±10s/±5s 快进快退与长按 `→` 临时 2× 倍速**、**无损高清 PNG 截图**（`S` 键，超分态自动保留着色输出，写入 `PRISMSHELF_DATA\anime-snapshots` 或图片目录）、**HLS 多分辨率切换**、**GPU WebGL2 实时超分辨率**（AMD CAS / 动漫·均衡 / 动漫·极致）、画面比例（自适应/铺满/16:9/4:3）、弹幕透明度/字号/区域定制与**影院全屏**（`F` 键/双击）；预置 **8 个实测开源规则源**（`giriGiriLove`、`次元城 cyfz`、`魔都动漫`、`非凡资源`、`红牛资源`、`金鹰资源`、`淘片资源`、`优质资源`，通过 `DefaultSourcesVersion` 增量补齐并自动停用失效旧默认源）；支持 MacCMS v10 JSON 与 Kazumi 规则订阅、12 秒缓冲超时看门狗与无死循环自动切源、**同进度无缝切源**、跳过 OP（+85s）与自动暂停后台原声。[放映室](../src/Features/Anime/AnimePlayerView.xaml.cs)
-- 偏好持久化至 `atelier.json` 的向后兼容节点 `Anime`（规则源、追番、观看断点、弹幕/倍速与偏好源站）；缓存与 WebView2 运行数据随 `PRISMSHELF_DATA` 隔离。
-- 验收：`verify-atelier.ps1 -AnimeOnly` 通过临时本地 `HttpListener` 模拟 Bangumi + 双 MacCMS 源 + Kazumi 规则订阅，验证方案 A 首页、海报卡追番与取消/撤销、追番页状态筛选与持久化、双外观、放映室规则源抽屉遮挡挂起/恢复、星夜模式选集/切源双 Tab 与窄窗（980×680）放映室。[桌面验收](../verify/verify-atelier.ps1)
+- 四子路由：推荐（Hero 轮播、最多 8 部今日新番放送、18 部自适应 3:4 热门海报墙）、全部番剧（顶置多行横向筛选：排序 / 地区 / 风格 + 可折叠版本与 `2026`~`更早` 年份，每页 20 部、进入目录后按需预取第二页与无限滚动加载更多，320ms 去抖关键词检索自动跳转并忽略残留筛选）、放送表（周一~周日）、追番（持久化追番列表，支持「全部 / 在看 / 想看 / 已看完」状态分组、进度条续播、卡片一键切换状态与取消追番后 4.8s 撤销恢复）；海报卡、宽卡、首页 Hero（悬停切换为「取消追番」）与放映室顶栏/右侧双入口均支持追番/取消追番实时联动及 Fufu 粒子爆发。[视图](../src/Features/Anime/AnimeShelfView.xaml.cs) · [主窗集成](../src/Features/Atelier/AtelierWindow.Anime.cs)
+- [目录缓存](../src/Features/Anime/AnimeJsonCache.cs) 先展示有效旧快照，后台合并同键刷新、校验后原子替换。放送表与首屏独立呈现，网络错误与空结果分开，旧筛选不覆盖新条件；首屏限量预取分集。全部番剧整页慢查询 6 秒后改查两个 10 条窗口，整页预算 15 秒；无效条目不改分页偏移，缓存刷新和下一页失败可分别原位重试。
+- [放映室](../src/Features/Anime/AnimePlayerView.xaml.cs) 点击即显示，[播放会话](../src/Features/Anime/AnimePlayerView.Session.cs) 并行准备 WebView2、分集与线路。Channel 逐源返回，单源 6 秒、整批 12 秒，首条匹配原生线路即加载，其余补齐不抢播，网页最后兜底。首帧看门狗 8 秒，自动切源最多 3 次且起播共 20 秒，成功直链仅在内存复用 3 分钟；切源保留进度并取消旧代理流，换集、退出隔离旧回调。
+- 顶部 HUD 独立于 WebView2，错误面板与画布互斥，抽屉挂起画面，网页模式隐藏原生播控。保留 HLS 清晰度、GPU 超分、比例、倍速、长按快进、跳过 OP、弹幕、影院全屏、PNG 截图与原声联动。[媒体代理](../src/Features/Anime/AnimeProxyServer.cs) 逐跳校验公网目标，HLS 清单改写与 MP4 Range 绑定播放代次。
+- 源站抽屉管理 8 个默认源及用户订阅，V3 迁移去重、停用失效旧默认源。测速执行搜索解析，[健康状态](../src/Features/Anime/AnimeSourceHealth.cs) 区分未测、可用和降级。[网络与代理](../src/Features/Anime/AnimeNetwork.cs) 支持系统、直连、HTTP、SOCKS5，源站和媒体可分流。偏好存于 atelier.json 的 Anime 节点，缓存和 WebView2 数据随 PRISMSHELF_DATA 隔离。
+- 验收：`verify-atelier.ps1 -AnimeOnly` 通过临时本地 `HttpListener` 模拟 Bangumi + 双 MacCMS 源 + Kazumi 规则订阅，验证目录过期刷新失败、坏条目与翻页重试、慢分集与慢源不阻止首批候选、代理连接测试与保存、方案 A 首页、海报卡追番与取消/撤销、追番页状态筛选与持久化、双外观、放映室规则源抽屉遮挡挂起/恢复、星夜模式选集/切源双 Tab 与窄窗（980×680）放映室。[桌面验收](../verify/verify-atelier.ps1)

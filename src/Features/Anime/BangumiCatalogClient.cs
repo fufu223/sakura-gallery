@@ -10,21 +10,15 @@ namespace PrismShelf.Features.Anime;
 
 /// <summary>
 /// Bangumi 开放 API（<c>api.bgm.tv</c>）只读客户端，支持服务端多维筛选、分页、
-/// 内存/磁盘 JSON 缓存与并发节流封面缓存。支持 <c>PRISMSHELF_ANIME_API_BASE</c> 指向离线测试服务。
+/// 磁盘 JSON 缓存与并发节流封面缓存。支持 <c>PRISMSHELF_ANIME_API_BASE</c> 指向离线测试服务。
 /// </summary>
 internal sealed class BangumiCatalogClient
 {
-    private const int MaxResponseBytes = 8 * 1024 * 1024;
     private const int MaxImageBytes = 6 * 1024 * 1024;
     private const int MaxMemoryImages = 150;
     private const long MaxDiskCacheBytes = 200L * 1024 * 1024;
     private const long TargetDiskCacheBytes = 160L * 1024 * 1024;
     private static readonly TimeSpan MaxDiskCacheAge = TimeSpan.FromDays(14);
-
-    private static readonly HttpClient Http = new(new HttpClientHandler { AutomaticDecompression = System.Net.DecompressionMethods.All })
-    {
-        Timeout = TimeSpan.FromSeconds(30),
-    };
 
     private static readonly string[] WeekdayNames = ["", "一", "二", "三", "四", "五", "六", "日"];
     private static readonly HashSet<string> OriginMetaStyles = new(StringComparer.OrdinalIgnoreCase)
@@ -37,73 +31,119 @@ internal sealed class BangumiCatalogClient
     private readonly object lruLock = new();
     private readonly Dictionary<string, LinkedListNode<(string Key, BitmapSource Bitmap)>> lruMap = new(StringComparer.OrdinalIgnoreCase);
     private readonly LinkedList<(string Key, BitmapSource Bitmap)> lruList = new();
-    private readonly ConcurrentDictionary<string, Task<BitmapSource?>> inflightImages = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<(string Key, int Version), Lazy<Task<BitmapSource?>>> inflightImages = new();
     private readonly SemaphoreSlim imageThrottle = new(6, 6);
+    private readonly SemaphoreSlim episodePrefetch = new(1, 1);
 
-    static BangumiCatalogClient()
-    {
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("SakuraGallery/5.0 (https://github.com/sakura-gallery)");
-    }
-
+    /// <summary>按数据目录及测试服务隔离缓存，并在后台回收超龄文件。</summary>
     public BangumiCatalogClient(string cacheDirectory)
     {
-        cacheDir = cacheDirectory;
         string? customApi = Environment.GetEnvironmentVariable("PRISMSHELF_ANIME_API_BASE");
         apiBase = !string.IsNullOrWhiteSpace(customApi) ? customApi.TrimEnd('/') : "https://api.bgm.tv";
-        _ = Task.Run(() => PruneDiskCache(cacheDir));
+        // 正式环境沿用旧文件名；自定义服务的放送表和分集不能与正式数据相互覆盖。
+        cacheDir = string.IsNullOrWhiteSpace(customApi) ? cacheDirectory : Path.Combine(cacheDirectory, CacheKey(apiBase));
+        _ = Task.Run(() => PruneDiskCache(cacheDirectory));
     }
 
-    /// <summary>获取周一至周日每日放送番剧列表（失败时返回空列表或缓存）。</summary>
-    public async Task<IReadOnlyList<AnimeSubject>> GetCalendarAsync(CancellationToken token)
+    private static string CacheKey(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)))[..20];
+
+    /// <summary>获取放送表的首个有效快照；无缓存且请求失败时抛出请求异常。</summary>
+    public async Task<IReadOnlyList<AnimeSubject>> GetCalendarAsync(CancellationToken token) =>
+        (await ReadCalendarAsync(token).ConfigureAwait(false)).Value;
+
+    /// <summary>读取放送表；过期时立即返回有效快照，并在同一刷新预算内后台更新。</summary>
+    internal Task<AnimeJsonResult<IReadOnlyList<AnimeSubject>>> ReadCalendarAsync(CancellationToken token) =>
+        AnimeJsonCache.ReadAsync(Path.Combine(cacheDir, "calendar.json"), TimeSpan.FromHours(6), ParseCalendar,
+            (http, ct) => AnimeJsonCache.FetchAsync(http, $"{apiBase}/calendar", null, ct), token);
+
+    private static IReadOnlyList<AnimeSubject> ParseCalendar(string json)
     {
-        string cacheFile = Path.Combine(cacheDir, "calendar.json");
-        string json = await FetchJsonWithCacheAsync($"{apiBase}/calendar", cacheFile, TimeSpan.FromHours(6), token).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return [];
-        }
-
         var list = new List<AnimeSubject>();
-        try
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array) throw new JsonException("放送表格式无效。");
+        foreach (var dayNode in doc.RootElement.EnumerateArray())
         {
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.ValueKind != JsonValueKind.Array) return [];
-            foreach (var dayNode in doc.RootElement.EnumerateArray())
-            {
-                int dayId = dayNode.TryGetProperty("weekday", out var wd) && wd.TryGetProperty("id", out var idEl) && idEl.TryGetInt32(out int d) ? d : 1;
-                string dayName = dayId is >= 1 and <= 7 ? WeekdayNames[dayId] : "一";
-                if (!dayNode.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array) continue;
+            int dayId = dayNode.TryGetProperty("weekday", out var wd) && wd.TryGetProperty("id", out var idEl) && idEl.TryGetInt32(out int d) ? d : 1;
+            string dayName = dayId is >= 1 and <= 7 ? WeekdayNames[dayId] : "一";
+            if (!dayNode.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array) throw new JsonException("缺少放送条目。");
 
-                foreach (var item in items.EnumerateArray())
-                {
-                    var subject = ParseCalendarItem(item, dayName);
-                    if (subject is not null) list.Add(subject);
-                }
+            foreach (var item in items.EnumerateArray())
+            {
+                list.Add(ParseCalendarItem(item, dayName) ?? throw new JsonException("放送条目缺少编号或标题。"));
             }
-        }
-        catch (JsonException)
-        {
         }
         return list;
     }
 
-    /// <summary>按 B 站式多维筛选与排序分页检索全网番剧目录。</summary>
-    public async Task<AnimeCatalogPage> SearchCatalogPageAsync(
-        AnimeCatalogFilter filter,
-        int offset,
-        int limit,
-        CancellationToken token)
-    {
-        int safeLimit = Math.Clamp(limit, 6, 40);
-        int safeOffset = Math.Max(0, offset);
-        var page = await ExecuteSearchPageAsync(filter, regionOverride: null, safeOffset, safeLimit, token).ConfigureAwait(false);
+    /// <summary>取得筛选页的首个有效快照；仅有效空页表示没有匹配结果。</summary>
+    public async Task<AnimeCatalogPage> SearchCatalogPageAsync(AnimeCatalogFilter filter, int offset, int limit, CancellationToken token) =>
+        (await ReadCatalogPageAsync(filter, offset, limit, token).ConfigureAwait(false)).Value;
 
-        // Bangumi 对欧美地区常标记为「美国」，首屏返回 0 条时自动回退重试一次。
-        if (page.Items.Count == 0 && safeOffset == 0 && string.Equals(filter.Region, "欧美", StringComparison.Ordinal))
+    /// <summary>读取独立分页快照；过期时后台校验，同一筛选条件与偏移量共用刷新任务。</summary>
+    internal Task<AnimeJsonResult<AnimeCatalogPage>> ReadCatalogPageAsync(
+        AnimeCatalogFilter filter, int offset, int limit, CancellationToken token)
+    {
+        offset = Math.Max(0, offset);
+        limit = Math.Clamp(limit, 6, 40);
+        string url = SearchUrl(limit, offset);
+        string payload = BuildSearchPayload(filter);
+        string path = Path.Combine(cacheDir, "search", CacheKey($"{url}|{payload}") + ".json");
+        return AnimeJsonCache.ReadAsync(path, TimeSpan.FromMinutes(10), json => ParseSearchPage(json, offset),
+            FetchPageAsync, token, timeout: TimeSpan.FromSeconds(15));
+
+        async Task<string> FetchPageAsync(HttpClient http, CancellationToken ct)
         {
-            page = await ExecuteSearchPageAsync(filter, regionOverride: "美国", safeOffset, safeLimit, token).ConfigureAwait(false);
+            string json = await FetchSearchAsync(http, payload, ct).ConfigureAwait(false);
+            // 只对有效空页做地区别名回退，避免把错误页当成「欧美」无结果。
+            if (filter.Region == "欧美" && ParseSearchPage(json, offset).Items.Count == 0)
+            {
+                string fallback = BuildSearchPayload(filter with { Region = "美国" });
+                return await FetchSearchAsync(http, fallback, ct).ConfigureAwait(false);
+            }
+            return json;
         }
-        return page;
+
+        async Task<string> FetchSearchAsync(HttpClient http, string body, CancellationToken ct)
+        {
+            // 整页慢查询超过首轮预算时，改查两个小窗口，共用原页的截止时间与缓存键。
+            TimeSpan? firstTimeout = limit == 20 ? TimeSpan.FromSeconds(6) : null;
+            try
+            {
+                return await AnimeJsonCache.FetchAsync(http, url, body, ct, firstTimeout: firstTimeout).ConfigureAwait(false);
+            }
+            catch (TimeoutException) when (limit == 20)
+            {
+                return await FetchSplitPageAsync(http, body, offset, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private string SearchUrl(int limit, int offset) => $"{apiBase}/v0/search/subjects?limit={limit}&offset={offset}";
+
+    private async Task<string> FetchSplitPageAsync(HttpClient http, string payload, int offset, CancellationToken token)
+    {
+        const int size = 10;
+        Task<string> ReadPartAsync(int start) => AnimeJsonCache.FetchAsync(http, SearchUrl(size, start), payload,
+            token, retryTransient: false);
+
+        string head = await ReadPartAsync(offset).ConfigureAwait(false);
+        using var first = JsonDocument.Parse(head);
+        var items = ReadDataArray(first.RootElement);
+        int count = items.GetArrayLength();
+        int? total = first.RootElement.TryGetProperty("total", out var value) && value.ValueKind == JsonValueKind.Number &&
+            value.TryGetInt32(out int n) && n >= 0 ? n : null;
+        if (total <= offset + count || count < size && total is null) return head;
+        if (count != size) throw new JsonException("目录分页与总条数不一致。");
+
+        // 只有下半页也有效才覆盖原快照，避免暂时的空响应导致后续卡片消失。
+        string tail = await ReadPartAsync(offset + size).ConfigureAwait(false);
+        using var second = JsonDocument.Parse(tail);
+        var rest = ReadDataArray(second.RootElement);
+        if (rest.GetArrayLength() > size || rest.GetArrayLength() < size && total > offset + size + rest.GetArrayLength())
+        {
+            throw new JsonException("目录下半页与总条数不一致。");
+        }
+        return JsonSerializer.Serialize(new { total, data = items.EnumerateArray().Concat(rest.EnumerateArray()) });
     }
 
     /// <summary>兼容旧调用签名的单页目录检索。</summary>
@@ -124,14 +164,8 @@ internal sealed class BangumiCatalogClient
         return page.Items;
     }
 
-    private async Task<AnimeCatalogPage> ExecuteSearchPageAsync(
-        AnimeCatalogFilter filter,
-        string? regionOverride,
-        int offset,
-        int limit,
-        CancellationToken token)
+    private static string BuildSearchPayload(AnimeCatalogFilter filter)
     {
-        string url = $"{apiBase}/v0/search/subjects?limit={limit}&offset={offset}";
         string keyword = filter.Query?.Trim() ?? "";
         string sort = keyword.Length > 0
             ? "match"
@@ -150,7 +184,7 @@ internal sealed class BangumiCatalogClient
             filterNode["rank"] = new[] { ">0" };
         }
 
-        string region = regionOverride ?? filter.Region;
+        string region = filter.Region;
         if (!string.IsNullOrWhiteSpace(region) && region != "全部地区" && region != "全部")
         {
             metaTags.Add(region == "国产" ? "中国" : region);
@@ -202,55 +236,108 @@ internal sealed class BangumiCatalogClient
             ["sort"] = sort,
             ["filter"] = filterNode,
         };
-        string payloadJson = JsonSerializer.Serialize(payload);
-        string cacheKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{url}|{payloadJson}")))[..20];
-        string cacheFile = Path.Combine(cacheDir, "search", $"{cacheKey}.json");
-
-        string body = await PostJsonWithCacheAsync(url, payloadJson, cacheFile, TimeSpan.FromMinutes(10), token).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return new AnimeCatalogPage([], 0, offset, false);
-        }
-
-        return ParseSearchPage(body, offset);
+        return JsonSerializer.Serialize(payload);
     }
 
-    /// <summary>获取指定番剧的正片与 OVA/SP 分集列表。</summary>
-    public async Task<IReadOnlyList<AnimeEpisode>> GetEpisodesAsync(string subjectId, CancellationToken token)
-    {
-        if (string.IsNullOrWhiteSpace(subjectId)) return [];
-        string cacheFile = Path.Combine(cacheDir, $"ep-{SanitizeFileName(subjectId)}.json");
-        string json = await FetchJsonWithCacheAsync(
-            $"{apiBase}/v0/episodes?subject_id={Uri.EscapeDataString(subjectId)}&limit=100&offset=0",
-            cacheFile,
-            TimeSpan.FromHours(12),
-            token).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(json)) return [];
+    /// <summary>取得指定番剧的正片与特别篇；过期缓存立即可用，后台刷新留给下次读取。</summary>
+    /// <exception cref="HttpRequestException">无可用缓存且网络或数据校验失败。</exception>
+    public Task<IReadOnlyList<AnimeEpisode>> GetEpisodesAsync(string subjectId, CancellationToken token) =>
+        GetEpisodesAsync(subjectId, token, null);
 
-        var result = new List<AnimeEpisode>();
+    /// <summary>取得分集快照，并可在后台刷新成功后接收一次更新。</summary>
+    /// <remarks>回调沿用调用方同步上下文。取消只停止本次等待及通知，不打断其他订阅者。</remarks>
+    /// <exception cref="HttpRequestException">无可用缓存且网络或数据校验失败。</exception>
+    public async Task<IReadOnlyList<AnimeEpisode>> GetEpisodesAsync(string subjectId, CancellationToken token,
+        Action<IReadOnlyList<AnimeEpisode>>? onRefreshed)
+    {
+        token.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(subjectId)) return [];
+        var result = await ReadEpisodesAsync(subjectId, token);
+        token.ThrowIfCancellationRequested();
+        if (result.Refresh is not null && onRefreshed is not null)
+        {
+            _ = NotifyEpisodesAsync(result.Refresh, onRefreshed, token);
+        }
+        return result.Value;
+    }
+
+    private static async Task NotifyEpisodesAsync(Task<IReadOnlyList<AnimeEpisode>> refresh,
+        Action<IReadOnlyList<AnimeEpisode>> onRefreshed, CancellationToken token)
+    {
+        // 即使刷新已经完成，也先让界面应用返回的旧快照，再在下一轮调度中更新。
+        await Task.Yield();
         try
         {
-            using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array) return [];
-            int fallback = 1;
-            foreach (var ep in data.EnumerateArray())
+            var episodes = await refresh.WaitAsync(token);
+            if (!token.IsCancellationRequested) onRefreshed(episodes);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            // 刷新失败保留旧分集，取消后不通知已切换的放映室。
+        }
+    }
+
+    private Task<AnimeJsonResult<IReadOnlyList<AnimeEpisode>>> ReadEpisodesAsync(string subjectId, CancellationToken token)
+    {
+        string path = Path.Combine(cacheDir, $"ep-{SanitizeFileName(subjectId)}.json");
+        string url = $"{apiBase}/v0/episodes?subject_id={Uri.EscapeDataString(subjectId)}&limit=100&offset=0";
+        return AnimeJsonCache.ReadAsync(path, TimeSpan.FromHours(12), ParseEpisodes,
+            (http, ct) => AnimeJsonCache.FetchAsync(http, url, null, ct), token);
+    }
+
+    /// <summary>仅为稳定首屏串行预取前三部，繁忙时不排队；播放器可直接复用同一请求。</summary>
+    internal async Task PrefetchEpisodesAsync(IEnumerable<AnimeSubject> items, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(450, token).ConfigureAwait(false);
+            if (!episodePrefetch.Wait(0)) return;
+            try
             {
-                int type = ep.TryGetProperty("type", out var tEl) && tEl.TryGetInt32(out int t) ? t : 0;
-                if (type is not (0 or 1)) continue;
-                int sort = ep.TryGetProperty("sort", out var sEl) && sEl.TryGetDouble(out double sd) ? Math.Max(1, (int)Math.Round(sd)) : fallback;
-                string nameCn = GetString(ep, "name_cn");
-                string name = GetString(ep, "name");
-                bool isSp = type == 1;
-                result.Add(new AnimeEpisode(
-                    Index: sort,
-                    Label: isSp ? $"SP{sort}" : sort.ToString("00"),
-                    Title: !string.IsNullOrWhiteSpace(nameCn) ? nameCn : !string.IsNullOrWhiteSpace(name) ? name : $"第 {sort} 集",
-                    IsSpecial: isSp));
-                fallback++;
+                foreach (var item in items.Where(s => s.Episodes.Count == 0).DistinctBy(s => s.Id).Take(3))
+                {
+                    token.ThrowIfCancellationRequested();
+                    // 共享下载不会随页面取消；占用名额直到这一部真正结束，切页只取消后续作品。
+                    var result = await ReadEpisodesAsync(item.Id, CancellationToken.None).ConfigureAwait(false);
+                    if (result.Refresh is not null) await result.Refresh.ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                episodePrefetch.Release();
             }
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
+            // 网络异常时终止本批预取，不占用前台目录和播放请求的预算。
+        }
+    }
+
+    private static IReadOnlyList<AnimeEpisode> ParseEpisodes(string json)
+    {
+        var result = new List<AnimeEpisode>();
+        using var doc = JsonDocument.Parse(json);
+        var data = ReadDataArray(doc.RootElement);
+        int fallback = 1;
+        foreach (var ep in data.EnumerateArray())
+        {
+            if (!ep.TryGetProperty("sort", out _) && !ep.TryGetProperty("ep", out _) && !ep.TryGetProperty("id", out _) &&
+                GetString(ep, "name_cn").Length == 0 && GetString(ep, "name").Length == 0)
+            {
+                throw new JsonException("分集条目无效。");
+            }
+            int type = ep.TryGetProperty("type", out var tEl) && tEl.ValueKind == JsonValueKind.Number && tEl.TryGetInt32(out int t) ? t : 0;
+            if (type is not (0 or 1)) continue;
+            int sort = ep.TryGetProperty("sort", out var sEl) && sEl.ValueKind == JsonValueKind.Number && sEl.TryGetDouble(out double sd) ? Math.Max(1, (int)Math.Round(sd)) : fallback;
+            string nameCn = GetString(ep, "name_cn");
+            string name = GetString(ep, "name");
+            bool isSp = type == 1;
+            result.Add(new AnimeEpisode(
+                Index: sort,
+                Label: isSp ? $"SP{sort}" : sort.ToString("00"),
+                Title: !string.IsNullOrWhiteSpace(nameCn) ? nameCn : !string.IsNullOrWhiteSpace(name) ? name : $"第 {sort} 集",
+                IsSpecial: isSp));
+            fallback++;
         }
         return result.OrderBy(e => e.IsSpecial).ThenBy(e => e.Index).ToList();
     }
@@ -263,7 +350,7 @@ internal sealed class BangumiCatalogClient
         string? appId,
         string? appSecret,
         CancellationToken token) =>
-        DandanPlayClient.FetchDanmakuAsync(Http, customBase, appId, appSecret, title, episode, token);
+        DandanPlayClient.FetchDanmakuAsync(AnimeNetwork.Catalog, customBase, appId, appSecret, title, episode, token);
 
     /// <summary>同步查询定容 LRU 内存图片缓存（命中时零延迟渲染）。</summary>
     public BitmapSource? TryGetCachedImage(string? url, int decodeWidth = 240)
@@ -300,7 +387,10 @@ internal sealed class BangumiCatalogClient
         }
 
         string cacheKey = $"{normalized}@{decodeWidth}";
-        Task<BitmapSource?> sharedTask = inflightImages.GetOrAdd(cacheKey, _ => LoadImageCoreAsync(normalized, cacheKey, decodeWidth));
+        // 先发布共享任务再启动读取，避免同步完成的磁盘命中永久留在进行中列表。
+        var taskKey = (cacheKey, AnimeNetwork.Version);
+        var sharedTask = inflightImages.GetOrAdd(taskKey, _ => new Lazy<Task<BitmapSource?>>(
+            () => LoadImageCoreAsync(normalized, taskKey, decodeWidth))).Value;
         try
         {
             return await sharedTask.WaitAsync(token).ConfigureAwait(false);
@@ -311,9 +401,9 @@ internal sealed class BangumiCatalogClient
         }
     }
 
-    private async Task<BitmapSource?> LoadImageCoreAsync(string url, string cacheKey, int decodeWidth)
+    private async Task<BitmapSource?> LoadImageCoreAsync(string url, (string Key, int Version) taskKey, int decodeWidth)
     {
-        using var innerCts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var innerCts = new CancellationTokenSource(AnimeNetwork.Catalog.Timeout);
         var innerToken = innerCts.Token;
         bool acquired = false;
         try
@@ -323,7 +413,7 @@ internal sealed class BangumiCatalogClient
 
             string imgDir = Path.Combine(cacheDir, "img");
             Directory.CreateDirectory(imgDir);
-            string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url)))[..20];
+            string hash = CacheKey(url);
             string filePath = Path.Combine(imgDir, $"{hash}.bin");
 
             byte[]? bytes = null;
@@ -333,7 +423,7 @@ internal sealed class BangumiCatalogClient
             }
             else
             {
-                using var resp = await Http.GetAsync(url, innerToken).ConfigureAwait(false);
+                using var resp = await AnimeNetwork.Catalog.GetAsync(url, innerToken).ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode) return null;
                 if (resp.Content.Headers.ContentLength > MaxImageBytes) return null;
                 bytes = await resp.Content.ReadAsByteArrayAsync(innerToken).ConfigureAwait(false);
@@ -344,7 +434,7 @@ internal sealed class BangumiCatalogClient
             BitmapSource? bmp = DecodeFrozen(bytes, decodeWidth);
             if (bmp is not null)
             {
-                PutLruImage(cacheKey, bmp);
+                PutLruImage(taskKey.Key, bmp);
             }
             return bmp;
         }
@@ -355,7 +445,7 @@ internal sealed class BangumiCatalogClient
         finally
         {
             if (acquired) imageThrottle.Release();
-            inflightImages.TryRemove(cacheKey, out _);
+            inflightImages.TryRemove(taskKey, out _);
         }
     }
 
@@ -432,108 +522,6 @@ internal sealed class BangumiCatalogClient
         }
     }
 
-    private async Task<string> PostJsonWithCacheAsync(string url, string payloadJson, string cacheFile, TimeSpan ttl, CancellationToken token)
-    {
-        try
-        {
-            if (File.Exists(cacheFile) && DateTime.UtcNow - File.GetLastWriteTimeUtc(cacheFile) < ttl)
-            {
-                string cached = await File.ReadAllTextAsync(cacheFile, token).ConfigureAwait(false);
-                if (!string.IsNullOrWhiteSpace(cached)) return cached;
-            }
-        }
-        catch (IOException)
-        {
-        }
-
-        for (int attempt = 0; attempt < 2; attempt++)
-        {
-            try
-            {
-                using var req = new HttpRequestMessage(HttpMethod.Post, url)
-                {
-                    Content = new StringContent(payloadJson, Encoding.UTF8, "application/json"),
-                };
-                using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
-                if (resp.IsSuccessStatusCode)
-                {
-                    string body = await resp.Content.ReadAsStringAsync(token).ConfigureAwait(false);
-                    if (body.Length > 0 && body.Length <= MaxResponseBytes)
-                    {
-                        try
-                        {
-                            Directory.CreateDirectory(Path.GetDirectoryName(cacheFile)!);
-                            await File.WriteAllTextAsync(cacheFile, body, Encoding.UTF8, token).ConfigureAwait(false);
-                        }
-                        catch (IOException)
-                        {
-                        }
-                        return body;
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-            {
-                if (token.IsCancellationRequested) throw;
-                if (attempt == 0)
-                {
-                    await Task.Delay(260, token).ConfigureAwait(false);
-                }
-            }
-        }
-
-        if (File.Exists(cacheFile))
-        {
-            try { return await File.ReadAllTextAsync(cacheFile, token).ConfigureAwait(false); } catch (IOException) { }
-        }
-        return "";
-    }
-
-    private async Task<string> FetchJsonWithCacheAsync(string url, string cacheFile, TimeSpan ttl, CancellationToken token)
-    {
-        try
-        {
-            if (File.Exists(cacheFile) && DateTime.UtcNow - File.GetLastWriteTimeUtc(cacheFile) < ttl)
-            {
-                return await File.ReadAllTextAsync(cacheFile, token).ConfigureAwait(false);
-            }
-        }
-        catch (IOException)
-        {
-        }
-
-        try
-        {
-            using var resp = await Http.GetAsync(url, token).ConfigureAwait(false);
-            if (resp.IsSuccessStatusCode)
-            {
-                string body = await resp.Content.ReadAsStringAsync(token).ConfigureAwait(false);
-                if (body.Length > 0 && body.Length <= MaxResponseBytes)
-                {
-                    try
-                    {
-                        Directory.CreateDirectory(cacheDir);
-                        await File.WriteAllTextAsync(cacheFile, body, Encoding.UTF8, token).ConfigureAwait(false);
-                    }
-                    catch (IOException)
-                    {
-                    }
-                    return body;
-                }
-            }
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            if (token.IsCancellationRequested) throw;
-        }
-
-        if (File.Exists(cacheFile))
-        {
-            try { return await File.ReadAllTextAsync(cacheFile, token).ConfigureAwait(false); } catch (IOException) { }
-        }
-        return "";
-    }
-
     private static AnimeSubject? ParseCalendarItem(JsonElement item, string weekday)
     {
         string id = item.TryGetProperty("id", out var idEl) ? idEl.ToString() : "";
@@ -546,8 +534,8 @@ internal sealed class BangumiCatalogClient
         string still = NormalizeImageUrl(ExtractImageUrl(item, "landscape") ?? poster);
         string airDate = GetString(item, "air_date");
         string year = airDate.Length >= 4 ? airDate[..4] : "新番";
-        double score = item.TryGetProperty("rating", out var r) && r.TryGetProperty("score", out var sc) && sc.TryGetDouble(out double sd) ? sd : 0;
-        int eps = item.TryGetProperty("eps", out var epEl) && epEl.TryGetInt32(out int e) && e > 0 ? e : 0;
+        double score = ReadScore(item);
+        int eps = item.TryGetProperty("eps", out var epEl) && epEl.ValueKind == JsonValueKind.Number && epEl.TryGetInt32(out int e) && e > 0 ? e : 0;
         int collectionCount = ReadCollectionCount(item);
         string summary = TrimLead(GetString(item, "summary"));
         string genre = GuessGenre(title + " " + summary);
@@ -576,82 +564,90 @@ internal sealed class BangumiCatalogClient
             EpisodeSummary: epSummary);
     }
 
+    private static JsonElement ReadDataArray(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("data", out var data) ||
+            data.ValueKind != JsonValueKind.Array || (root.TryGetProperty("error", out var error) &&
+            error.ValueKind is not (JsonValueKind.Null or JsonValueKind.False)))
+        {
+            throw new JsonException("目录响应未提供有效列表。");
+        }
+        return data;
+    }
+
     private static AnimeCatalogPage ParseSearchPage(string json, int offset)
     {
         var list = new List<AnimeSubject>();
         int total = 0;
         bool hasExplicitTotal = false;
 
-        try
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.TryGetProperty("total", out var totEl) && totEl.ValueKind == JsonValueKind.Number && totEl.TryGetInt32(out int totVal) && totVal >= 0)
         {
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("total", out var totEl) && totEl.TryGetInt32(out int totVal) && totVal >= 0)
-            {
-                total = totVal;
-                hasExplicitTotal = true;
-            }
-            if (!doc.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
-            {
-                return new AnimeCatalogPage([], 0, offset, false);
-            }
-
-            foreach (var item in data.EnumerateArray())
-            {
-                string id = item.TryGetProperty("id", out var idEl) ? idEl.ToString() : "";
-                string nameCn = GetString(item, "name_cn");
-                string name = GetString(item, "name");
-                string title = !string.IsNullOrWhiteSpace(nameCn) ? nameCn : name;
-                if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(title)) continue;
-
-                string poster = NormalizeImageUrl(
-                    ExtractImageUrl(item, "large") ?? ExtractImageUrl(item, "common") ?? GetString(item, "image"));
-                string still = NormalizeImageUrl(ExtractImageUrl(item, "landscape") ?? poster);
-                string date = GetString(item, "date");
-                string year = date.Length >= 4 ? date[..4] : "动画";
-                double score = item.TryGetProperty("rating", out var r) && r.TryGetProperty("score", out var sc) && sc.TryGetDouble(out double sd) ? sd : 0;
-                int eps = item.TryGetProperty("total_episodes", out var epEl) && epEl.TryGetInt32(out int e) && e > 0 ? e : 0;
-                if (eps == 0 && item.TryGetProperty("eps", out var e2El) && e2El.TryGetInt32(out int e2) && e2 > 0)
-                {
-                    eps = e2;
-                }
-                int collectionCount = ReadCollectionCount(item);
-                var metaTags = ReadStringArray(item, "meta_tags");
-                string formatTag = PickFormatTag(metaTags);
-                string epSummary = eps > 0 ? (formatTag == "剧场版" && eps == 1 ? "剧场版" : $"全{eps}话") : "连载中";
-                string subtitle = $"{epSummary} · {year}";
-                string heatBadge = FormatHeatBadge(collectionCount, score, eps);
-                string summary = TrimLead(GetString(item, "summary"));
-                string genre = metaTags.FirstOrDefault(t => t is not ("TV" or "剧场版" or "OVA" or "WEB" or "日本" or "中国" or "美国" or "欧美"))
-                    ?? GuessGenre(title + " " + summary);
-
-                list.Add(new AnimeSubject(
-                    Id: id,
-                    Title: title,
-                    Subtitle: subtitle,
-                    Lead: summary.Length > 0 ? summary : $"{year} 年热门动画作品。",
-                    Badge: heatBadge,
-                    Genre: genre,
-                    Year: year,
-                    Weekday: "一",
-                    Status: eps > 0 && score > 0 ? "已完结" : "连载中",
-                    Score: score,
-                    TotalEpisodes: eps > 0 ? eps : 12,
-                    PosterUrl: poster,
-                    StillUrl: still,
-                    Episodes: [],
-                    CollectionCount: collectionCount,
-                    FormatTag: formatTag,
-                    EpisodeSummary: epSummary,
-                    Tags: metaTags));
-            }
+            total = totVal;
+            hasExplicitTotal = true;
         }
-        catch (JsonException)
+        var data = ReadDataArray(doc.RootElement);
+        int received = data.GetArrayLength();
+        foreach (var item in data.EnumerateArray())
         {
+            // 混入已删除或缺少标题的条目时保留其余作品，偏移量仍按服务端返回的槽位推进。
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            string id = item.TryGetProperty("id", out var idEl) ? idEl.ToString() : "";
+            string nameCn = GetString(item, "name_cn");
+            string name = GetString(item, "name");
+            string title = !string.IsNullOrWhiteSpace(nameCn) ? nameCn : name;
+            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(title)) continue;
+
+            string poster = NormalizeImageUrl(
+                ExtractImageUrl(item, "large") ?? ExtractImageUrl(item, "common") ?? GetString(item, "image"));
+            string still = NormalizeImageUrl(ExtractImageUrl(item, "landscape") ?? poster);
+            string date = GetString(item, "date");
+            string year = date.Length >= 4 ? date[..4] : "动画";
+            double score = ReadScore(item);
+            int eps = item.TryGetProperty("total_episodes", out var epEl) && epEl.ValueKind == JsonValueKind.Number && epEl.TryGetInt32(out int e) && e > 0 ? e : 0;
+            if (eps == 0 && item.TryGetProperty("eps", out var e2El) && e2El.ValueKind == JsonValueKind.Number && e2El.TryGetInt32(out int e2) && e2 > 0)
+            {
+                eps = e2;
+            }
+            int collectionCount = ReadCollectionCount(item);
+            var metaTags = ReadStringArray(item, "meta_tags");
+            string formatTag = PickFormatTag(metaTags);
+            string epSummary = eps > 0 ? (formatTag == "剧场版" && eps == 1 ? "剧场版" : $"全{eps}话") : "连载中";
+            string subtitle = $"{epSummary} · {year}";
+            string heatBadge = FormatHeatBadge(collectionCount, score, eps);
+            string summary = TrimLead(GetString(item, "summary"));
+            string genre = metaTags.FirstOrDefault(t => t is not ("TV" or "剧场版" or "OVA" or "WEB" or "日本" or "中国" or "美国" or "欧美"))
+                ?? GuessGenre(title + " " + summary);
+
+            list.Add(new AnimeSubject(
+                Id: id,
+                Title: title,
+                Subtitle: subtitle,
+                Lead: summary.Length > 0 ? summary : $"{year} 年热门动画作品。",
+                Badge: heatBadge,
+                Genre: genre,
+                Year: year,
+                Weekday: "一",
+                Status: eps > 0 && score > 0 ? "已完结" : "连载中",
+                Score: score,
+                TotalEpisodes: eps > 0 ? eps : 12,
+                PosterUrl: poster,
+                StillUrl: still,
+                Episodes: [],
+                CollectionCount: collectionCount,
+                FormatTag: formatTag,
+                EpisodeSummary: epSummary,
+                Tags: metaTags));
         }
 
-        int finalTotal = hasExplicitTotal ? total : offset + list.Count;
-        bool hasMore = hasExplicitTotal && list.Count > 0 && offset + list.Count < total;
-        return new AnimeCatalogPage(list, finalTotal, offset, hasMore);
+        if (list.Count == 0 && (received > 0 || total > offset))
+        {
+            throw new JsonException("检索页没有有效条目，保留上次可用快照。");
+        }
+        int nextOffset = offset + received;
+        int finalTotal = hasExplicitTotal ? total : nextOffset;
+        return new AnimeCatalogPage(list, finalTotal, offset, nextOffset < finalTotal, nextOffset);
     }
 
     internal static string FormatHeatBadge(int collectionCount, double score, int eps)
@@ -671,13 +667,18 @@ internal sealed class BangumiCatalogClient
         return eps > 0 ? $"全{eps}话" : "新番";
     }
 
+    private static double ReadScore(JsonElement item) =>
+        item.TryGetProperty("rating", out var rating) && rating.ValueKind == JsonValueKind.Object &&
+        rating.TryGetProperty("score", out var score) && score.ValueKind == JsonValueKind.Number &&
+        score.TryGetDouble(out double value) ? value : 0;
+
     private static int ReadCollectionCount(JsonElement item)
     {
         if (!item.TryGetProperty("collection", out var col) || col.ValueKind != JsonValueKind.Object) return 0;
         int sum = 0;
         foreach (string key in new[] { "wish", "doing", "collect" })
         {
-            if (col.TryGetProperty(key, out var v) && v.TryGetInt32(out int n) && n > 0) sum += n;
+            if (col.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int n) && n > 0) sum += n;
         }
         return sum;
     }

@@ -550,17 +550,24 @@ function Test-AnimeHall {
     $assetDir = Join-Path $PSScriptRoot 'runs\anime-prototype\assets'
     $fallbackImg = Join-Path $repoRoot 'src\Assets\Frames\novel-dusk.jpg'
 
-    $mockJob = Start-Job -ArgumentList $baseUrl, $assetDir, $fallbackImg -ScriptBlock {
-        param($url, $assets, $fallback)
-        $http = [Net.HttpListener]::new()
-        $http.Prefixes.Add("$url/")
-        $http.Start()
-        function Send-Json($res, [string]$json) {
+    # 监听器在独立运行空间接单。慢响应分别交给验收线程放行，不阻塞接单循环，也不靠固定睡眠碰时序。
+    $weakTitle = '深夜霓虹脉冲'
+    $slowEpisodes = [Threading.Tasks.TaskCompletionSource[object]]::new()
+    $slowSource = [Threading.Tasks.TaskCompletionSource[object]]::new()
+    $mockScript = {
+        param($http, $url, $assets, $fallback, $weakTitle, $slowEpisodes, $slowSource)
+        $ErrorActionPreference = 'Stop'
+        $firstPageReads = 0
+        $nextPageReads = 0
+        function Send-Json($res, [string]$json, $pending = $null) {
             $bytes = [Text.Encoding]::UTF8.GetBytes($json)
             $res.ContentType = 'application/json; charset=utf-8'
             $res.ContentLength64 = $bytes.Length
-            $res.OutputStream.Write($bytes, 0, $bytes.Length)
-            $res.Close()
+            if ($pending) {
+                $pending.SetResult(@{ Response = $res; Body = $bytes })
+                return
+            }
+            $res.Close($bytes, $false)
         }
         try {
             while ($http.IsListening) {
@@ -568,7 +575,6 @@ function Test-AnimeHall {
                 $req = $ctx.Request
                 $res = $ctx.Response
                 $path = $req.Url.AbsolutePath
-                if ($path -eq '/shutdown') { $res.Close(); break }
                 if ($path.StartsWith('/img/')) {
                     $name = [IO.Path]::GetFileName($path)
                     $file = Join-Path $assets $name
@@ -603,6 +609,26 @@ function Test-AnimeHall {
                     Send-Json $res $json; continue
                 }
                 if ($path -eq '/v0/search/subjects') {
+                    $reader = [IO.StreamReader]::new($req.InputStream, [Text.Encoding]::UTF8)
+                    try { $query = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+                    if ($query.filter.tag -contains '奇幻') {
+                        $offset = [int]$req.QueryString['offset']
+                        if ($offset -eq 0) {
+                            $firstPageReads++
+                            if ($firstPageReads -eq 2) { $res.StatusCode = 400; $res.Close(); continue }
+                            # 首次响应一条无标题，刷新成功时补回。下一页仍应从服务端第 20 个槽位开始。
+                            $rows = @(1..20 | ForEach-Object { @{ id = 2000 + $_; name_cn = "试映 $_" } })
+                            if ($firstPageReads -eq 1) { $rows[19].name_cn = '' }
+                        } elseif ($offset -eq 20) {
+                            $nextPageReads++
+                            if ($nextPageReads -le 2) { $res.StatusCode = 503; $res.Close(); continue }
+                            $rows = @(21..24 | ForEach-Object { @{ id = 2000 + $_; name_cn = "试映 $_" } })
+                        } else {
+                            $res.StatusCode = 400; $res.Close(); continue
+                        }
+                        Send-Json $res (@{ total = 24; data = $rows } | ConvertTo-Json -Depth 4 -Compress)
+                        continue
+                    }
                     $json = "{`"data`":[" +
                         "{`"id`":1001,`"name_cn`":`"葬送的芙莉莲`",`"date`":`"2024-01-12`",`"total_episodes`":12,`"summary`":`"跨越千年的旅途，在晚风与星光里重新认识告别。`",`"rating`":{`"score`":9.6},`"image`":`"$url/img/poster-frieren.jpg`",`"images`":{`"large`":`"$url/img/poster-frieren.jpg`",`"landscape`":`"$url/img/still-skybridge.jpg`"}}," +
                         "{`"id`":1002,`"name_cn`":`"雨暮站台短篇集`",`"date`":`"2024-04-08`",`"total_episodes`":6,`"summary`":`"细雨停靠的郊区电车站，藏着关于青春的六段独白。`",`"rating`":{`"score`":8.9},`"image`":`"$url/img/poster-rain.jpg`",`"images`":{`"large`":`"$url/img/poster-rain.jpg`",`"landscape`":`"$url/img/poster-rain.jpg`"}}," +
@@ -614,15 +640,34 @@ function Test-AnimeHall {
                 }
                 if ($path -eq '/v0/episodes') {
                     $eps = (1..12 | ForEach-Object { "{`"type`":0,`"sort`":$_,`"name_cn`":`"第 $_ 集`"}" }) -join ','
-                    Send-Json $res "{`"data`":[$eps]}"; continue
+                    if ($req.QueryString['subject_id'] -eq '1005') {
+                        # 只有真实分集响应带特别篇，不能把按总集数生成的占位按钮当作回填完成。
+                        $eps += ',{"type":1,"sort":1,"name_cn":"特别篇"}'
+                        Send-Json $res "{`"data`":[$eps]}" $slowEpisodes
+                    } else {
+                        Send-Json $res "{`"data`":[$eps]}"
+                    }
+                    continue
                 }
-                if ($path -eq '/api/src1') {
-                    $json = "{`"code`":1,`"list`":[{`"vod_play_from`":`"极光主线`$`$`$极光备用`",`"vod_play_url`":`"第01集`$$url/player/preview.html#第02集`$$url/player/preview.html`$`$`$第01集`$$url/player/preview.html`"}]}"
-                    Send-Json $res $json; continue
-                }
-                if ($path -eq '/api/src2') {
-                    $json = "{`"code`":1,`"list`":[{`"vod_play_from`":`"樱花蓝光`$`$`$樱花流畅`",`"vod_play_url`":`"第01集`$$url/player/preview.html`$`$`$第01集`$$url/player/preview.html`"}]}"
-                    Send-Json $res $json; continue
+                if ($path -in '/api/src1', '/api/src2') {
+                    # 显式按 UTF-8 解码，避免 Windows PowerShell 按本机代码页读取中文关键词。
+                    $keyword = [regex]::Match($req.Url.Query, '[?&]wd=([^&]+)').Groups[1].Value
+                    $title = [Uri]::UnescapeDataString($keyword)
+                    $fast = $path -eq '/api/src1'
+                    $roads = if ($fast) { '极光主线$$$极光备用' } else { '樱花蓝光$$$樱花流畅' }
+                    # 同源两条别名共用地址，跨源地址不同；首项同名续作不应进入候选。
+                    $preview = "$url/player/preview.html?src=$([IO.Path]::GetFileName($path))"
+                    $play = '第01集${0}&ep=1#第02集${0}&ep=2' -f $preview
+                    $json = @{ code = 1; list = @(
+                        @{ vod_name = "${title}第二季"; vod_play_from = '错配线路'; vod_play_url = $play },
+                        @{ vod_name = $title; vod_play_from = $roads; vod_play_url = $play + '$$$' + $play }
+                    ) } | ConvertTo-Json -Depth 4 -Compress
+                    if (-not $fast -and $title -eq $weakTitle) {
+                        Send-Json $res $json $slowSource
+                    } else {
+                        Send-Json $res $json
+                    }
+                    continue
                 }
                 if ($path -eq '/rules/kazumi.json') {
                     $json = "{`"name`":`"Kazumi 社区示例源`",`"baseURL`":`"$url`",`"searchURL`":`"$url/player/preview.html?q=@keyword`"}"
@@ -633,22 +678,33 @@ function Test-AnimeHall {
                 }
                 $res.StatusCode = 404; $res.Close()
             }
-        } finally {
-            $http.Stop(); $http.Close()
+        } catch {
+            # 主线程关闭监听器时，正在等待下一次请求的 GetContext 会被唤醒。
+            if ($http.IsListening) { throw }
         }
     }
 
-    Start-Sleep -Milliseconds 500
+    $http = [Net.HttpListener]::new()
+    $http.Prefixes.Add("$baseUrl/")
+    $mock = [PowerShell]::Create()
+    $mockRun = $null
     $oldApi = $env:PRISMSHELF_ANIME_API_BASE
     $oldDm = $env:PRISMSHELF_ANIME_DANMAKU_BASE
     $env:PRISMSHELF_ANIME_API_BASE = $baseUrl
     $env:PRISMSHELF_ANIME_DANMAKU_BASE = $baseUrl
 
     try {
+        $http.Start()
+        $null = $mock.AddScript($mockScript.ToString())
+        foreach ($arg in @($http, $baseUrl, $assetDir, $fallbackImg, $weakTitle, $slowEpisodes, $slowSource)) {
+            $null = $mock.AddArgument($arg)
+        }
+        $mockRun = $mock.BeginInvoke()
         $settings = Join-Path $profileRoot 'atelier.json'
         @{
             LightTheme = $true
             Anime = @{
+                Network = @{ Mode = 'direct' }
                 Sources = @(
                     @{ Id = 'src1'; Name = '极光动漫'; Kind = 0; ApiUrl = "$baseUrl/api/src1"; Enabled = $true; LatencyMs = 36 },
                     @{ Id = 'src2'; Name = '樱花影视'; Kind = 0; ApiUrl = "$baseUrl/api/src2"; Enabled = $true; LatencyMs = 58 }
@@ -660,14 +716,109 @@ function Test-AnimeHall {
         $argsList = @('--atelier', '--dir', $emptyGallery, '--width', '1280', '--height', '800')
         $proc, $win, $hwnd = Start-Atelier $argsList $profileRoot
         try {
+            $lineCondition = [Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty, 'AtelierAnimeSourceLine')
+            $posterCondition = [Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty, 'AtelierAnimePosterCard')
+            function Wait-SourceHealth([string]$expected) {
+                $null = Wait-For $proc {
+                    $status = Find-Id $win 'AnimeSourceText'
+                    if ($status -and $status.Current.Name -eq $expected) { $status }
+                } "实测源状态：$expected" 10
+            }
+            function Assert-SourceLines([string[]]$expected) {
+                $lines = $win.FindAll($descendants, $lineCondition)
+                $names = @($lines | ForEach-Object { $_.Current.Name })
+                if ($names.Count -ne $expected.Count -or ($expected | Where-Object { $_ -notin $names })) {
+                    throw "线路匹配或去重异常：期望 [$($expected -join '，')]，实际 [$($names -join '，')]"
+                }
+            }
+
             Invoke-Id $proc $win 'RailAnimeBtn'
             $null = Wait-For $proc {
                 $btn = Find-Id $win 'AtelierAnimeHeroWatch'
-                $card = Find-Id $win 'AtelierAnimePosterCard'
-                if ($btn -and $card) { $btn }
+                # 推荐页的海报墙在两排放送卡之后，小屏首屏可能只露出宽卡。
+                if ($btn -and $win.FindFirst($descendants, $posterCondition)) { $btn }
             } '方案 A 在线番剧首页加载完成'
             Start-Sleep -Milliseconds 1500
             $captured.Add((Save-Shot $hwnd '18-anime-hall-sky.png'))
+
+            # 历史延迟不是本次在线证明。选放送表第五部，避开首页前三部的分集预取。
+            Wait-SourceHealth '0/2 源可用 · 2 待测'
+            Invoke-Id $proc $win 'AtelierAnimeSchedule'
+            $card = Wait-For $proc {
+                foreach ($item in $win.FindAll($descendants, $posterCondition)) {
+                    if ($item.Current.Name -eq $weakTitle -and -not $item.Current.IsOffscreen) { return $item }
+                }
+            } "放送表海报《$weakTitle》"
+            $click = $card.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $click.Invoke()
+            $null = Wait-For $proc {
+                $context = Find-Id $win 'AnimePlayerContextText'
+                if ($context -and $context.Current.Name -eq "$weakTitle · 第 01 集" -and (Find-Id $win 'AtelierAnimeBack')) { $context }
+            } '慢分集返回前切入目标放映室' 4
+            $openMs = $clock.ElapsedMilliseconds
+            if ($openMs -gt 4000) { throw "海报切入放映室过慢：${openMs}ms" }
+
+            # 两个慢请求均已挂起时只查快源候选。网页模式要等所有源解析完才起播。
+            $null = Wait-For $proc {
+                if ($slowEpisodes.Task.IsCompleted -and $slowSource.Task.IsCompleted) {
+                    Find-Id $win 'AtelierAnimeSourceLine'
+                }
+            } '慢分集与慢源同时挂起时显示快源候选' 5
+            Assert-SourceLines @('极光主线 · WEB')
+            $fastMs = $clock.ElapsedMilliseconds
+            if ($fastMs -gt 5000) { throw "快源候选过慢：${fastMs}ms，切入耗时 ${openMs}ms" }
+            $sourceReply = $slowSource.Task.Result
+            $sourceReply.Response.Close($sourceReply.Body, $false)
+            Wait-SourceHealth '2/2 源可用'
+            Assert-SourceLines @('极光主线 · WEB', '樱花蓝光 · WEB')
+
+            Invoke-Id $proc $win 'AtelierAnimeTabEpisodes'
+            $null = Wait-For $proc { Find-Id $win 'AtelierAnimeEpBtn' } '慢分集返回前可查看占位选集' 2
+            $episodeReply = $slowEpisodes.Task.Result
+            $episodeReply.Response.Close($episodeReply.Body, $false)
+            $episodeCondition = [Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty, 'AtelierAnimeEpBtn')
+            $null = Wait-For $proc {
+                foreach ($ep in $win.FindAll($descendants, $episodeCondition)) {
+                    if ($ep.Current.Name -eq 'SP1') { return $ep }
+                }
+            } '分集返回后回填特别篇'
+            Write-Host "ANIME_WEAK_NETWORK=PASS OPEN_MS=$openMs FAST_LINE_MS=$fastMs"
+            Invoke-Id $proc $win 'AtelierAnimeBack'
+            Invoke-Id $proc $win 'AtelierAnimeHome'
+
+            # 缓存刷新故障与后续页故障独立恢复；重试任一页都不得丢失另一页。
+            function Wait-CatalogCount([string]$expected) {
+                $null = Wait-For $proc {
+                    $count = Find-Id $win 'CatalogCountText'
+                    if ($count -and $count.Current.Name -eq $expected) { $count }
+                } "全部番剧计数：$expected" 10
+            }
+            Invoke-Id $proc $win 'AtelierAnimeCatalog'
+            Invoke-Id $proc $win 'AnimeFilter_Style_奇幻'
+            Wait-CatalogCount '共 24 部 · 已展 19'
+            $pageFile = Get-ChildItem (Join-Path $profileRoot 'anime-cache') -Recurse -Filter '*.json' | Where-Object {
+                $_.Directory.Name -eq 'search' -and (Get-Content $_.FullName -Encoding UTF8 -Raw | ConvertFrom-Json).total -eq 24
+            } | Select-Object -First 1
+            if (-not $pageFile) { throw '未写入模拟筛选页缓存' }
+            $pageFile.LastWriteTimeUtc = [DateTime]::UtcNow.AddHours(-2)
+            Invoke-Id $proc $win 'AnimeFilter_Style_全部风格'
+            Wait-CatalogCount '5 部'
+            Invoke-Id $proc $win 'AnimeFilter_Style_奇幻'
+            $null = Wait-For $proc { Find-Id $win 'AtelierAnimeRefreshCached' } '过期快照刷新失败后可单独更新'
+            Wait-CatalogCount '共 24 部 · 已展 19'
+            Invoke-Id $proc $win 'AtelierAnimeLoadMore'
+            $null = Wait-For $proc {
+                $button = Find-Id $win 'AtelierAnimeLoadMore'
+                if ($button -and $button.Current.Name -eq '重试加载下一页') { $button }
+            } '翻页失败时可原位重试' 8
+            Wait-CatalogCount '共 24 部 · 已展 19'
+            Invoke-Id $proc $win 'AtelierAnimeLoadMore'
+            Wait-CatalogCount '共 24 部 · 已展 23'
+            Invoke-Id $proc $win 'AtelierAnimeRefreshCached'
+            Wait-CatalogCount '24 部'
+            Write-Host 'ANIME_CATALOG_RECOVERY=PASS'
+            Invoke-Id $proc $win 'AtelierAnimeHome'
 
             # 测试追番按钮与星夜外观
             Invoke-Id $proc $win 'AtelierAnimeHeroFollow'
@@ -680,10 +831,25 @@ function Test-AnimeHall {
             Invoke-Id $proc $win 'AtelierThemeToggle'
             Start-Sleep -Milliseconds 300
             Invoke-Id $proc $win 'AtelierAnimeSourcePill'
+            $network = Wait-For $proc { Find-Id $win 'AtelierAnimeNetwork' } '番剧网络与代理设置'
+            $expander = $network.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
+            $expander.Expand()
+            Invoke-Id $proc $win 'NetworkTest'
+            $null = Wait-For $proc {
+                $hint = Find-Id $win 'NetworkHint'
+                if ($hint -and $hint.Current.Name -like '目录服务可达*') { $hint }
+            } '本地目录连通性测试'
+            Invoke-Id $proc $win 'AtelierAnimeNetworkSave'
+            $null = Wait-For $proc {
+                $hint = Find-Id $win 'NetworkHint'
+                if ($hint -and $hint.Current.Name -like '已保存*') { $hint }
+            } '网络配置保存'
+            $expander.Collapse()
             $ruleInput = Wait-For $proc { Find-Id $win 'AtelierAnimeRuleInput' } '规则源订阅输入框'
             $ruleInput.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue("$baseUrl/rules/kazumi.json")
             Invoke-Id $proc $win 'AtelierAnimeRuleAdd'
-            Start-Sleep -Milliseconds 800
+            # 旧版 Kazumi 搜索页可订阅，但不能算作通过标题与集号校验的播放源。
+            Wait-SourceHealth '2/3 源可用 · 1 待测'
             Invoke-Id $proc $win 'AtelierAnimeDrawerClose'
             Start-Sleep -Milliseconds 300
 
@@ -691,8 +857,8 @@ function Test-AnimeHall {
             Invoke-Id $proc $win 'AtelierAnimeHeroWatch'
             $null = Wait-For $proc { Find-Id $win 'AtelierAnimeSourceLine' } '多源线路列表渲染'
             Start-Sleep -Milliseconds 1800
-            $lines = $win.FindAll($descendants, [Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty, 'AtelierAnimeSourceLine'))
-            if ($lines.Count -lt 2) { throw "期望至少 2 条在线线路，实际 $($lines.Count)" }
+            Assert-SourceLines @('极光主线 · WEB', '樱花蓝光 · WEB')
+            $lines = $win.FindAll($descendants, $lineCondition)
             $lines[1].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
             Start-Sleep -Milliseconds 1200
             $captured.Add((Save-Shot $hwnd '20-anime-player.png'))
@@ -745,15 +911,17 @@ function Test-AnimeHall {
         } finally { Stop-Atelier $proc }
 
         $savedJson = Get-Content -LiteralPath $settings -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($savedJson.Anime.Network.Mode -ne 'direct') { throw '番剧直连偏好未恢复或未保存' }
         if ($savedJson.Anime.Sources.Count -lt 3) { throw "Kazumi 规则源未成功持久化，当前 $($savedJson.Anime.Sources.Count)" }
         if ($savedJson.Anime.FollowedSubjects.PSObject.Properties.Count -lt 1) { throw '追番记录未成功持久化' }
         Write-Host 'ANIME=PASS'
     } finally {
         $env:PRISMSHELF_ANIME_API_BASE = $oldApi
         $env:PRISMSHELF_ANIME_DANMAKU_BASE = $oldDm
-        try { Invoke-WebRequest -Uri "$baseUrl/shutdown" -TimeoutSec 2 -ErrorAction SilentlyContinue | Out-Null } catch {}
-        Stop-Job $mockJob -ErrorAction SilentlyContinue | Out-Null
-        Remove-Job $mockJob -Force -ErrorAction SilentlyContinue | Out-Null
+        $http.Close()
+        try {
+            if ($mockRun) { $null = $mock.EndInvoke($mockRun) }
+        } finally { $mock.Dispose() }
     }
 }
 

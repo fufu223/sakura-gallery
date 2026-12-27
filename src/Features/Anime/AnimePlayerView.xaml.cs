@@ -19,8 +19,6 @@ internal sealed record AnimeEpisodeButtonItem(int Index, string Label, string Ti
 /// </summary>
 public partial class AnimePlayerView : UserControl
 {
-    private const int MaxAutoFailoverAttempts = 8;
-    private const int LoadWatchdogSeconds = 12;
     private static readonly double[] SpeedSteps = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
     private static readonly (string Key, string Label)[] UpscaleModes =
     [
@@ -56,8 +54,7 @@ public partial class AnimePlayerView : UserControl
     private bool isWebPageMode;
     private int autoFailoverCount;
     private int loadGeneration;
-    private int dispatchedLoadId;
-    private readonly HashSet<string> failedStreamUrls = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> failedStreamUrls = new(StringComparer.Ordinal);
     private TaskCompletionSource<bool>? shellReadyTcs;
     private CancellationTokenSource? loadCts;
     private CancellationTokenSource? watchdogCts;
@@ -118,29 +115,42 @@ public partial class AnimePlayerView : UserControl
     /// <summary>切离番剧路由时立即暂停视频并保存观看断点，杜绝后台音轨泄漏。</summary>
     internal void PauseAndSaveForRouteSwitch()
     {
-        if (isPlaying && webViewReady && !webViewFailed)
-        {
-            PostPlayerMessage(new { cmd = "pause" });
-            isPlaying = false;
-            if (!isWebPageMode) PlayPauseBtn.Content = "播放";
-        }
+        if (loadCts is null) return;
+        routePaused = true;
         PersistProgress();
+        if (!firstFrame)
+        {
+            EndSession();
+            ShowNotice("已暂停加载", "返回后可重新检索本集线路。", true);
+            return;
+        }
+        PostPlayerMessage(new { cmd = "pause" });
+        isPlaying = false;
+        PlayPauseBtn.Content = "播放";
     }
+
+    /// <summary>返回番剧馆后允许手动续播，不自行恢复媒体。</summary>
+    internal void ResumeRoute() => routePaused = false;
 
     /// <summary>离开番剧馆空闲超时后销毁 WebView2 进程释放内存，下次进入时自动重建。</summary>
     internal void ReclaimWebViewIfIdle()
     {
-        if (webView is null || isPlaying)
+        if ((webView is null && !webViewFailed) || isPlaying)
         {
             return;
         }
-        PersistProgress();
-        CancelWatchdog();
+        if (loadCts is not null)
+        {
+            PersistProgress();
+            EndSession();
+            ShowNotice("播放内核已休眠", "可重新加载并从断点续播。", true);
+        }
+        shellInitialization = null;
         try
         {
             PlayerWebViewHost.Content = null;
             PlayerWebViewHost.Visibility = Visibility.Collapsed;
-            webView.Dispose();
+            webView?.Dispose();
         }
         catch (Exception)
         {
@@ -148,7 +158,6 @@ public partial class AnimePlayerView : UserControl
         webView = null;
         webViewReady = false;
         webViewFailed = false;
-        dispatchedLoadId = 0;
         shellReadyTcs = null;
     }
 
@@ -255,95 +264,21 @@ public partial class AnimePlayerView : UserControl
         CinemaFullscreenChanged?.Invoke(this, enabled);
     }
 
-    /// <summary>打开指定番剧与集数，并发聚合开源多源线路并自动起播最快可用源。</summary>
-    internal async Task OpenAsync(AnimeSubject target, int episodeIndex)
+    /// <summary>源配置变化后淘汰旧缓存与停用的候选，不打断正在播放的线路。</summary>
+    internal void RefreshSourceList()
     {
-        loadCts?.Cancel();
-        loadCts = new CancellationTokenSource();
-        var token = loadCts.Token;
-
-        subject = target;
-        currentEpisode = Math.Max(1, episodeIndex);
-        currentPosition = store?.GetAnimeProgress(target.Id) is { } rec && rec.EpisodeIndex == currentEpisode
-            ? rec.PositionSeconds
-            : 0;
-        currentDuration = 0;
-        videoWidth = 0;
-        videoHeight = 0;
-        lastPersistedSecond = -1;
-        failedStreamUrls.Clear();
-        CancelWatchdog();
-        UpdateQualityBadge();
-
-        HudTitleText.Text = $"{target.Title} · 第 {currentEpisode:00} 集";
-        ContextChanged?.Invoke(this, HudTitleText.Text);
-        ShowNotice("正在聚合开源播放线路…", "并发检索已启用的 MacCMS 与 Kazumi 规则源", showRetry: false);
-        UpdateTabChrome(showSources: true);
-        RenderEpisodes(target);
-
-        try
-        {
-            await EnsureWebViewAsync();
-            if (token.IsCancellationRequested) return;
-
-            var sources = store?.AnimeSettings.Sources ?? [];
-            availableLines = await AnimeSourceEngine.ResolveEpisodeLinesAsync(target, currentEpisode, sources, token);
-            if (token.IsCancellationRequested) return;
-
-            RenderSourceCards();
-            PushLinesToShell();
-            if (availableLines.Count == 0)
-            {
-                HudSourceText.Text = "暂无可用线路 ▾";
-                ShowNotice("当前未找到可用在线线路", "请点击右上角「源站在线」订阅 MacCMS / Kazumi 规则源，或切换其他番剧。");
-                return;
-            }
-
-            string? preferred = store?.AnimeSettings.PreferredSourceId;
-            autoFailoverCount = 0;
-            var picked = availableLines.FirstOrDefault(l => !l.IsWebPage && string.Equals(l.SourceId, preferred, StringComparison.OrdinalIgnoreCase))
-                ?? availableLines.FirstOrDefault(l => !l.IsWebPage)
-                ?? availableLines[0];
-            await SwitchToLineAsync(picked, resumePosition: currentPosition, silent: true);
-
-            if (catalog is not null)
-            {
-                var prefs = store?.AnimeSettings;
-                var danmaku = await catalog.FetchDanmakuAsync(
-                    target.Title,
-                    currentEpisode,
-                    prefs?.DanmakuApiBase,
-                    prefs?.DanmakuAppId,
-                    prefs?.DanmakuAppSecret,
-                    token);
-                if (!token.IsCancellationRequested && danmaku.Count > 0)
-                {
-                    PostPlayerMessage(new
-                    {
-                        cmd = "danmaku",
-                        items = danmaku.Select(d => new { t = d.TimeSeconds, text = d.Text, color = d.ColorHex, mode = d.Mode }),
-                    });
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
+        recentLines.Clear();
+        availableLines = availableLines.Where(IsSourceEnabled).ToArray();
+        RenderSourceCards();
+        PushLinesToShell();
     }
-
-    internal void RefreshSourceList() => RenderSourceCards();
 
     /// <summary>关闭播放器时退出全屏、保存断点、销毁媒体缓冲并暂停播放。</summary>
     internal void LeavePlayer()
     {
         if (isCinemaFullscreen) SetCinemaFullscreen(false);
-        loadCts?.Cancel();
-        CancelWatchdog();
         PersistProgress();
-        if (webViewReady && !webViewFailed)
-        {
-            PostPlayerMessage(new { cmd = "stop" });
-        }
+        EndSession();
         isOverlaySuspended = false;
         isNoticeVisible = false;
         PlayerSuspendOverlay.Visibility = Visibility.Collapsed;
@@ -356,9 +291,8 @@ public partial class AnimePlayerView : UserControl
     {
         if (disposed) return;
         disposed = true;
-        loadCts?.Cancel();
-        CancelWatchdog();
-        PersistProgress();
+        if (loadCts is not null) PersistProgress();
+        EndSession();
         try
         {
             PlayerWebViewHost.Content = null;
@@ -387,7 +321,6 @@ public partial class AnimePlayerView : UserControl
                 {
                     DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 9, 12, 18),
                 };
-                webView.NavigationCompleted += (_, _) => OnWebViewShellReady();
                 PlayerWebViewHost.Content = webView;
             }
 
@@ -397,16 +330,11 @@ public partial class AnimePlayerView : UserControl
             PlayerWebViewHost.UpdateLayout();
 
             var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
-            var env = await CoreWebView2Environment.CreateAsync(userDataFolder: dataDir, options: options);
-            Task ensureTask = webView.EnsureCoreWebView2Async(env);
-            if (await Task.WhenAny(ensureTask, Task.Delay(10000)) != ensureTask)
-            {
-                webViewFailed = true;
-                PrismShelf.Core.Diagnostics.AppLogger.Error("WebView2 EnsureCoreWebView2Async 超时（10s）");
-                ShowNotice("播放内核响应超时", "WebView2 初始化超时，请重试或切换其他番剧。", showRetry: false);
-                return;
-            }
-            await ensureTask;
+            using var initBudget = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var env = await CoreWebView2Environment.CreateAsync(userDataFolder: dataDir, options: options).WaitAsync(initBudget.Token);
+            if (disposed || webView is null) return;
+            await webView.EnsureCoreWebView2Async(env).WaitAsync(initBudget.Token);
+            if (disposed || webView is null) return;
 
             var core = webView.CoreWebView2;
             core.Settings.AreDefaultContextMenusEnabled = false;
@@ -422,7 +350,10 @@ public partial class AnimePlayerView : UserControl
             };
 
             shellReadyTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            core.WebMessageReceived += (_, e) => HandleWebMessage(e.WebMessageAsJson);
+            core.WebMessageReceived += (_, e) =>
+            {
+                if (!disposed && webView?.CoreWebView2 == core) HandleWebMessage(e.WebMessageAsJson);
+            };
             core.AddWebResourceRequestedFilter(AnimeProxyServer.PlayerOrigin + "/hls-proxy*", CoreWebView2WebResourceContext.All);
             core.AddWebResourceRequestedFilter(AnimeProxyServer.PlayerOrigin + "/media-proxy*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += OnWebResourceRequested;
@@ -434,17 +365,17 @@ public partial class AnimePlayerView : UserControl
             {
                 webViewFailed = true;
                 PrismShelf.Core.Diagnostics.AppLogger.Error("WebView2 player.local 壳页 ready 信号超时（6s）");
-                ShowNotice("播放内核响应超时", "无法加载本地播放壳页（player.local），请稍后重试或切换其他番剧。", showRetry: false);
+                if (loadCts is not null) ShowNotice("播放内核响应超时", "无法加载本地播放壳页，请稍后重试。", true);
                 return;
             }
             webViewReady = true;
-            SyncStageLayerVisibility();
+            if (loadCts is not null) SyncStageLayerVisibility();
         }
         catch (Exception ex)
         {
             webViewFailed = true;
             PrismShelf.Core.Diagnostics.AppLogger.Error("WebView2 初始化失败", ex);
-            ShowNotice("播放内核初始化失败", $"当前环境无法启动 WebView2（{ex.Message}），仍可正常切源管理。", showRetry: false);
+            if (loadCts is not null) ShowNotice("播放内核初始化失败", "请检查 WebView2 运行环境或稍后重试。", true);
         }
     }
 
@@ -456,11 +387,6 @@ public partial class AnimePlayerView : UserControl
         PostPlayerMessage(new { cmd = "upscale", mode = upscaleMode });
         PostPlayerMessage(new { cmd = "aspect", mode = aspectMode });
         PushLinesToShell();
-        if (activeLine is not null && dispatchedLoadId != loadGeneration)
-        {
-            DispatchLoadMessage(activeLine, loadGeneration, currentPosition);
-            StartLoadWatchdog(loadGeneration, activeLine);
-        }
     }
 
     private void PushLinesToShell()
@@ -486,7 +412,8 @@ public partial class AnimePlayerView : UserControl
         var deferral = e.GetDeferral();
         try
         {
-            await AnimeProxyServer.HandleAsync(core, e, Dispatcher, activeLine?.Headers);
+            await AnimeProxyServer.HandleAsync(core, e, Dispatcher, activeLine?.Headers, loadGeneration,
+                mediaCts?.Token ?? new CancellationToken(true));
         }
         finally
         {
@@ -494,46 +421,47 @@ public partial class AnimePlayerView : UserControl
         }
     }
 
-    private Task SwitchToLineAsync(AnimeStreamLine line, double resumePosition, bool silent = false)
+    private void SwitchToLine(AnimeStreamLine line, double resumePosition, bool silent = false)
     {
+        if (routePaused || loadCts is null || webViewFailed || !webViewReady || !IsSourceEnabled(line)) return;
+        if (!silent)
+        {
+            ResetAttempts();
+            failedStreamUrls.Remove(line.StreamUrl);
+        }
+        StopLine();
+        mediaCts = CancellationTokenSource.CreateLinkedTokenSource(loadCts.Token);
         activeLine = line;
         currentPosition = resumePosition;
         currentDuration = 0;
         lastPersistedSecond = -1;
-        int gen = ++loadGeneration;
-        CancelWatchdog();
+        int gen = loadGeneration;
 
         string latLabel = line.LatencyMs > 0 ? $" · {line.LatencyMs}ms" : "";
         HudSourceText.Text = $"{line.SourceName} · {line.QualityLabel}{latLabel} ▾";
         HudLatencyDot.Fill = new SolidColorBrush(LatencyColor(line.LatencyMs));
         RenderSourceCards();
         PushLinesToShell();
-        PlaybackStarted?.Invoke(this, EventArgs.Empty);
+        startupClock.Start();
 
-        if (webViewReady && !webViewFailed)
-        {
-            isNoticeVisible = false;
-            SyncStageLayerVisibility();
-            DispatchLoadMessage(line, gen, resumePosition);
-            StartLoadWatchdog(gen, line);
-            isPlaying = false;
-            UpdateWebModeDockState(line.IsWebPage);
-        }
+        isNoticeVisible = false;
+        SyncStageLayerVisibility();
+        UpdateWebModeDockState(line.IsWebPage);
+        DispatchLoadMessage(line, gen, resumePosition);
+        StartLoadWatchdog(gen, line);
         if (!silent)
         {
             StatusMessage?.Invoke(this, $"已切换至 {line.SourceName} · {line.LineName}（保留进度 {FormatTime(resumePosition)}）");
         }
-        PersistProgress();
-        return Task.CompletedTask;
     }
 
     private void DispatchLoadMessage(AnimeStreamLine line, int gen, double resumePosition)
     {
-        dispatchedLoadId = gen;
         PostPlayerMessage(new
         {
             cmd = "load",
             loadId = gen,
+            forceMediaProxy = AnimeNetwork.ForceMediaProxy,
             url = line.StreamUrl,
             isWebPage = line.IsWebPage,
             resumeAt = Math.Max(0, resumePosition),
@@ -556,10 +484,12 @@ public partial class AnimePlayerView : UserControl
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(LoadWatchdogSeconds), token);
+            var budget = StartupBudget - startupClock.Elapsed;
+            var delay = TimeSpan.FromSeconds(LoadWatchdogSeconds);
+            if (budget > TimeSpan.Zero) await Task.Delay(budget < delay ? budget : delay, token);
             if (!token.IsCancellationRequested && gen == loadGeneration && activeLine?.StreamUrl == line.StreamUrl)
             {
-                HandleLineFailure(gen, $"缓冲超时 ({LoadWatchdogSeconds}s)");
+                HandleLineFailure(gen, "首帧等待超时");
             }
         }
         catch (OperationCanceledException)
@@ -593,16 +523,15 @@ public partial class AnimePlayerView : UserControl
             if (evt == "ready")
             {
                 shellReadyTcs?.TrySetResult(true);
-                PostPlayerMessage(new { cmd = "upscale", mode = upscaleMode });
-                PostPlayerMessage(new { cmd = "aspect", mode = aspectMode });
-                PushLinesToShell();
-                if (activeLine is not null && dispatchedLoadId != loadGeneration)
-                {
-                    DispatchLoadMessage(activeLine, loadGeneration, currentPosition);
-                    StartLoadWatchdog(loadGeneration, activeLine);
-                }
                 return;
             }
+            if (routePaused && msgLoadId == loadGeneration && evt is ("ended" or "error"))
+            {
+                EndSession();
+                ShowNotice("已暂停加载", "返回后可重新检索本集线路。", true);
+                return;
+            }
+            if (routePaused || loadCts is null || (msgLoadId > 0 && msgLoadId != loadGeneration)) return;
             if (evt == "toggleFullscreen") { SetCinemaFullscreen(!isCinemaFullscreen); return; }
             if (evt == "exitFullscreen") { if (isCinemaFullscreen) SetCinemaFullscreen(false); return; }
             if (evt == "nextEpisode") { NextEpisodeClick(this, new RoutedEventArgs()); return; }
@@ -611,9 +540,7 @@ public partial class AnimePlayerView : UserControl
                 if (li >= 0 && li < availableLines.Count)
                 {
                     var picked = availableLines[li];
-                    failedStreamUrls.Remove(picked.StreamUrl);
-                    autoFailoverCount = 0;
-                    _ = SwitchToLineAsync(picked, resumePosition: currentPosition);
+                    SwitchToLine(picked, currentPosition);
                 }
                 return;
             }
@@ -672,12 +599,23 @@ public partial class AnimePlayerView : UserControl
                 return;
             }
 
-            if (msgLoadId > 0 && msgLoadId != loadGeneration) return;
+            if (activeLine is null || msgLoadId != loadGeneration) return;
 
             switch (evt)
             {
+                case "webReady":
+                    // 网页载入不等于视频首帧；仅停止网页加载计时，不记录原生播放成功。
+                    if (isWebPageMode)
+                    {
+                        CancelWatchdog();
+                        ResetAttempts();
+                        PersistProgress();
+                        PlaybackStarted?.Invoke(this, EventArgs.Empty);
+                    }
+                    break;
                 case "playing":
-                    CancelWatchdog();
+                    if (isWebPageMode) return;
+                    ConfirmPlayback();
                     isNoticeVisible = false;
                     SyncStageLayerVisibility();
                     if (root.TryGetProperty("width", out var pwEl) && pwEl.TryGetInt32(out int pw) && pw > 0) videoWidth = pw;
@@ -702,12 +640,6 @@ public partial class AnimePlayerView : UserControl
                     currentDuration = root.TryGetProperty("duration", out var dEl) && dEl.TryGetDouble(out double d) && d > 0 ? d : currentDuration;
                     isPlaying = root.TryGetProperty("playing", out var pEl) && pEl.ValueKind == JsonValueKind.True;
                     if (!isWebPageMode) PlayPauseBtn.Content = isPlaying ? "暂停" : "播放";
-                    if (currentDuration > 0 || currentPosition > 0.1)
-                    {
-                        CancelWatchdog();
-                        isNoticeVisible = false;
-                        SyncStageLayerVisibility();
-                    }
                     int curSec = (int)currentPosition;
                     if ((prevDur <= 0 && currentDuration > 0) || Math.Abs(curSec - lastPersistedSecond) >= 5)
                     {
@@ -722,7 +654,7 @@ public partial class AnimePlayerView : UserControl
                     break;
                 case "error":
                     string reason = root.TryGetProperty("reason", out var rEl) ? rEl.GetString() ?? "未知播放错误" : "未知播放错误";
-                    HandleLineFailure(msgLoadId > 0 ? msgLoadId : loadGeneration, reason);
+                    HandleLineFailure(msgLoadId, reason);
                     break;
             }
         }
@@ -807,27 +739,6 @@ public partial class AnimePlayerView : UserControl
         }
     }
 
-    private async void HandleLineFailure(int gen, string reason)
-    {
-        if (disposed || gen != loadGeneration || activeLine is null) return;
-        CancelWatchdog();
-        failedStreamUrls.Add(activeLine.StreamUrl);
-
-        var next = availableLines.FirstOrDefault(l => !l.IsWebPage && !failedStreamUrls.Contains(l.StreamUrl))
-            ?? availableLines.FirstOrDefault(l => !failedStreamUrls.Contains(l.StreamUrl));
-        if (autoFailoverCount >= MaxAutoFailoverAttempts || next is null)
-        {
-            isPlaying = false;
-            PlayPauseBtn.Content = "播放";
-            ShowNotice("所有可用线路均加载失败", $"最后错误：{reason}。请点击右侧「切换资源」选择其他源站，或点击下方重新加载。", showRetry: true);
-            StatusMessage?.Invoke(this, $"当前线路加载失败（{reason}），请在右侧切换其他源站。");
-            return;
-        }
-        autoFailoverCount++;
-        StatusMessage?.Invoke(this, $"{activeLine.SourceName} 失败（{reason}），自动切换至 {next.SourceName} · {next.LineName}…");
-        await SwitchToLineAsync(next, resumePosition: currentPosition, silent: true);
-    }
-
     private void PostPlayerMessage(object payload)
     {
         if (!webViewReady || webViewFailed || webView is null) return;
@@ -866,6 +777,7 @@ public partial class AnimePlayerView : UserControl
     {
         SourceCardsHost.Children.Clear();
         NoSourcesHint.Visibility = availableLines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NoSourcesHint.Text = resolving ? "正在查找本集线路…" : "暂无匹配线路，可在右上角管理源站或检查网络设置。";
 
         foreach (var group in availableLines.GroupBy(l => l.SourceId, StringComparer.OrdinalIgnoreCase))
         {
@@ -929,12 +841,8 @@ public partial class AnimePlayerView : UserControl
                     Margin = new Thickness(0, 0, 6, 6),
                 };
                 System.Windows.Automation.AutomationProperties.SetAutomationId(btn, "AtelierAnimeSourceLine");
-                btn.Click += async (_, _) =>
-                {
-                    failedStreamUrls.Remove(captured.StreamUrl);
-                    autoFailoverCount = 0;
-                    await SwitchToLineAsync(captured, resumePosition: currentPosition);
-                };
+                btn.IsEnabled = webViewReady && !webViewFailed && loadCts is not null;
+                btn.Click += (_, _) => SwitchToLine(captured, currentPosition);
                 linesWrap.Children.Add(btn);
             }
             stack.Children.Add(linesWrap);
@@ -968,15 +876,14 @@ public partial class AnimePlayerView : UserControl
 
     private async void RetryCurrentLineClick(object sender, RoutedEventArgs e)
     {
-        if (activeLine is null) return;
-        failedStreamUrls.Remove(activeLine.StreamUrl);
-        autoFailoverCount = 0;
-        await SwitchToLineAsync(activeLine, resumePosition: currentPosition, silent: true);
+        if (subject is null) return;
+        recentLines.Remove((subject.Id, currentEpisode));
+        await OpenAsync(subject, currentEpisode);
     }
 
     private void PersistProgress()
     {
-        if (store is null || subject is null) return;
+        if (store is null || subject is null || activeLine is null) return;
         store.SaveAnimeProgress(new AnimeWatchRecord
         {
             SubjectId = subject.Id,
@@ -1081,7 +988,8 @@ public partial class AnimePlayerView : UserControl
     private async void NextEpisodeClick(object sender, RoutedEventArgs e)
     {
         if (subject is null) return;
-        int next = Math.Min(Math.Max(1, subject.TotalEpisodes), currentEpisode + 1);
+        int total = Math.Max(subject.TotalEpisodes, subject.Episodes.Where(ep => !ep.IsSpecial).Select(ep => ep.Index).DefaultIfEmpty().Max());
+        int next = Math.Min(Math.Max(currentEpisode, total), currentEpisode + 1);
         if (next != currentEpisode)
         {
             await OpenAsync(subject, next);
@@ -1091,13 +999,19 @@ public partial class AnimePlayerView : UserControl
     private async void PingSourcesClick(object sender, RoutedEventArgs e)
     {
         if (store is null) return;
-        var sources = store.AnimeSettings.Sources;
-        await AnimeSourceEngine.PingAllAsync(sources, CancellationToken.None);
-        store.SaveAnimeSettings(store.AnimeSettings);
-        if (subject is not null)
+        if (loadCts is null) return;
+        var token = loadCts.Token;
+        try
         {
-            availableLines = await AnimeSourceEngine.ResolveEpisodeLinesAsync(subject, currentEpisode, sources, CancellationToken.None);
+            await AnimeSourceEngine.PingAllAsync(store.AnimeSettings.Sources.ToArray(), token);
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+        if (token.IsCancellationRequested) return;
+        store.SaveAnimeSettings(store.AnimeSettings);
+        SourceHealthChanged?.Invoke(this, EventArgs.Empty);
         RenderSourceCards();
         PushLinesToShell();
         StatusMessage?.Invoke(this, "已完成全源站延迟测速");

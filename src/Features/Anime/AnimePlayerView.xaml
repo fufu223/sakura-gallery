@@ -151,7 +151,7 @@
                 <TextBlock Text="切换自动保留当前进度" FontSize="11.5" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
               </DockPanel>
               <StackPanel x:Name="SourceCardsHost"/>
-              <TextBlock x:Name="NoSourcesHint" Text="暂无匹配线路。请在右上角「源站在线」抽屉添加 MacCMS 或 Kazumi 规则源。" FontSize="11.5"
+              <TextBlock x:Name="NoSourcesHint" Text="正在查找本集线路…" FontSize="11.5"
                          Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" Margin="0,14,0,0" Visibility="Collapsed"/>
             </StackPanel>
           </StackPanel>

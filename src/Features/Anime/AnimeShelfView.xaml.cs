@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -8,6 +9,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using PrismShelf.Atelier;
 using PrismShelf.Atelier.Motion;
+using PrismShelf.Core.Diagnostics;
 
 namespace PrismShelf.Features.Anime;
 
@@ -63,7 +65,18 @@ public partial class AnimeShelfView : UserControl
     private AnimeRoute activeRoute = AnimeRoute.Home;
     private IReadOnlyList<AnimeSubject> calendarItems = [];
     private IReadOnlyList<AnimeSubject> homeFeaturedItems = [];
-    private readonly List<AnimeSubject> catalogItems = [];
+    private readonly List<AnimeCatalogPage> catalogPages = [];
+    private AnimeCatalogPage? homePage;
+    private bool calendarPending;
+    private bool homePending;
+    private bool calendarFailed;
+    private bool homeFailed;
+    private AnimeCatalogFilter? displayedFilter;
+    private readonly HashSet<int> stalePageOffsets = [];
+    private bool retryingCachedPages;
+    private bool catalogFailed;
+    private bool moreFailed;
+    private int heroImageVersion;
 
     private string activeWeekday = CurrentWeekdayName();
     private string activeSort = "heat";
@@ -95,6 +108,7 @@ public partial class AnimeShelfView : UserControl
         SchedulePosterGrid.ItemsSource = scheduleCards;
         FollowPosterGrid.ItemsSource = followCards;
 
+        PlayerView.SourceHealthChanged += (_, _) => EmitSourceStatus();
         PlayerView.StatusMessage += (_, msg) => ShowStatus(msg);
         PlayerView.PlaybackStarted += (_, _) => PlaybackStarted?.Invoke(this, EventArgs.Empty);
         PlayerView.ContextChanged += (_, ctx) => PlayerContextChanged?.Invoke(this, ctx);
@@ -240,47 +254,16 @@ public partial class AnimeShelfView : UserControl
         }
     }
 
+    /// <summary>先应用网络偏好，非测试环境按需迁移并保存规则源，再初始化目录与播放器。</summary>
     internal void Initialize(AtelierStore atelierStore)
     {
         store = atelierStore;
         var prefs = store.AnimeSettings;
+        InitializeAnimeNetwork(prefs);
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PRISMSHELF_ANIME_API_BASE")) &&
-            prefs.DefaultSourcesVersion < 2)
+            AnimeSourceEngine.MigrateSources(prefs))
         {
-            // 按 Id / ApiUrl 增量补齐 8 个实测可用的默认开源规则源，保留用户自定义订阅。
-            bool changed = false;
-            foreach (var def in AnimeSourceEngine.CreateDefaultOpenSources())
-            {
-                bool exists = prefs.Sources.Any(s =>
-                    string.Equals(s.Id, def.Id, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(s.ApiUrl.TrimEnd('/'), def.ApiUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
-                if (!exists)
-                {
-                    prefs.Sources.Add(def);
-                    changed = true;
-                }
-            }
-
-            // 停用实测已失效的旧默认源（lzizy.net / hhzyapi.com），避免拖慢多源聚合。
-            foreach (var legacy in prefs.Sources.Where(s =>
-                         (string.Equals(s.Id, "maccms-lzizy", StringComparison.OrdinalIgnoreCase) &&
-                          s.ApiUrl.Contains("lzizy.net", StringComparison.OrdinalIgnoreCase)) ||
-                         (string.Equals(s.Id, "maccms-hhzy", StringComparison.OrdinalIgnoreCase) &&
-                          s.ApiUrl.Contains("hhzyapi.com", StringComparison.OrdinalIgnoreCase))))
-            {
-                if (legacy.Enabled)
-                {
-                    legacy.Enabled = false;
-                    changed = true;
-                }
-            }
-
-            prefs.DefaultSourcesSeeded = true;
-            prefs.DefaultSourcesVersion = 2;
-            if (changed || prefs.DefaultSourcesVersion == 2)
-            {
-                store.SaveAnimeSettings(prefs);
-            }
+            store.SaveAnimeSettings(prefs);
         }
         client = new BangumiCatalogClient(store.GetAnimeCacheDirectory());
         PlayerView.Initialize(store, client);
@@ -308,7 +291,7 @@ public partial class AnimeShelfView : UserControl
         PlayerView.SyncThemeResources(hostResources);
     }
 
-    /// <summary>首次进入番剧路由时惰性拉取 Bangumi 放送表与高热度番剧前 40 部。</summary>
+    /// <summary>首次进入时并行加载放送表和热门首屏，各自到达即可浏览，后续页不阻塞首屏。</summary>
     internal async Task EnsureLoadedAsync()
     {
         if (isLoadedOnce || client is null) return;
@@ -325,23 +308,31 @@ public partial class AnimeShelfView : UserControl
     }
 
     /// <summary>重新进入番剧路由时取消空闲回收计时。</summary>
-    internal void OnRouteActivated() => idleReclaimTimer.Stop();
+    internal void OnRouteActivated()
+    {
+        idleReclaimTimer.Stop();
+        PlayerView.ResumeRoute();
+    }
 
     /// <summary>切换浏览子路由（自动退出放映室）。</summary>
     internal void SetRoute(AnimeRoute route)
     {
         if (IsInPlayer) ExitPlayer();
         activeRoute = route;
-        bool isCatalog = route == AnimeRoute.Catalog;
-        BrowseScroll.Visibility = isCatalog ? Visibility.Collapsed : Visibility.Visible;
+        UpdateBrowseVisibility();
         HomeRoutePanel.Visibility = route == AnimeRoute.Home ? Visibility.Visible : Visibility.Collapsed;
-        CatalogRoutePanel.Visibility = isCatalog ? Visibility.Visible : Visibility.Collapsed;
         ScheduleRoutePanel.Visibility = route == AnimeRoute.Schedule ? Visibility.Visible : Visibility.Collapsed;
         FollowRoutePanel.Visibility = route == AnimeRoute.Follow ? Visibility.Visible : Visibility.Collapsed;
         BrowseScroll.ScrollToVerticalOffset(0);
         UpdateResponsiveGridMetrics();
         if (route == AnimeRoute.Follow) RenderFollowRoute();
         else if (route == AnimeRoute.Schedule) RenderScheduleRoute();
+        else if (route == AnimeRoute.Catalog && !isLoadingCatalog && !searchDebounce.IsEnabled && searchQuery.Length == 0)
+        {
+            // 推荐页的首次请求可能已失败。再次进入目录时用当前连接重试，不要求用户先点页脚。
+            if (catalogFailed) _ = ReloadCatalogAsync();
+            else PrefetchSecondPage();
+        }
     }
 
     /// <summary>实时响应顶栏全网搜索关键词（320ms 去抖，直查 Bangumi 开放库）。</summary>
@@ -352,6 +343,10 @@ public partial class AnimeShelfView : UserControl
         {
             return;
         }
+        // 输入变化即失效，不能等去抖计时结束才阻断旧分页与后台刷新。
+        catalogCts?.Cancel();
+        catalogCts?.Dispose();
+        catalogCts = null;
         pendingSearch = normalized;
         searchDebounce.Stop();
         searchDebounce.Start();
@@ -359,6 +354,7 @@ public partial class AnimeShelfView : UserControl
 
     internal void OpenSourcesDrawer()
     {
+        EmitSourceStatus();
         RenderSourcesDrawer();
         SourcesDrawerOverlay.Visibility = Visibility.Visible;
         SyncPlayerOverlaySuspension();
@@ -368,9 +364,7 @@ public partial class AnimeShelfView : UserControl
     {
         PlayerView.LeavePlayer();
         PlayerView.Visibility = Visibility.Collapsed;
-        var allEmpty = homeFeaturedItems.Count == 0 && calendarItems.Count == 0 && activeRoute != AnimeRoute.Follow;
-        AnimeEmptyState.Visibility = allEmpty ? Visibility.Visible : Visibility.Collapsed;
-        BrowseScroll.Visibility = allEmpty ? Visibility.Collapsed : Visibility.Visible;
+        UpdateBrowseVisibility();
         PlayerModeChanged?.Invoke(this, false);
         RenderFollowRoute();
     }
@@ -419,72 +413,123 @@ public partial class AnimeShelfView : UserControl
         searchDebounce.Stop();
         idleReclaimTimer.Stop();
         loadCts?.Cancel();
+        loadCts?.Dispose();
         catalogCts?.Cancel();
+        catalogCts?.Dispose();
+        loadCts = catalogCts = null;
         PlayerView.Shutdown();
+    }
+
+    private void UpdateBrowseVisibility()
+    {
+        bool browse = !IsInPlayer;
+        bool schedule = activeRoute == AnimeRoute.Schedule;
+        bool home = activeRoute == AnimeRoute.Home;
+        bool missing = (home && homeFeaturedItems.Count == 0) || (schedule && calendarItems.Count == 0);
+        bool loading = calendarPending || (home && homePending);
+        bool failed = calendarFailed || (home && homeFailed);
+        AnimeLoadingOverlay.Visibility = browse && missing && loading ? Visibility.Visible : Visibility.Collapsed;
+        AnimeEmptyState.Visibility = browse && missing && !loading ? Visibility.Visible : Visibility.Collapsed;
+        EmptyHintText.Text = failed ? "目录服务连接失败，请检查网络设置后重试。" : "当前暂无番剧，稍后可重试加载。";
+        BrowseScroll.Visibility = browse && !missing && activeRoute != AnimeRoute.Catalog ? Visibility.Visible : Visibility.Collapsed;
+        CatalogRoutePanel.Visibility = browse && activeRoute == AnimeRoute.Catalog ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task ReloadAllAsync()
     {
         if (client is null) return;
         loadCts?.Cancel();
+        loadCts?.Dispose();
         loadCts = new CancellationTokenSource();
         var token = loadCts.Token;
+        calendarPending = homePending = true;
+        calendarFailed = homeFailed = false;
+        UpdateBrowseVisibility();
+        if (activeRoute == AnimeRoute.Follow) RenderFollowRoute();
+        EmitSourceStatus();
+        EmitFollowCount();
 
-        AnimeLoadingOverlay.Visibility = Visibility.Visible;
-        ShowStatus("正在加载 Bangumi 开放番剧目录…", busy: true);
+        // 推荐与默认目录共用首次读取，但筛选或搜索只取消目录的等待，不影响推荐。
+        var first = client.ReadCatalogPageAsync(AnimeCatalogFilter.Default, 0, 20, token);
+        var calendar = LoadHomeSectionAsync(client.ReadCalendarAsync(token), true, items => calendarItems = items, token);
+        var featured = LoadHomeSectionAsync(first, false, page => homePage = page, token);
+        if (BuildCurrentFilter() == AnimeCatalogFilter.Default && !searchDebounce.IsEnabled)
+        {
+            _ = ReloadCatalogAsync(first);
+        }
+        // 首个可展示分区到达即可结束前台等待；另一分区仍独立处理成功、失败和取消。
+        var ready = await Task.WhenAny(calendar, featured);
+        await ready;
+        if (!token.IsCancellationRequested && homeFeaturedItems.Count == 0)
+        {
+            await (ready == calendar ? featured : calendar);
+        }
+    }
+
+    private async Task LoadHomeSectionAsync<T>(Task<AnimeJsonResult<T>> read, bool calendar, Action<T> apply, CancellationToken token) where T : class
+    {
         try
         {
-            var calTask = client.GetCalendarAsync(token);
-            var page0Task = client.SearchCatalogPageAsync(AnimeCatalogFilter.Default, offset: 0, limit: 20, token);
-            var page1Task = client.SearchCatalogPageAsync(AnimeCatalogFilter.Default, offset: 20, limit: 20, token);
-            await Task.WhenAll(calTask, page0Task, page1Task);
+            var result = await read;
             if (token.IsCancellationRequested) return;
+            ApplySnapshot(result.Value);
+            if (result.Refresh is not null) _ = RefreshAsync(result.Refresh);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (HttpRequestException)
+        {
+            if (!token.IsCancellationRequested) ApplySnapshot(null);
+        }
 
-            calendarItems = await calTask;
-            var page0 = await page0Task;
-            var page1 = await page1Task;
-
-            IReadOnlyList<AnimeSubject> initialItems = page0.Items;
-            int total = page0.Total;
-            bool hasMore = page0.HasMore;
-
-            if (page0.HasMore && page1.Items.Count > 0)
+        async Task RefreshAsync(Task<T> refresh)
+        {
+            try
             {
-                initialItems = page0.Items.Concat(page1.Items).DistinctBy(s => s.Id, StringComparer.OrdinalIgnoreCase).ToList();
-                hasMore = page1.HasMore;
-                total = Math.Max(total, page1.Total);
+                var value = await refresh.WaitAsync(token);
+                if (!token.IsCancellationRequested) ApplySnapshot(value);
             }
-
-            homeFeaturedItems = initialItems.Count > 0 ? initialItems : calendarItems;
-            catalogItems.Clear();
-            catalogItems.AddRange(homeFeaturedItems);
-            catalogTotal = total > 0 ? total : catalogItems.Count;
-            catalogHasMore = hasMore;
-
-            if (calendarItems.Count > 0 && !calendarItems.Any(x => x.Weekday == activeWeekday))
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                activeWeekday = calendarItems[0].Weekday;
             }
+            catch (HttpRequestException)
+            {
+                if (!token.IsCancellationRequested) ApplySnapshot(null);
+            }
+        }
 
-            bool empty = homeFeaturedItems.Count == 0 && calendarItems.Count == 0;
-            AnimeLoadingOverlay.Visibility = Visibility.Collapsed;
-            AnimeEmptyState.Visibility = empty && !IsInPlayer ? Visibility.Visible : Visibility.Collapsed;
-            BrowseScroll.Visibility = !empty && !IsInPlayer ? Visibility.Visible : Visibility.Collapsed;
-            AnimeProgressCapsule.Visibility = Visibility.Collapsed;
-
+        void ApplySnapshot(T? value)
+        {
+            bool failed = value is null;
+            if (value is not null) apply(value);
+            if (calendar)
+            {
+                calendarPending = false;
+                calendarFailed = failed;
+                if (calendarItems.Count > 0 && !calendarItems.Any(x => x.Weekday == activeWeekday))
+                {
+                    activeWeekday = calendarItems[0].Weekday;
+                }
+            }
+            else
+            {
+                homePending = false;
+                homeFailed = failed;
+            }
+            homeFeaturedItems = homePage is { Items.Count: > 0 } ? homePage.Items : calendarItems;
+            AnimeSourceEngine.SetHealthProbe(homeFeaturedItems.FirstOrDefault()?.Title);
+            UpdateBrowseVisibility();
             UpdateResponsiveGridMetrics();
             RenderHero();
             RenderWeekdayStrips();
             RenderHomeRoutes();
-            RenderCatalogFromList(reset: true);
-            RenderScheduleRoute();
-            RenderFollowRoute();
-            EmitSourceStatus();
-            EmitFollowCount();
-        }
-        catch (OperationCanceledException)
-        {
-            AnimeLoadingOverlay.Visibility = Visibility.Collapsed;
+            if (activeRoute == AnimeRoute.Schedule) RenderScheduleRoute();
+            if (activeRoute == AnimeRoute.Follow) RenderFollowRoute();
+            if (!calendar && !failed && activeRoute == AnimeRoute.Home && !IsInPlayer && client is not null)
+            {
+                _ = client.PrefetchEpisodesAsync(homeFeaturedItems, token);
+            }
         }
     }
 
@@ -492,7 +537,7 @@ public partial class AnimeShelfView : UserControl
     {
         searchQuery = query;
         UpdateSearchBanner();
-        if (query.Length > 0 && activeRoute != AnimeRoute.Catalog)
+        if (query.Length > 0 && !IsInPlayer && activeRoute != AnimeRoute.Catalog)
         {
             SetRoute(AnimeRoute.Catalog);
             RouteChanged?.Invoke(this, AnimeRoute.Catalog);
@@ -500,96 +545,203 @@ public partial class AnimeShelfView : UserControl
         await ReloadCatalogAsync();
     }
 
-    private async Task ReloadCatalogAsync()
+    private async Task ReloadCatalogAsync(Task<AnimeJsonResult<AnimeCatalogPage>>? first = null)
     {
         if (client is null) return;
         catalogCts?.Cancel();
+        catalogCts?.Dispose();
         catalogCts = new CancellationTokenSource();
         var token = catalogCts.Token;
-
+        var filter = BuildCurrentFilter();
         isLoadingCatalog = true;
+        isLoadingMore = catalogHasMore = catalogFailed = moreFailed = false;
+        retryingCachedPages = false;
+        if (displayedFilter != filter)
+        {
+            // 不让上一组条件的卡片冒充新结果。同条件重试则保留列表、滚动位置及后续分页。
+            displayedFilter = filter;
+            catalogPages.Clear();
+            catalogCards.Clear();
+            stalePageOffsets.Clear();
+            catalogTotal = 0;
+        }
+        if (catalogPages.Count == 0) CatalogCountText.Text = "加载中…";
         UpdateCatalogFooter();
-        if (searchQuery.Length > 0) ShowStatus($"正在检索「{searchQuery}」…", busy: true);
-        else ShowStatus("正在筛选全网番剧…", busy: true);
-
         try
         {
-            var filter = BuildCurrentFilter();
-            bool prefetchTwo = searchQuery.Length == 0 && filter.Year == "全部年份" && filter.Style == "全部风格";
-            Task<AnimeCatalogPage> p0Task = client.SearchCatalogPageAsync(filter, offset: 0, limit: 20, token);
-            Task<AnimeCatalogPage>? p1Task = prefetchTwo ? client.SearchCatalogPageAsync(filter, offset: 20, limit: 20, token) : null;
-            if (p1Task is not null) await Task.WhenAll(p0Task, p1Task);
-            else await p0Task;
+            var result = first is null ? await client.ReadCatalogPageAsync(filter, 0, 20, token) : await first.WaitAsync(token);
             if (token.IsCancellationRequested) return;
-
-            var page0 = await p0Task;
-            var merged = new List<AnimeSubject>(page0.Items);
-            bool hasMore = page0.HasMore;
-            int total = page0.Total;
-
-            if (p1Task is not null && page0.HasMore)
+            if (catalogPages.Count == 0)
             {
-                var page1 = await p1Task;
-                if (!token.IsCancellationRequested && page1.Items.Count > 0)
-                {
-                    merged.AddRange(page1.Items);
-                    merged = merged.DistinctBy(s => s.Id, StringComparer.OrdinalIgnoreCase).ToList();
-                    hasMore = page1.HasMore;
-                    total = Math.Max(total, page1.Total);
-                }
+                AppendCatalogPage(result, token);
             }
-
-            catalogItems.Clear();
-            catalogItems.AddRange(merged);
-            catalogTotal = total > 0 ? total : catalogItems.Count;
-            catalogHasMore = hasMore;
-
-            AnimeProgressCapsule.Visibility = Visibility.Collapsed;
-            RenderCatalogFromList(reset: true);
+            else
+            {
+                ApplyCatalogPage(0, result.Value, token);
+                if (result.Refresh is not null) _ = RefreshCatalogPageAsync(0, result.Value, result.Refresh, token);
+            }
+            if (activeRoute == AnimeRoute.Catalog && !IsInPlayer)
+            {
+                _ = client.PrefetchEpisodesAsync(result.Value.Items, token);
+            }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+        }
+        catch (HttpRequestException ex)
+        {
+            if (token.IsCancellationRequested) return;
+            LogCatalogFailure(0, ex);
+            catalogFailed = catalogPages.Count == 0;
+            if (!catalogFailed)
+            {
+                stalePageOffsets.Add(0);
+                catalogHasMore = catalogPages[^1].HasMore;
+            }
         }
         finally
         {
-            isLoadingCatalog = false;
+            if (!token.IsCancellationRequested)
+            {
+                isLoadingCatalog = false;
+                UpdateCatalogFooter();
+            }
+        }
+        if (!token.IsCancellationRequested) PrefetchSecondPage();
+    }
+
+    private void PrefetchSecondPage()
+    {
+        if (!IsInPlayer && activeRoute == AnimeRoute.Catalog && catalogPages.Count == 1 && !moreFailed &&
+            displayedFilter is { Query.Length: 0, Year: "全部年份", Style: "全部风格" })
+        {
+            _ = LoadMoreCatalogAsync(prefetch: true);
+        }
+    }
+
+    private async Task LoadMoreCatalogAsync(bool prefetch = false)
+    {
+        if (client is null || catalogCts is null || isLoadingCatalog || isLoadingMore || !catalogHasMore) return;
+        var token = catalogCts.Token;
+        if (token.IsCancellationRequested) return;
+        var previous = catalogPages[^1];
+        // 跨页作品可能重复，偏移量必须取服务端页边界，不能使用去重后的卡片数。
+        int offset = previous.NextOffset;
+        bool IsCurrent() => !token.IsCancellationRequested && catalogHasMore &&
+            catalogPages[^1].NextOffset == offset;
+        isLoadingMore = true;
+        moreFailed = false;
+        UpdateCatalogFooter();
+        try
+        {
+            var result = await client.ReadCatalogPageAsync(BuildCurrentFilter(), offset, 20, token);
+            if (!IsCurrent()) return;
+            AppendCatalogPage(result, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (HttpRequestException ex)
+        {
+            if (!IsCurrent()) return;
+            LogCatalogFailure(offset, ex);
+            // 预取未命中不是用户翻页失败，滚动到底或主动加载时仍可从同一偏移量继续。
+            moreFailed = !prefetch;
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                isLoadingMore = false;
+                UpdateCatalogFooter();
+            }
+        }
+    }
+
+    private void AppendCatalogPage(AnimeJsonResult<AnimeCatalogPage> result, CancellationToken token)
+    {
+        int index = catalogPages.Count;
+        catalogPages.Add(result.Value);
+        RenderCatalogPages(token);
+        if (result.Refresh is not null) _ = RefreshCatalogPageAsync(index, result.Value, result.Refresh, token);
+    }
+
+    private async Task RefreshCatalogPageAsync(int index, AnimeCatalogPage snapshot, Task<AnimeCatalogPage> refresh, CancellationToken token)
+    {
+        bool IsCurrent() => !token.IsCancellationRequested && index < catalogPages.Count && ReferenceEquals(catalogPages[index], snapshot);
+        try
+        {
+            var page = await refresh.WaitAsync(token);
+            if (!IsCurrent()) return;
+            ApplyCatalogPage(index, page, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (HttpRequestException ex)
+        {
+            if (!IsCurrent()) return;
+            LogCatalogFailure(snapshot.Offset, ex);
+            stalePageOffsets.Add(snapshot.Offset);
             UpdateCatalogFooter();
         }
     }
 
-    private async Task LoadMoreCatalogAsync()
+    private static void LogCatalogFailure(int offset, HttpRequestException error)
     {
-        if (client is null || isLoadingCatalog || isLoadingMore || !catalogHasMore) return;
-        isLoadingMore = true;
+        // 仅记录分页位置和错误类别，日志不含用户搜索词及网络凭据。
+        string reason = error.StatusCode is { } code ? $"HTTP {(int)code}" :
+            error.InnerException is OperationCanceledException ? "超时" : error.InnerException?.GetType().Name ?? error.HttpRequestError.ToString();
+        AppLogger.Warn($"番剧目录请求失败：偏移 {offset}，{reason}");
+    }
+
+    private void ApplyCatalogPage(int index, AnimeCatalogPage page, CancellationToken token)
+    {
+        var previous = catalogPages[index];
+        catalogPages[index] = page;
+        stalePageOffsets.Remove(page.Offset);
+        if (!page.HasMore || page.NextOffset != previous.NextOffset)
+        {
+            // 仅在服务端页边界改变时重建后续分页；过滤掉坏条目不会影响其他页。
+            catalogPages.RemoveRange(index + 1, catalogPages.Count - index - 1);
+            stalePageOffsets.RemoveWhere(offset => offset > page.Offset);
+            moreFailed = false;
+        }
+        RenderCatalogPages(token);
+    }
+
+    private async void RetryCachedPagesClick(object sender, RoutedEventArgs e)
+    {
+        if (catalogCts is null || client is null || displayedFilter is not { } filter || retryingCachedPages) return;
+        var token = catalogCts.Token;
+        retryingCachedPages = true;
         UpdateCatalogFooter();
         try
         {
-            var token = catalogCts?.Token ?? CancellationToken.None;
-            var filter = BuildCurrentFilter();
-            var page = await client.SearchCatalogPageAsync(filter, offset: catalogItems.Count, limit: 20, token);
-            if (token.IsCancellationRequested) return;
-
-            var existing = new HashSet<string>(catalogItems.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
-            var added = page.Items.Where(s => existing.Add(s.Id)).ToList();
-            catalogItems.AddRange(added);
-            catalogHasMore = page.HasMore && added.Count > 0;
-            if (page.Total > catalogTotal) catalogTotal = page.Total;
-
-            var newCards = added.Select(s => ToPosterItem(s)).ToList();
-            foreach (var card in newCards)
+            // 按原顺序串行刷新失败的页，不重新下载其余页，也不阻塞加载下一页。
+            foreach (int offset in stalePageOffsets.Order().ToArray())
             {
-                catalogCards.Add(card);
+                if (token.IsCancellationRequested) return;
+                int index = catalogPages.FindIndex(p => p.Offset == offset);
+                if (index < 0) continue;
+                var snapshot = catalogPages[index];
+                await RefreshCatalogPageAsync(index, snapshot, ReadLatestAsync(offset), token);
+                if (stalePageOffsets.Contains(offset)) break;
             }
-            UpdateCatalogCounts();
-            _ = LoadPosterCoversAsync(newCards, token);
-        }
-        catch (OperationCanceledException)
-        {
         }
         finally
         {
-            isLoadingMore = false;
-            UpdateCatalogFooter();
+            if (!token.IsCancellationRequested)
+            {
+                retryingCachedPages = false;
+                UpdateCatalogFooter();
+            }
+        }
+
+        async Task<AnimeCatalogPage> ReadLatestAsync(int offset)
+        {
+            var result = await client.ReadCatalogPageAsync(filter, offset, 20, token);
+            return result.Refresh is null ? result.Value : await result.Refresh.WaitAsync(token);
         }
     }
 
@@ -612,8 +764,7 @@ public partial class AnimeShelfView : UserControl
     private void RenderHomeRoutes()
     {
         // 今日新番放送：最多展示 8 部（2 行 × 4 列）
-        var dayItems = calendarItems.Where(x => x.Weekday == activeWeekday).ToList();
-        var updates = (dayItems.Count >= 2 ? dayItems : homeFeaturedItems).Take(8).ToList();
+        var updates = calendarItems.Where(x => x.Weekday == activeWeekday).Take(8);
         homeWideCards.Clear();
         foreach (var item in updates) homeWideCards.Add(ToWideItem(item));
         _ = LoadWideCoversAsync(homeWideCards.ToList(), loadCts?.Token ?? CancellationToken.None);
@@ -622,30 +773,46 @@ public partial class AnimeShelfView : UserControl
         var popular = homeFeaturedItems.Take(18).ToList();
         homePosterCards.Clear();
         foreach (var item in popular) homePosterCards.Add(ToPosterItem(item));
-        HomeTotalHint.Text = catalogTotal > 0 ? $"全网索引 {catalogTotal:N0} 部" : "";
+        HomeTotalHint.Text = homePage is { Total: > 0 } ? $"全网索引 {homePage.Total:N0} 部" : "";
+        if (homeFailed && !homePending)
+        {
+            var retry = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run("推荐未更新，点击重试"));
+            retry.Click += RetryLoadClick;
+            HomeTotalHint.Inlines.Clear();
+            HomeTotalHint.Inlines.Add(retry);
+        }
         _ = LoadPosterCoversAsync(homePosterCards.ToList(), loadCts?.Token ?? CancellationToken.None);
     }
 
-    private void RenderCatalogFromList(bool reset)
+    private void RenderCatalogPages(CancellationToken token)
     {
-        if (reset)
+        // 刷新只替换有变化的槽位；追加页不重置虚拟列表、滚动位置和已加载的封面。
+        var changed = new List<AnimePosterCardItem>();
+        int i = 0;
+        foreach (var item in catalogPages.SelectMany(p => p.Items).DistinctBy(s => s.Id, StringComparer.OrdinalIgnoreCase))
         {
-            catalogCards.Clear();
+            if (i == catalogCards.Count || !ReferenceEquals(catalogCards[i].Subject, item))
+            {
+                var card = ToPosterItem(item);
+                if (i == catalogCards.Count) catalogCards.Add(card);
+                else catalogCards[i] = card;
+                changed.Add(card);
+            }
+            i++;
         }
-        var cards = catalogItems.Select(s => ToPosterItem(s)).ToList();
-        foreach (var card in cards) catalogCards.Add(card);
-        CatalogEmptyHint.Visibility = catalogCards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        while (catalogCards.Count > i) catalogCards.RemoveAt(catalogCards.Count - 1);
+        catalogTotal = catalogPages[0].Total;
+        catalogHasMore = catalogPages[^1].HasMore;
         UpdateCatalogCounts();
         UpdateCatalogFooter();
-        _ = LoadPosterCoversAsync(cards, catalogCts?.Token ?? CancellationToken.None);
+        _ = LoadPosterCoversAsync(changed, token);
     }
 
     private void RenderScheduleRoute()
     {
         var dayItems = calendarItems.Where(x => x.Weekday == activeWeekday).ToList();
-        var list = dayItems.Count > 0 ? dayItems : homeFeaturedItems.Take(12).ToList();
         scheduleCards.Clear();
-        foreach (var item in list) scheduleCards.Add(ToPosterItem(item));
+        foreach (var item in dayItems) scheduleCards.Add(ToPosterItem(item));
         _ = LoadPosterCoversAsync(scheduleCards.ToList(), loadCts?.Token ?? CancellationToken.None);
     }
 
@@ -717,6 +884,7 @@ public partial class AnimeShelfView : UserControl
 
     private void RenderHero()
     {
+        heroImageVersion++;
         var pool = homeFeaturedItems.Count > 0 ? homeFeaturedItems : calendarItems;
         if (pool.Count == 0) return;
         var heroList = pool.Where(s => !string.IsNullOrWhiteSpace(s.StillUrl) || !string.IsNullOrWhiteSpace(s.PosterUrl)).Take(4).ToList();
@@ -738,8 +906,7 @@ public partial class AnimeShelfView : UserControl
         HeroStillFallback.Text = hero.Initial;
         if (cached is null && client is not null && !string.IsNullOrWhiteSpace(heroUrl))
         {
-            string expectedId = hero.Id;
-            _ = LoadHeroImageAsync(heroUrl, expectedId);
+            _ = LoadHeroImageAsync(heroUrl, heroImageVersion, loadCts?.Token ?? CancellationToken.None);
         }
 
         bool followed = store?.IsAnimeFollowed(hero.Id) == true;
@@ -774,23 +941,15 @@ public partial class AnimeShelfView : UserControl
         }
     }
 
-    private async Task LoadHeroImageAsync(string url, string expectedHeroId)
+    private async Task LoadHeroImageAsync(string url, int version, CancellationToken token)
     {
         if (client is null) return;
-        var bmp = await client.LoadImageAsync(url, CancellationToken.None, decodeWidth: 720);
-        if (bmp is null) return;
-        await Dispatcher.InvokeAsync(() =>
-        {
-            var pool = homeFeaturedItems.Count > 0 ? homeFeaturedItems : calendarItems;
-            var heroList = pool.Where(s => !string.IsNullOrWhiteSpace(s.StillUrl) || !string.IsNullOrWhiteSpace(s.PosterUrl)).Take(4).ToList();
-            if (heroList.Count == 0) heroList = pool.Take(4).ToList();
-            if (heroList.Count > 0 && heroList[heroIndex % heroList.Count].Id == expectedHeroId)
-            {
-                HeroStillImage.Source = bmp;
-                HeroStillImage.Visibility = Visibility.Visible;
-                HeroStillFallback.Visibility = Visibility.Collapsed;
-            }
-        });
+        var bmp = await client.LoadImageAsync(url, token, decodeWidth: 720);
+        // 同一作品也可能在刷新后更换剧照，不能仅凭作品编号回写。
+        if (bmp is null || token.IsCancellationRequested || version != heroImageVersion) return;
+        HeroStillImage.Source = bmp;
+        HeroStillImage.Visibility = Visibility.Visible;
+        HeroStillFallback.Visibility = Visibility.Collapsed;
     }
 
     private async Task LoadPosterCoversAsync(IReadOnlyList<AnimePosterCardItem> cards, CancellationToken token)
@@ -824,6 +983,15 @@ public partial class AnimeShelfView : UserControl
     {
         HomeWeekdayStrip.Children.Clear();
         ScheduleWeekdayStrip.Children.Clear();
+        if (calendarFailed && !calendarPending)
+        {
+            foreach (var strip in new[] { HomeWeekdayStrip, ScheduleWeekdayStrip })
+            {
+                var retry = new Button { Content = "重试放送表", Style = (Style)Resources["BiliFilterChip"] };
+                retry.Click += RetryLoadClick;
+                strip.Children.Add(retry);
+            }
+        }
         foreach (string day in Weekdays)
         {
             string captured = day;
@@ -928,6 +1096,19 @@ public partial class AnimeShelfView : UserControl
 
     private void UpdateCatalogFooter()
     {
+        CatalogEmptyHint.Visibility = Visibility.Collapsed;
+        RetryCachedPagesBtn.Visibility = stalePageOffsets.Count > 0 && !isLoadingCatalog ? Visibility.Visible : Visibility.Collapsed;
+        RetryCachedPagesBtn.IsEnabled = !retryingCachedPages;
+        RetryCachedPagesBtn.Content = retryingCachedPages ? "正在更新缓存…" : "部分内容来自缓存 · 点击更新";
+        LoadMoreBtn.Content = "加载更多番剧";
+        if ((catalogFailed || moreFailed) && !isLoadingCatalog && !isLoadingMore)
+        {
+            LoadMoreBtn.Content = moreFailed ? "重试加载下一页" : "目录暂不可用，请检查网络或代理后重试";
+            LoadMoreBtn.Visibility = Visibility.Visible;
+            CatalogEndText.Visibility = Visibility.Collapsed;
+            if (catalogCards.Count == 0) CatalogCountText.Text = "网络异常";
+            return;
+        }
         if (isLoadingCatalog)
         {
             LoadMoreBtn.Visibility = Visibility.Collapsed;
@@ -955,6 +1136,7 @@ public partial class AnimeShelfView : UserControl
         }
         else
         {
+            CatalogEmptyHint.Visibility = Visibility.Visible;
             LoadMoreBtn.Visibility = Visibility.Collapsed;
             CatalogEndText.Visibility = Visibility.Collapsed;
         }
@@ -1020,6 +1202,7 @@ public partial class AnimeShelfView : UserControl
                 captured.Enabled = !captured.Enabled;
                 store?.SaveAnimeSettings(store.AnimeSettings);
                 EmitSourceStatus();
+                PlayerView.RefreshSourceList();
                 RenderSourcesDrawer();
             };
             var del = new Button
@@ -1035,6 +1218,7 @@ public partial class AnimeShelfView : UserControl
                 prefs.Sources.RemoveAll(s => s.Id == captured.Id);
                 store.SaveAnimeSettings(prefs);
                 EmitSourceStatus();
+                PlayerView.RefreshSourceList();
                 RenderSourcesDrawer();
             };
             actions.Children.Add(toggle);
@@ -1076,7 +1260,7 @@ public partial class AnimeShelfView : UserControl
 
             var meta = new TextBlock
             {
-                Text = $"{captured.KindLabel} · {(captured.LatencyMs > 0 ? $"{captured.LatencyMs}ms" : captured.LatencyMs < 0 ? "连接超时" : "待测速")}",
+                Text = $"{captured.KindLabel} · {(captured.LatencyMs > 0 ? $"{captured.LatencyMs}ms" : captured.LatencyMs < 0 ? "请求或解析失败" : "待测速")}",
                 FontSize = 11,
                 Margin = new Thickness(0, 3, 0, 0),
             };
@@ -1090,14 +1274,8 @@ public partial class AnimeShelfView : UserControl
 
     private async Task OpenPlayerAsync(AnimeSubject subject, int ep)
     {
-        if (client is not null && subject.Episodes.Count == 0)
-        {
-            var eps = await client.GetEpisodesAsync(subject.Id, CancellationToken.None);
-            if (eps.Count > 0) subject = subject with { Episodes = eps };
-        }
-        BrowseScroll.Visibility = Visibility.Collapsed;
-        AnimeEmptyState.Visibility = Visibility.Collapsed;
         PlayerView.Visibility = Visibility.Visible;
+        UpdateBrowseVisibility();
         ClearUndoIfEnteringPlayer();
         PlayerModeChanged?.Invoke(this, true);
         bool isFollowedNow = store?.IsAnimeFollowed(subject.Id) == true;
@@ -1155,8 +1333,8 @@ public partial class AnimeShelfView : UserControl
 
     private void EmitSourceStatus()
     {
-        int online = store?.AnimeSettings.Sources.Count(s => s.Enabled) ?? 0;
-        SourceStatusChanged?.Invoke(this, online > 0 ? $"{online} 源站在线" : "未接源站");
+        if (store is null) return;
+        SourceStatusChanged?.Invoke(this, AnimeSourceEngine.DescribeHealth(store.AnimeSettings.Sources));
     }
 
     /// <summary>追番计数变化时通知顶栏徽章更新（可选弹簧跳动）。</summary>
@@ -1249,7 +1427,7 @@ public partial class AnimeShelfView : UserControl
 
     private async void CatalogScrollChanged(object sender, ScrollChangedEventArgs e)
     {
-        if (activeRoute != AnimeRoute.Catalog || !catalogHasMore || isLoadingMore || isLoadingCatalog) return;
+        if (IsInPlayer || activeRoute != AnimeRoute.Catalog || catalogFailed || moreFailed || !catalogHasMore || isLoadingMore || isLoadingCatalog) return;
         if (e.ExtentHeight > 0 && e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 360)
         {
             await LoadMoreCatalogAsync();
@@ -1352,7 +1530,11 @@ public partial class AnimeShelfView : UserControl
         await ReloadCatalogAsync();
     }
 
-    private async void LoadMoreClick(object sender, RoutedEventArgs e) => await LoadMoreCatalogAsync();
+    private async void LoadMoreClick(object sender, RoutedEventArgs e)
+    {
+        if (catalogFailed) await ReloadCatalogAsync();
+        else await LoadMoreCatalogAsync();
+    }
 
     private async void PosterCardClick(object sender, RoutedEventArgs e)
     {
@@ -1413,7 +1595,7 @@ public partial class AnimeShelfView : UserControl
     private async void PingAllSourcesClick(object sender, RoutedEventArgs e)
     {
         if (store is null) return;
-        await AnimeSourceEngine.PingAllAsync(store.AnimeSettings.Sources, CancellationToken.None);
+        await AnimeSourceEngine.PingAllAsync(store.AnimeSettings.Sources.ToArray(), CancellationToken.None);
         store.SaveAnimeSettings(store.AnimeSettings);
         EmitSourceStatus();
         RenderSourcesDrawer();

@@ -15,7 +15,7 @@
   - 全局与窗口：`SchemaVersion`、`WindowPlacement`、`Seeded`、`Directory`、`IncludeAllRatings`、`LightTheme`、`CelWallMode`、`Favorites`、`Shelves`、`CustomShelves`、`MultiShelves`。
   - 文库：`NovelDirectory`、`NovelWallpaperPath`、`NovelWallpaperHistory`、`NovelChapters`、`NovelPositions`（`Chapter` / `ScrollFraction` / `AnchorRow` / `RowFraction`）、`NovelFavorites`、`NovelLastRead`、`NovelSettings`（`FontSize`、`LineHeight`、`FocusMode`、`NightMode`、`PaperTheme`）。
   - 原声 `Audio`：`Directory`、`Volume`、`Muted`、`PlayMode`、`FavoritePaths`、`LastTrackPath`、`LastPositionSeconds`、`OutputDeviceId`、`WasapiExclusive`、`CrossfadeSeconds`、`ReplayGainEnabled`、`EqEnabled`、`EqBands`、`AmbientChannels`。
-  - 番剧 `Anime`：`Sources`、`DefaultSourcesSeeded`、`DefaultSourcesVersion`、`FollowedSubjects`、`WatchHistory`、`DanmakuEnabled`、`PlaybackSpeed`、`SkipIntroSeconds`、`UpscaleMode`、`AspectMode`、`PreferredSourceId`、`DanmakuApiBase`、`DanmakuAppId`、`DanmakuAppSecret`。
+  - 番剧 `Anime`：`Network`、`Sources`、`DefaultSourcesSeeded`、`DefaultSourcesVersion`、`FollowedSubjects`、`WatchHistory`、`DanmakuEnabled`、`PlaybackSpeed`、`SkipIntroSeconds`、`UpscaleMode`、`AspectMode`、`PreferredSourceId`、`DanmakuApiBase`、`DanmakuAppId`、`DanmakuAppSecret`。
   - 展架：内置 `本命精选`、`壁纸候选`、`构图灵感` 三架 + `全部珍藏`；`CustomShelves` 保存自定义名单，`MultiShelves` 保存单图多展架归属，`Shelves` 保留旧单值字典兼容。
 - 统一本地索引库 `prism.db`（SQLite WAL，位于数据根目录）是**可无损重建的派生缓存**：当前实际使用 `gallery_items`、`novel_books`、`audio_tracks` 索引；`kv_meta`、`gallery_user_meta`、`gallery_shelves`、`gallery_shelf_items`、`novel_annotations`、`audio_playlists`、`audio_playlist_items`、`anime_cache_meta` 表已随 Schema 建好，其中尚无 UI 入口的部分仅作后续扩展预留。数据库损坏时自动隔离为 `prism.corrupt.<timestamp>.db` 并重建。
 - **只读边界**：本地画集目录、`manifest.jsonl`、自选轻小说目录与本地原声目录全程只读，绝不写回原目录。托管 EPUB 位于 `novels/epub`，按 SHA-256 去重，失败或取消不发布半成品。缓存、WebView2 运行数据、日志与番剧截图均受 `PRISMSHELF_DATA` 隔离。
@@ -38,8 +38,8 @@
   - 跨馆伴读灵动胶囊 `BgmCompanionPill`（画集 / 文库路由显示，原声与番剧路由隐藏）；番剧起播时自动暂停原声。
 - **在线番剧放映馆（4 路由 + 放映室）**：
   - 推荐（Hero 轮播 + 周一至周日今日新番放送条 + 热门海报墙）、全部番剧（排序 / 地区 / 风格与版本 / 年份筛选、20 部一页加载更多、320ms 防抖搜索）、放送表（周一至周日）、追番（全部 / 在看 / 想看 / 已看完筛选、进度续播、卡片状态切换、取消追番 4.8 秒撤销）。
-  - 放映室（WebView2 + 离线 `hls.min.js`）：顶部 HUD 与右侧选集 / 切换资源双 Tab；并发查询全部启用规则源并按线路类型与延迟排序；切源保留进度；12 秒缓冲看门狗与失败自动换源；跳过 OP（+85s）、±10s 按钮、键盘 ±5s / Shift ±15s、长按 `→` 临时 2×、0.5×–2× 倍速、HLS 多清晰度、WebGL2 超分（CAS / 均衡 / 极致）、画面比例、Canvas 轨道防重叠弹幕（真实两步弹弹play 匹配，可调不透明度 / 字号 / 区域）、影院全屏（`F` / 双击 / `Esc`）、PNG 截图（`S`）。
-  - 规则源抽屉支持订阅 MacCMS JSON API / Kazumi 规则、同步社区规则索引、测速、启停与删除；默认增量补齐 8 个开源源。本地代理 `/hls-proxy` 与 `/media-proxy` 只允许公网 HTTP(S) 目标并校验每跳重定向，4 MiB 分块流式转发，CORS 仅允许 `https://player.local`。
+  - 放映室（WebView2 + 离线 `hls.min.js`）：顶部 HUD 与右侧选集 / 切换资源双 Tab；首条匹配直链即播，其他源后台补齐；切源保留进度并取消旧请求；8 秒首帧看门狗与 20 秒自动起播总预算；跳过 OP（+85s）、±10s 按钮、键盘 ±5s / Shift ±15s、长按 `→` 临时 2×、0.5×–2× 倍速、HLS 多清晰度、WebGL2 超分（CAS / 均衡 / 极致）、画面比例、Canvas 轨道防重叠弹幕（真实两步弹弹play 匹配，可调不透明度 / 字号 / 区域）、影院全屏（`F` / 双击 / `Esc`）、PNG 截图（`S`）。
+  - 规则源抽屉支持番剧网络代理分流与连接测试、订阅 MacCMS JSON API / Kazumi 规则、同步社区规则索引、测速、启停与删除；默认增量补齐 8 个开源源。本地代理 `/hls-proxy` 与 `/media-proxy` 只允许公网 HTTP(S) 目标并校验每跳重定向，4 MiB 分块流式转发，CORS 仅允许 `https://player.local`。
 - **全局入口**：`Ctrl+K` 画集实时下拉搜索（120ms 防抖）、`Ctrl+O` 收藏空间与图源抽屉、`F1` / `?` 快捷键速查、`Alt+←/→` 与鼠标侧键（`XButton1/2`）历史前进后退、`Home/End` 跳至当前滚动容器顶 / 底、`Esc` 逐层关闭。
 - **未落地入口**（不得在文档中当作现状）：设置中心、跨馆命令面板、系统托盘 / 单实例、首次运行引导、强调色预设等，详见 [V009-PRD.md](docs/V009-PRD.md)。
 

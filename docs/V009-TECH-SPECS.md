@@ -138,7 +138,7 @@ flowchart LR
 
 ## Spec D · 番剧安全代理、弹弹play、源站解析与放映室
 
-> 状态：D.1 安全代理 **已落地**；D.2 弹弹play 两步匹配与 Canvas 弹幕 **已落地**；D.3 当前为“全启用源并发解析后排序”（**非首源先播**）；D.4 放映室壳页与 WebView2 **已落地**；`libmpv` / OAuth2 **规划未落地**。
+> 状态：D.1 安全代理 **已落地**；D.2 弹弹play 两步匹配与 Canvas 弹幕 **已落地**；D.3 逐源竞速与首条匹配直链起播 **已落地**；D.4 放映室壳页与 WebView2 **已落地**；`libmpv` / OAuth2 **规划未落地**。
 > 关联需求：`REQ-ANI-01/02/03/07`；代码：[AnimeProxyServer.cs](../src/Features/Anime/AnimeProxyServer.cs) · [DandanPlayClient.cs](../src/Features/Anime/DandanPlayClient.cs) · [AnimeSourceEngine.cs](../src/Features/Anime/AnimeSourceEngine.cs) · [AnimePlayerView.xaml.cs](../src/Features/Anime/AnimePlayerView.xaml.cs) · [player.js](../src/Assets/Player/player.js) · [player.html](../src/Assets/Player/player.html)
 
 ### D.1 安全流式代理（已落地）
@@ -146,7 +146,7 @@ flowchart LR
 - 本地播放器源固定为 `PlayerOrigin = https://player.local`，仅拦截 `/hls-proxy?url=` 与 `/media-proxy?url=`，由 `AnimeProxyServer.HandleAsync` 经 `CoreWebView2.WebResourceRequested` 响应。
 - **目标校验（每次请求与每跳重定向）**：
   - `ValidatePublicHttpUriAsync` 仅接受 `http` / `https`，解析主机（域名经 DNS，防解析为空），拒绝回环（`127/8`、`::1`）、私网（`10/8`、`172.16/12`、`192.168/16`、`fc00::/7`）、链路本地（`169.254/16`、`fe80::/10`）等地址，返回 `403 Forbidden`；
-  - 关闭 `HttpClientHandler.AllowAutoRedirect`，最多手工跟随 `5` 跳并逐跳复检；协议不合法 / 私网目标直接拒绝，无法连接返回 `502`。
+  - 关闭 `SocketsHttpHandler.AllowAutoRedirect`，最多手工跟随 `5` 跳并逐跳复检；协议不合法 / 私网目标直接拒绝，无法连接返回 `502`。
 - **流式与 Range**：
   - `HttpCompletionOption.ResponseHeadersRead` 发起上游请求，响应体以流式（`ResponseOwningStream`）交给 WebView2，不用整文件字节数组；单块上限 `MaxChunkBytes = 4 MiB`；
   - `/media-proxy` 的 `Range` 请求被规范化为 `bytes=start-end` 且区间不超过 `4 MiB`，缺省 `Range` 时也按 `bytes=0-4194303` 请求；透传上游 `Content-Type`、`Content-Length`、`Content-Range` 与 `Accept-Ranges: bytes`，保留上游状态码（如 `206`）；
@@ -162,18 +162,19 @@ flowchart LR
 - 每条弹幕解析 `p` 字段 `time,mode,colorDecimal,...`：`mode` 1 滚动 / 4 底部固定 / 5 顶部固定；`colorDecimal` 按 `& 0xFFFFFF` 转 `#RRGGBB`；显式 `color` 字符串优先。
 - 渲染：`player.js` 使用全屏 `dmCanvas`，按 `dmFontSize` 与 `dmAreaPct` 动态计算轨道，固定弹幕上下各最多 6 轨；每条弹幕携带 `trackFreeAtMs`，仅选择已空闲轨道，滚动弹幕额外按文本宽度与速度计算安全间隔；`seeked` 时清空在屏条目并二分重置游标后重建当前时间窗队列。弹幕开关 / 字号 / 不透明度（`dmAlpha`）/ 区域可调，`Anime.DanmakuEnabled` 持久化。
 
-### D.3 源站解析、默认源与测速（已落地；流式竞速为规划）
+### D.3 源站解析、默认源与测速（已落地）
 
-- `AnimeSourceEngine.CreateDefaultOpenSources()` 返回 8 个预置开源规则源（`kazumi-giri`、`kazumi-cyfz`、`maccms-modu`、`maccms-ffzy`、`maccms-hongniu`、`maccms-jinying`、`maccms-taopian`、`maccms-1080zy`）。`AnimeShelfView.Initialize` 在 `DefaultSourcesVersion < 2` 且未覆盖测试 API 基址时增量补齐，并将旧失效默认源停用，写回 `Anime.Sources` / `DefaultSourcesVersion`。
-- 订阅：`AnimeSourceEngine.SubscribeFromUrlAsync` 支持粘贴 MacCMS JSON API、单条 Kazumi 规则 JSON，或 Predidit/KazumiRules 的 `index.json` 索引（批量拉取有效规则）；`AnimeSourceEngine.PingAllAsync` 并发探活并回写 `LatencyMs`。
-- 解析：MacCMS 按 `?ac=detail&wd={keyword}` 搜索并解析播放地址；Kazumi 按规则 JSON 中的 `searchApiConfig` / `chapterApiConfig`（API v9/v10 模式）解析搜索、详情与播放线路；`AnimeSourceEngine.ResolveEpisodeLinesAsync` 对全部启用源调用 `Task.WhenAll` 并发解析，汇总后按线路类型桶（MP4 直链优先，其次 M3U8，再网页内嵌）与延迟升序返回。
-- **未落地**：`Channel` / `IAsyncEnumerable` 首源可用即起播、单源 6s / 整批 12s 竞速上限、指数退避 `429 Retry-After` 等属于 PRD 规划；当前由播放器侧的 12 秒加载看门狗与失败自动换源兜底。
+- `AnimeSourceEngine.CreateDefaultOpenSources()` 返回 8 个预置开源规则源（`kazumi-giri`、`kazumi-cyfz`、`maccms-modu`、`maccms-ffzy`、`maccms-hongniu`、`maccms-jinying`、`maccms-taopian`、`maccms-1080zy`）。`AnimeShelfView.Initialize` 在 `DefaultSourcesVersion < 2` 且未覆盖测试 API 基址时增量补齐。V3 迁移另对旧存档去重、停用已知失效默认源，不补回 V2 用户删除的源，写回 `Anime.Sources` / `DefaultSourcesVersion`。
+- 订阅：`AnimeSourceEngine.SubscribeFromUrlAsync` 支持粘贴 MacCMS JSON API、单条 Kazumi 规则 JSON，或 Predidit/KazumiRules 的 `index.json` 索引（批量拉取有效规则）；`AnimeSourceEngine.PingAllAsync` 复测该源命中过的集数或目录样本，未收录不记失败。只有旧版 `searchURL` 的规则可订阅，但不把搜索页当作具体集数。
+- 解析：MacCMS 按 `?ac=detail&wd={keyword}` 搜索并解析播放地址；Kazumi 按规则 JSON 中的 `searchApiConfig` / `chapterApiConfig`（API v9/v10 模式）解析搜索、详情与播放线路；`ResolveEpisodeLinesStreamAsync` 通过 Channel 按完成顺序交付，单源全流程 6 秒，整批含排队 12 秒。匹配完整标题与目标集数，首条合格直链随壳页就绪派发，网页最后兜底；源站失败暂时降级，用户取消不记失败。
+- `AnimePlayerView.Session.cs` 分离播放会话与线路代次，切源取消旧代理请求及已交付的流；等候首帧每次至多 8 秒，自动切换最多 3 次，首次加载起共 20 秒。仅实际起播的原生线路可在内存中复用 3 分钟。
+- `AnimeJsonCache` 读取过期快照时后台合并刷新；连接 3 秒，日历及分集总预算 8 秒。检索分页共用 15 秒预算，首轮 20 条请求超过 6 秒后分两段各取至多 10 条，合并后再替换缓存。缺失标题或编号的记录跳过，按原始行数推进偏移。后台刷新失败不阻断翻页，重试只更新受影响的页。短时 429/503 按 `Retry-After` 等待后重试一次，要求等待超过 5 秒则不自动重试。`Anime.Network` 在规则源抽屉切换系统、直连、HTTP 或 SOCKS5；显式代理默认用于目录、图片、弹幕和规则下载，源站与媒体分别选择。网页 iframe 不走该连接池。
 
 ### D.4 WebView2 放映室、消息桥与生命周期（已落地）
 
 - `AnimePlayerView` 首次打开放映室时创建 `CoreWebView2Environment`（`webview2-data/` 位于数据根目录），加载 `https://player.local/player.html`；顶部 HUD 与右侧选集 / 切换资源面板位于 WPF 层，不依赖 WebView2 DOM。
-- 播放器消息（JS ↔ C# 以 JSON `postMessage`）：JS 上报 `ready`、`loading`、`playing`、`meta`、`progress`、`ended`、`error`、`snapshot` / `snapshotFailed`，以及用户操作事件 `toggleFullscreen`、`exitFullscreen`、`nextEpisode`、`switchLine`、`speedChanged`、`upscaleChanged`、`aspectChanged`、`danmakuChanged`；C# 下发 `load`（`loadId` / `url` / `isWebPage` / `resumeAt` / `speed` / `danmaku` / `upscale` / `aspect`）、`stop`、`pause`、`toggle`、`seek`、`skip`、`lines`、`danmaku`、`danmakuToggle`、`speed`、`upscale`、`aspect`、`snapshot`、`toast` 等命令，各字段见 `player.js` 消息处理。
-- `player.js` 对 MP4 直链走本地 `/media-proxy` + 原生 `<video>`；HLS 经 `hls.js`（离线 `hls.min.js`）加载，清晰度菜单由 `hls.levels` 动态生成并用 `createElement` 渲染；WebGL2 超分档位 `off / cas / anime_balanced / anime_ultra`，画布尺寸限制在舞台像素与 `devicePixelRatio` 计算范围内（最高 3840 宽）；画面比例 `contain / cover / 16:9 / 4:3`；长按 `→` 320ms 触发临时 2× 快进并在松开后恢复 `userSpeed`。
+- 播放器消息（JS ↔ C# 以 JSON `postMessage`）：JS 上报 `ready`、`loading`、`playing`、`webReady`（仅网页载入）、`meta`、`progress`、`ended`、`error`、`snapshot` / `snapshotFailed`，以及用户操作事件 `toggleFullscreen`、`exitFullscreen`、`nextEpisode`、`switchLine`、`speedChanged`、`upscaleChanged`、`aspectChanged`、`danmakuChanged`；C# 下发 `load`（`loadId` / `forceMediaProxy` / `url` / `isWebPage` / `resumeAt` / `speed` / `danmaku` / `upscale` / `aspect`）、`stop`、`pause`、`toggle`、`seek`、`skip`、`lines`、`danmaku`、`danmakuToggle`、`speed`、`upscale`、`aspect`、`snapshot`、`toast` 等命令，各字段见 `player.js` 消息处理。
+- `player.js` 对 MP4 优先使用原生 `<video>`，失败时回退 `/media-proxy`，指定媒体代理或强制直连时直接经宿主转发；HLS 经 `hls.js`（离线 `hls.min.js`）加载，清晰度菜单由 `hls.levels` 动态生成并用 `createElement` 渲染；WebGL2 超分档位 `off / cas / anime_balanced / anime_ultra`，画布尺寸限制在舞台像素与 `devicePixelRatio` 计算范围内（最高 3840 宽）；画面比例 `contain / cover / 16:9 / 4:3`；长按 `→` 320ms 触发临时 2× 快进并在松开后恢复 `userSpeed`。
 - 页面快捷键：`Space` 播停、`←/→` 后退 / 前进 5s、`Shift+←/→` 15s、`↑/↓` 音量、长按 `→` 2×、`S` 截图、`F` 切换影院全屏、`D` 弹幕开关、`N` 下一集、`Esc` 退出全屏。
 - 生命周期：打开源站抽屉或主窗收藏抽屉时 `SetOverlaySuspended(true)` 隐藏 WebView2 宿主并显示提示，保留播放实例；`PauseAndSaveForRouteSwitch` 在切离番剧路由时暂停并保存断点；`AnimeShelfView` 的 `idleReclaimTimer`（5 分钟）触发 `ReclaimWebViewIfIdle` 释放进程。
 - 偏好与截图：`Anime` 节点保存规则源、追番、`WatchHistory`、弹幕 / 倍速 / 超分 / 画面比例 / 跳过 OP / 播放源偏好与弹幕 API 配置；截图 `SaveSnapshotFromMessage` 将 PNG 写入 `GetAnimeSnapshotsDirectory()`（隔离模式在 `PRISMSHELF_DATA\anime-snapshots`，日常在 `图片\映集截图`）。
