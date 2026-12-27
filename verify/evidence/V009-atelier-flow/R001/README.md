@@ -2,14 +2,16 @@
 
 返回[V009 设计归档](../../../../design/versions/V009-atelier-flow/README.md)
 
+> 本证据于 2026-12-27 晚间按当前实现重新构建 `dist\atelier\映集.exe` 并重跑四馆验收，设计归档 14 页主图（`r01`）与 `manifest.tsv` 同步重拍 / 重算。
+
 ## 验证范围与产物哈希
 
-- 发布路径：`dist\atelier\映集.exe`（`17,635,819` 字节）
-- `EXE_SHA256`：`83969E1DAE64830DFA132E779976FBB1ABCFA79E67CBBA105EFF9E00C0C951BB`
-- 画集回归：`verify\verify-atelier.ps1 -Dataset "F:\DSH\workspace\datasets"`（退出码 `0`，`HERO_COMPACT_BOUNDS=PASS (cuts=5)`，`ATELIER_RUN=verify/runs/atelier-0f8502fe`）
-- 文库与压测回归：`verify\verify-atelier.ps1 -NovelOnly -NovelStress`（退出码 `0`，`NOVELS=PASS`，`NOVEL_FIRST_VISIBLE_MS=265`、`NOVEL_FIRST_REALIZED=14`、`NOVEL_VIRTUAL_RESTORE=PASS`、`NOVEL_ILLUSTRATION=PASS`，`ATELIER_RUN=verify/runs/atelier-e8ffb113`）
-- 原声回归：`verify\verify-atelier.ps1 -BgmOnly`（退出码 `0`，`BGM=PASS`，`ATELIER_RUN=verify/runs/atelier-eaed8c90`）
-- 番剧回归：`verify\verify-atelier.ps1 -AnimeOnly`（退出码 `0`，`ANIME=PASS`，`ATELIER_RUN=verify/runs/atelier-ee0ee788`）
+- 发布路径：`dist\atelier\映集.exe`（`46,812,470` 字节）
+- `EXE_SHA256`：`86120F806779A82A8E8F8A7079852412434E36E64A963A2B1E1978AC525519BE`
+- 画集回归：`verify\verify-atelier.ps1 -Dataset "F:\DSH\workspace\datasets"`（退出码 `0`，`HERO_COMPACT_BOUNDS=PASS (cuts=5)`，`ATELIER_RUN=verify/runs/atelier-aa6848a7`）
+- 文库与压测回归：`verify\verify-atelier.ps1 -NovelOnly -NovelStress`（退出码 `0`，`NOVELS=PASS`，`NOVEL_FIRST_VISIBLE_MS=284`、`NOVEL_FIRST_REALIZED=14`、`NOVEL_VIRTUAL_RESTORE=PASS`、`NOVEL_ILLUSTRATION=PASS`，`ATELIER_RUN=verify/runs/atelier-54e4bd7a`）
+- 原声回归：`verify\verify-atelier.ps1 -BgmOnly`（退出码 `0`，`BGM=PASS`，`ATELIER_RUN=verify/runs/atelier-5f8027ce`）
+- 番剧回归：`verify\verify-atelier.ps1 -AnimeOnly`（退出码 `0`，`ANIME_WEAK_NETWORK=PASS OPEN_MS=1051 FAST_LINE_MS=1652`、`ANIME_CATALOG_RECOVERY=PASS`、`ANIME=PASS`，`ATELIER_RUN=verify/runs/atelier-c759321c`）
 
 ## 分页实机截图
 
