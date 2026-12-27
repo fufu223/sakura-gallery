@@ -17,11 +17,15 @@ public partial class AtelierWindow
             }
             UpdateAnimeDrawerStatus();
         };
-        AnimeView.FollowCountChanged += (_, count) =>
+        AnimeView.FollowCountChangedWithAnim += (_, payload) =>
         {
             if (AnimeFollowCountText is not null)
             {
-                AnimeFollowCountText.Text = count.ToString();
+                AnimeFollowCountText.Text = payload.Count.ToString();
+                if (payload.Animate && AnimeFollowCountText.Parent is FrameworkElement pill)
+                {
+                    PrismShelf.Atelier.Motion.FufuMotion.PopBadge(pill);
+                }
             }
         };
         AnimeView.PlayerModeChanged += (_, inPlayer) =>
@@ -36,6 +40,27 @@ public partial class AtelierWindow
                 AnimePlayerContextText.Text = context;
             }
         };
+        AnimeView.RouteChanged += (_, route) =>
+        {
+            AnimeHomeTab.Tag = route == AnimeRoute.Home ? "active" : null;
+            AnimeCatalogTab.Tag = route == AnimeRoute.Catalog ? "active" : null;
+            AnimeScheduleTab.Tag = route == AnimeRoute.Schedule ? "active" : null;
+            AnimeFollowTab.Tag = route == AnimeRoute.Follow ? "active" : null;
+        };
+        AnimeView.SearchCleared += (_, _) =>
+        {
+            if (AnimeSearchBox is not null && AnimeSearchBox.Text.Length > 0)
+            {
+                AnimeSearchBox.Text = "";
+            }
+        };
+        AnimeView.PlayerFollowStateChanged += (_, followed) =>
+        {
+            if (AnimePlayerFollowBtn is null) return;
+            AnimePlayerFollowBtn.Content = followed ? "已追番" : "追番";
+            AnimePlayerFollowBtn.Tag = followed ? "active" : null;
+        };
+        AnimeView.CinemaFullscreenChanged += (_, fullscreen) => ApplyAnimeCinemaChrome(fullscreen);
         // 跨馆音频协同：番剧开播时自动静默暂停后台原声，避免双声道打架。
         AnimeView.PlaybackStarted += (_, _) =>
         {
@@ -65,6 +90,7 @@ public partial class AtelierWindow
     }
 
     private void AnimeBackClick(object sender, RoutedEventArgs e) => AnimeView.ExitPlayer();
+    private void AnimePlayerFollowClick(object sender, RoutedEventArgs e) => AnimeView.ToggleCurrentPlayerFollow(sender as FrameworkElement);
     private void AnimeSourcePillClick(object sender, RoutedEventArgs e) => AnimeView.OpenSourcesDrawer();
     private void AnimeSearchChanged(object sender, TextChangedEventArgs e) => AnimeView.ApplySearch(AnimeSearchBox.Text);
 
@@ -123,5 +149,13 @@ public partial class AtelierWindow
         DrawerAnimeStatus.Text = count > 0
             ? $"已启用 {count} 个开源规则源（MacCMS / Kazumi）"
             : "Bangumi 目录已就绪 · 尚未订阅在线规则源";
+    }
+
+    private void ApplyAnimeCinemaChrome(bool fullscreen)
+    {
+        RailColumn.Width = fullscreen ? new GridLength(0) : new GridLength(82);
+        MainRail.Visibility = fullscreen ? Visibility.Collapsed : Visibility.Visible;
+        HeaderRow.Height = fullscreen ? new GridLength(0) : new GridLength(54);
+        TopHeaderBar.Visibility = fullscreen ? Visibility.Collapsed : Visibility.Visible;
     }
 }

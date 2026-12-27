@@ -71,14 +71,18 @@ public partial class BgmShelfView : UserControl
     private bool showBilingual = true;
     private bool isLoadedOnce;
     private bool isScanning;
-    private bool isSpinning;
+    private bool isHeroSpinning;
+    private bool isLyricsSpinning;
+    private bool? lastSlidePlayingState;
     private bool isLyricsSheetClosing;
     private bool syncSliderGuard;
 
     public BgmShelfView()
     {
         InitializeComponent();
+        Timeline.SetDesiredFrameRate(spinAnimation, 30);
         InitIcons();
+        IsVisibleChanged += (_, _) => UpdateDiscAnimations();
         controller.StateChanged += (_, _) => OnPlaybackStateChanged();
         controller.StatusMessage += (_, message) => ShowStatus(message);
         statusTimer.Tick += (_, _) =>
@@ -237,6 +241,7 @@ public partial class BgmShelfView : UserControl
         }
 
         UpdateLyricsDiscSlide(controller.IsPlaying);
+        UpdateDiscAnimations();
     }
 
     /// <summary>向下收起沉浸歌词页。</summary>
@@ -259,6 +264,7 @@ public partial class BgmShelfView : UserControl
             BgmLyricsSheet.BeginAnimation(OpacityProperty, null);
             LyricsSheetTransform.Y = 0;
             BgmLyricsSheet.Opacity = 0;
+            UpdateDiscAnimations();
         };
         LyricsSheetTransform.BeginAnimation(TranslateTransform.YProperty, slide);
         BgmLyricsSheet.BeginAnimation(OpacityProperty, fade);
@@ -390,7 +396,7 @@ public partial class BgmShelfView : UserControl
 
         if (empty)
         {
-            SetDiscSpinning(false);
+            UpdateDiscAnimations();
             return;
         }
 
@@ -457,7 +463,7 @@ public partial class BgmShelfView : UserControl
         bool isHeroPlaying = controller.IsPlaying && controller.CurrentTrack?.AlbumId == album.Id;
         HeroPlayIcon.Data = isHeroPlaying ? AtelierIcons.Pause : AtelierIcons.Play;
         HeroPlayLabel.Text = isHeroPlaying ? "暂停试听" : "立即播放";
-        SetDiscSpinning(isHeroPlaying || (controller.IsPlaying && BgmLyricsSheet.Visibility == Visibility.Visible));
+        UpdateDiscAnimations();
     }
 
     private void RenderMoodStrips()
@@ -892,7 +898,7 @@ public partial class BgmShelfView : UserControl
             bool isHeroPlaying = controller.IsPlaying && cur.AlbumId == selectedAlbumId;
             HeroPlayIcon.Data = isHeroPlaying ? AtelierIcons.Pause : AtelierIcons.Play;
             HeroPlayLabel.Text = isHeroPlaying ? "暂停试听" : "立即播放";
-            SetDiscSpinning(isHeroPlaying || (controller.IsPlaying && BgmLyricsSheet.Visibility == Visibility.Visible));
+            UpdateDiscAnimations();
             UpdateLyricsDiscSlide(controller.IsPlaying);
 
             if (BgmLyricsSheet.Visibility == Visibility.Visible)
@@ -915,29 +921,48 @@ public partial class BgmShelfView : UserControl
         PlaybackChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void SetDiscSpinning(bool spin)
+    private void UpdateDiscAnimations()
     {
-        if (spin == isSpinning) return;
-        isSpinning = spin;
-        if (spin)
-        {
-            HeroDiscRotate.BeginAnimation(RotateTransform.AngleProperty, spinAnimation);
-            LyricsDiscRotate.BeginAnimation(RotateTransform.AngleProperty, spinAnimation);
-        }
-        else
-        {
-            double heroAngle = HeroDiscRotate.Angle;
-            HeroDiscRotate.BeginAnimation(RotateTransform.AngleProperty, null);
-            HeroDiscRotate.Angle = heroAngle;
+        bool viewVisible = IsVisible && collection.Albums.Count > 0;
+        bool lyricsOpen = BgmLyricsSheet.Visibility == Visibility.Visible;
+        bool spinHero = viewVisible && !lyricsOpen && controller.IsPlaying && controller.CurrentTrack?.AlbumId == selectedAlbumId;
+        bool spinLyrics = viewVisible && lyricsOpen && controller.IsPlaying;
 
-            double lyrAngle = LyricsDiscRotate.Angle;
-            LyricsDiscRotate.BeginAnimation(RotateTransform.AngleProperty, null);
-            LyricsDiscRotate.Angle = lyrAngle;
+        if (spinHero != isHeroSpinning)
+        {
+            isHeroSpinning = spinHero;
+            if (spinHero)
+            {
+                HeroDiscRotate.BeginAnimation(RotateTransform.AngleProperty, spinAnimation);
+            }
+            else
+            {
+                double heroAngle = HeroDiscRotate.Angle;
+                HeroDiscRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+                HeroDiscRotate.Angle = heroAngle;
+            }
+        }
+
+        if (spinLyrics != isLyricsSpinning)
+        {
+            isLyricsSpinning = spinLyrics;
+            if (spinLyrics)
+            {
+                LyricsDiscRotate.BeginAnimation(RotateTransform.AngleProperty, spinAnimation);
+            }
+            else
+            {
+                double lyrAngle = LyricsDiscRotate.Angle;
+                LyricsDiscRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+                LyricsDiscRotate.Angle = lyrAngle;
+            }
         }
     }
 
     private void UpdateLyricsDiscSlide(bool playing)
     {
+        if (lastSlidePlayingState == playing) return;
+        lastSlidePlayingState = playing;
         var anim = new DoubleAnimation(playing ? 92 : 42, TimeSpan.FromMilliseconds(380))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },

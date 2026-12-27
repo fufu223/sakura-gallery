@@ -30,7 +30,7 @@ internal static class AnimeSourceEngine
         Http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36");
     }
 
-    /// <summary>预置来自 Predidit/KazumiRules 且实测可用的 3 个开源规则源，避免首次打开无源可看。</summary>
+    /// <summary>预置 8 个实测可用的开源规则源（覆盖 MP4 直链与 1080P HLS），避免首次打开无源或单一源站缺集。</summary>
     public static List<AnimeRuleSource> CreateDefaultOpenSources() =>
     [
         new AnimeRuleSource
@@ -117,10 +117,50 @@ internal static class AnimeSourceEngine
         },
         new AnimeRuleSource
         {
-            Id = "maccms-hhzy",
-            Name = "豪华资源（MacCMS）",
+            Id = "maccms-modu",
+            Name = "魔都动漫（高码率 1080P）",
             Kind = AnimeRuleKind.MacCms,
-            ApiUrl = "https://hhzyapi.com/api.php/provide/vod/",
+            ApiUrl = "https://www.mdzyapi.com/api.php/provide/vod/",
+            Enabled = true,
+        },
+        new AnimeRuleSource
+        {
+            Id = "maccms-ffzy",
+            Name = "非凡资源（1080P HLS）",
+            Kind = AnimeRuleKind.MacCms,
+            ApiUrl = "https://cj.ffzyapi.com/api.php/provide/vod/",
+            Enabled = true,
+        },
+        new AnimeRuleSource
+        {
+            Id = "maccms-hongniu",
+            Name = "红牛资源（HLS）",
+            Kind = AnimeRuleKind.MacCms,
+            ApiUrl = "https://www.hongniuzy2.com/api.php/provide/vod/",
+            Enabled = true,
+        },
+        new AnimeRuleSource
+        {
+            Id = "maccms-jinying",
+            Name = "金鹰资源（HLS）",
+            Kind = AnimeRuleKind.MacCms,
+            ApiUrl = "https://jyzyapi.com/provide/vod/",
+            Enabled = true,
+        },
+        new AnimeRuleSource
+        {
+            Id = "maccms-taopian",
+            Name = "淘片资源（HLS）",
+            Kind = AnimeRuleKind.MacCms,
+            ApiUrl = "https://taopianapi.com/cjapi/mc/vod/json/m3u8.html",
+            Enabled = true,
+        },
+        new AnimeRuleSource
+        {
+            Id = "maccms-1080zy",
+            Name = "优质资源（1080P HLS）",
+            Kind = AnimeRuleKind.MacCms,
+            ApiUrl = "https://api.1080zyku.com/inc/apijson.php",
             Enabled = true,
         },
     ];
@@ -203,10 +243,18 @@ internal static class AnimeSourceEngine
         var results = await Task.WhenAll(tasks).ConfigureAwait(false);
         return results
             .SelectMany(r => r)
-            .OrderBy(l => l.IsWebPage ? 1 : 0)
-            .ThenBy(l => l.StreamUrl.Contains("ossvod.manzhanw.top", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
-            .ThenBy(l => l.LatencyMs)
+            .OrderBy(l => SourcePriorityBucket(l))
+            .ThenBy(l => l.LatencyMs >= 0 ? l.LatencyMs : int.MaxValue)
             .ToList();
+    }
+
+    private static int SourcePriorityBucket(AnimeStreamLine line)
+    {
+        if (line.IsWebPage) return 3;
+        if (line.StreamUrl.Contains("play.hhuus.com", StringComparison.OrdinalIgnoreCase)) return 2;
+        if (line.StreamUrl.Contains(".mp4", StringComparison.OrdinalIgnoreCase)) return 0;
+        if (line.StreamUrl.Contains(".m3u8", StringComparison.OrdinalIgnoreCase)) return 1;
+        return 3;
     }
 
     /// <summary>并发测速所有已启用源站，返回更新后的延迟（ms）。</summary>
@@ -219,7 +267,7 @@ internal static class AnimeSourceEngine
                 : ExtractKazumiProbeUrl(source.RuleJson, source.ApiUrl);
             if (string.IsNullOrWhiteSpace(probe))
             {
-                source.LatencyMs = 999;
+                source.LatencyMs = -1;
                 return;
             }
             var sw = Stopwatch.StartNew();
@@ -228,11 +276,11 @@ internal static class AnimeSourceEngine
                 using var req = new HttpRequestMessage(HttpMethod.Get, probe);
                 using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
                 sw.Stop();
-                source.LatencyMs = resp.IsSuccessStatusCode ? (int)Math.Max(1, sw.ElapsedMilliseconds) : 999;
+                source.LatencyMs = resp.IsSuccessStatusCode ? (int)Math.Max(1, sw.ElapsedMilliseconds) : -1;
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
             {
-                source.LatencyMs = 999;
+                source.LatencyMs = -1;
             }
         });
         await Task.WhenAll(tasks).ConfigureAwait(false);
@@ -325,7 +373,7 @@ internal static class AnimeSourceEngine
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
         {
-            source.LatencyMs = 999;
+            source.LatencyMs = -1;
             return [];
         }
     }

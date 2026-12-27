@@ -10,6 +10,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using PrismShelf.Atelier.Motion;
 using PrismShelf.Features.Novels;
 
 namespace PrismShelf.Atelier;
@@ -56,6 +57,9 @@ public partial class AtelierWindow : Window
     private int exploreLimit = PageStep;
     private int shuffleSeed;
     private bool isHeaderScrolled;
+
+    /// <summary>供全站按钮与追番/收藏交互发射无阻塞 Fufu 粒子。</summary>
+    internal FufuParticleLayer ParticleLayer => FxLayer;
 
     private AtelierCollection fullCollection = AtelierCollection.Empty;
     private CancellationTokenSource? novelScan;
@@ -913,8 +917,13 @@ public partial class AtelierWindow : Window
     private void OnPieceFavorite(object? sender, AtelierEventArgs e)
     {
         if (e.Piece is not { } piece) return;
-        store.ToggleFavorite(piece.FilePath);
+        bool nowFavorite = store.ToggleFavorite(piece.FilePath);
         OnFavoritesMutated();
+        if (e.OriginalSource is FrameworkElement src)
+        {
+            FufuMotion.EmitAt(src, nowFavorite ? FufuBurstKind.Like : FufuBurstKind.Unfollow);
+        }
+        FufuMotion.PopBadge(FavCountText);
     }
 
     private void OnFavoritesMutated()
@@ -1742,6 +1751,7 @@ public partial class AtelierWindow : Window
     {
         CloseSearchDropdown();
         UpdateDrawerControls();
+        AnimeView?.SetExternalOverlayOpen(true);
         DrawerOverlay.BeginAnimation(OpacityProperty, null);
         DrawerOverlay.IsHitTestVisible = true;
         DrawerOverlay.Visibility = Visibility.Visible;
@@ -1755,7 +1765,11 @@ public partial class AtelierWindow : Window
         var anim = new DoubleAnimation(DrawerOverlay.Opacity, 0, TimeSpan.FromMilliseconds(160));
         anim.Completed += (_, _) =>
         {
-            if (!DrawerOverlay.IsHitTestVisible) DrawerOverlay.Visibility = Visibility.Collapsed;
+            if (!DrawerOverlay.IsHitTestVisible)
+            {
+                DrawerOverlay.Visibility = Visibility.Collapsed;
+                AnimeView?.SetExternalOverlayOpen(false);
+            }
         };
         DrawerOverlay.BeginAnimation(OpacityProperty, anim);
     }
@@ -1820,6 +1834,11 @@ public partial class AtelierWindow : Window
             }
             e.Handled = true;
         }
+        else if (e.Key == Key.Escape && DrawerOverlay.Visibility == Visibility.Visible)
+        {
+            CloseDrawer();
+            e.Handled = true;
+        }
         else if (e.Key == Key.Escape && currentRoute == GalleryRoute.Anime && AnimeView.HandleEscape())
         {
             e.Handled = true;
@@ -1838,14 +1857,16 @@ public partial class AtelierWindow : Window
             CloseSearchDropdown();
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && DrawerOverlay.Visibility == Visibility.Visible)
-        {
-            CloseDrawer();
-            e.Handled = true;
-        }
         else if (e.Key == Key.O && Keyboard.Modifiers == ModifierKeys.Control)
         {
-            OpenDrawer();
+            if (currentRoute == GalleryRoute.Anime)
+            {
+                AnimeView.OpenSourcesDrawer();
+            }
+            else
+            {
+                OpenDrawer();
+            }
             e.Handled = true;
         }
         else if (Lightbox.IsOpen)

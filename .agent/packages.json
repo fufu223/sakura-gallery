@@ -26,6 +26,7 @@
     {"id":"RES-002", "name":"字体与许可", "paths":["src/Assets/Fonts/"]},
     {"id":"RES-003", "name":"文库默认壁纸素材", "paths":["src/Assets/Frames/"]},
     {"id":"RES-005", "name":"在线播放器离线 HLS 脚本与许可", "paths":["src/Assets/Player/"]},
+    {"id":"RES-006", "name":"初音未来 Fufu 矢量动效 Lottie 资源", "paths":["src/Assets/Motion/"]},
     {"id":"REL-001", "name":"Windows x64 发布包、构建与启动入口", "paths":["scripts/gallery.ps1"], "outputs":["dist/atelier/映集.exe"]}
   ]
 }

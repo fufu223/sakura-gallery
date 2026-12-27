@@ -204,22 +204,50 @@ internal sealed class AtelierStore
         AnimeSettings.FollowedSubjects.ContainsKey(subjectId);
 
     /// <summary>切换番剧追番状态并返回切换后结果。</summary>
-    internal bool ToggleAnimeFollow(AnimeSubject subject)
+    internal bool ToggleAnimeFollow(AnimeSubject subject) => ToggleAnimeFollow(subject, out _);
+
+    /// <summary>切换番剧追番状态；取消追番时输出原摘要以便提供撤销操作。</summary>
+    internal bool ToggleAnimeFollow(AnimeSubject subject, out AnimeSubjectSummary? removedSummary)
     {
         var prefs = AnimeSettings;
         bool nowFollowed;
-        if (prefs.FollowedSubjects.ContainsKey(subject.Id))
+        if (prefs.FollowedSubjects.TryGetValue(subject.Id, out var existing))
         {
+            removedSummary = existing;
             prefs.FollowedSubjects.Remove(subject.Id);
             nowFollowed = false;
         }
         else
         {
+            removedSummary = null;
             prefs.FollowedSubjects[subject.Id] = AnimeSubjectSummary.FromSubject(subject);
             nowFollowed = true;
         }
         TrySave();
         return nowFollowed;
+    }
+
+    /// <summary>恢复此前被取消追番的作品摘要（保留原状态与时间）。</summary>
+    internal void RestoreAnimeFollow(AnimeSubjectSummary summary)
+    {
+        if (string.IsNullOrWhiteSpace(summary.Id)) return;
+        var prefs = AnimeSettings;
+        summary.FollowStatus = AnimeSubjectSummary.NormalizeFollowStatus(summary.FollowStatus);
+        prefs.FollowedSubjects[summary.Id] = summary;
+        TrySave();
+    }
+
+    /// <summary>更新已追番作品的观看状态（watching / wish / done）。</summary>
+    internal string SetAnimeFollowStatus(string subjectId, string status)
+    {
+        string normalized = AnimeSubjectSummary.NormalizeFollowStatus(status);
+        var prefs = AnimeSettings;
+        if (prefs.FollowedSubjects.TryGetValue(subjectId, out var existing))
+        {
+            existing.FollowStatus = normalized;
+            TrySave();
+        }
+        return normalized;
     }
 
     /// <summary>获取番剧上次在线观看断点。</summary>
@@ -245,6 +273,16 @@ internal sealed class AtelierStore
 
     /// <summary>WebView2 运行时数据目录，随 <c>PRISMSHELF_DATA</c> 隔离。</summary>
     internal string GetWebView2DataDirectory() => Path.Combine(Path.GetDirectoryName(path)!, "webview2-data");
+
+    /// <summary>番剧高清截图输出目录：隔离模式下写入 <c>PRISMSHELF_DATA\anime-snapshots</c>，日常写入系统图片目录。</summary>
+    internal string GetAnimeSnapshotsDirectory()
+    {
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PRISMSHELF_DATA")))
+        {
+            return Path.Combine(Path.GetDirectoryName(path)!, "anime-snapshots");
+        }
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "映集截图");
+    }
 
     public IReadOnlyList<string> FavoritePaths => data.Favorites;
 

@@ -127,6 +127,7 @@ public partial class AtelierWindow
     {
         if (BgmCompanionPill is null) return;
         bool shouldShow = currentRoute != GalleryRoute.Audio
+            && currentRoute != GalleryRoute.Anime
             && !bgmCompanionDismissed
             && BgmView.HasActivePlayback
             && BgmView.CurrentTrack is not null;

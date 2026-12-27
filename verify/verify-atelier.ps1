@@ -55,6 +55,7 @@ namespace AtelierVerify {
         public struct Rect { public int Left, Top, Right, Bottom; }
         [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+        [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hwnd, int x, int y, int width, int height, bool repaint);
         [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     }
 }
@@ -696,11 +697,51 @@ function Test-AnimeHall {
             Start-Sleep -Milliseconds 1200
             $captured.Add((Save-Shot $hwnd '20-anime-player.png'))
 
-            # 验证返回与追番持久化
+            # 放映室内打开规则源抽屉验证可见与关闭后恢复
+            Invoke-Id $proc $win 'AtelierAnimeSourcePill'
+            $null = Wait-For $proc { Find-Id $win 'AtelierAnimeRuleInput' } '放映室内规则源抽屉可见'
+            Start-Sleep -Milliseconds 400
+            $captured.Add((Save-Shot $hwnd '21-anime-player-drawer.png'))
+            Invoke-Id $proc $win 'AtelierAnimeDrawerClose'
+            Start-Sleep -Milliseconds 400
+
+            # 验证放映室顶栏追番按钮切换（先取消再重新追番）
+            $playerFollow = Wait-For $proc { Find-Id $win 'AtelierAnimePlayerFollow' } '放映室追番按钮'
+            $playerFollow.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            Start-Sleep -Milliseconds 250
+            $playerFollow.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            Start-Sleep -Milliseconds 250
+
+            # 星夜暗色模式切换「选集」与「切换资源」双 Tab，并验证 980x680 窄窗
+            Invoke-Id $proc $win 'AtelierThemeToggle'
+            Start-Sleep -Milliseconds 400
+            Invoke-Id $proc $win 'AtelierAnimeTabEpisodes'
+            Start-Sleep -Milliseconds 350
+            $captured.Add((Save-Shot $hwnd '22-anime-player-episodes-dark.png'))
+            Invoke-Id $proc $win 'AtelierAnimeTabSources'
+            Start-Sleep -Milliseconds 250
+            [void][AtelierVerify.Native]::MoveWindow($hwnd, 80, 60, 980, 680, $true)
+            Start-Sleep -Milliseconds 500
+            $captured.Add((Save-Shot $hwnd '23-anime-player-narrow.png'))
+            Invoke-Id $proc $win 'AtelierThemeToggle'
+            Start-Sleep -Milliseconds 250
+
+            # 验证返回、追番页状态筛选、取消追番与撤销恢复
             Invoke-Id $proc $win 'AtelierAnimeBack'
             Start-Sleep -Milliseconds 400
             Invoke-Id $proc $win 'AtelierAnimeFollow'
             $null = Wait-For $proc { Find-Id $win 'AtelierAnimePosterCard' } '追番列表持久化'
+            $captured.Add((Save-Shot $hwnd '24-anime-follow-page.png'))
+
+            # 点击状态胶囊切换为「想看」，然后点击左上角心形取消追番，再点击「撤销」恢复
+            Invoke-Id $proc $win 'AtelierAnimeFollowStatusChip'
+            Start-Sleep -Milliseconds 250
+            Invoke-Id $proc $win 'AtelierAnimeCardFollow'
+            $undoBtn = Wait-For $proc { Find-Id $win 'AtelierAnimeUndoUnfollow' } '取消追番后显示撤销按钮'
+            Start-Sleep -Milliseconds 200
+            $captured.Add((Save-Shot $hwnd '25-anime-follow-undo.png'))
+            $undoBtn.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $null = Wait-For $proc { Find-Id $win 'AtelierAnimePosterCard' } '撤销后恢复追番卡片'
         } finally { Stop-Atelier $proc }
 
         $savedJson = Get-Content -LiteralPath $settings -Raw -Encoding UTF8 | ConvertFrom-Json

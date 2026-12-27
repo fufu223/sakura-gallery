@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:PrismShelf.Features.Anime"
+             xmlns:motion="clr-namespace:PrismShelf.Atelier.Motion"
              AutomationProperties.AutomationId="AtelierAnimeView"
              FocusVisualStyle="{x:Null}">
   <UserControl.Resources>
@@ -10,64 +11,261 @@
         <ResourceDictionary Source="pack://application:,,,/Features/Atelier/AtelierStyles.xaml"/>
       </ResourceDictionary.MergedDictionaries>
 
-      <!-- V009 雅集极简 2:3 海报卡（柔润圆角，1px Hairline，零硬边阴影） -->
+      <!-- B 站风轻量筛选标签（选中态柔粉/柔蓝高亮） -->
+      <Style x:Key="BiliFilterChip" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="Padding" Value="10,4"/>
+        <Setter Property="Margin" Value="0,0,4,4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="motion:FufuMotion.Effect" Value="Squish"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="ChipBorder" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource HoverSurface}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource SakuraPink}"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="active">
+                  <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource SakuraSoft}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource SakuraPink}"/>
+                  <Setter Property="FontWeight" Value="SemiBold"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
+      <!-- 3:4 竖版番剧海报卡（零黑边、真圆角裁切、左上角追番心形按钮、悬停轻抬、进度条） -->
       <DataTemplate x:Key="CleanPosterTemplate">
-        <Button Style="{StaticResource BareButton}" Click="PosterCardClick" Margin="0,0,16,20" HorizontalContentAlignment="Stretch"
-                AutomationProperties.AutomationId="AtelierAnimePosterCard" AutomationProperties.Name="{Binding Title}">
-          <StackPanel>
-            <Border CornerRadius="10" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Background="#161B26" ClipToBounds="True" Height="246">
-              <Grid>
-                <Border x:Name="Fallback" Background="#161B26" Visibility="Collapsed">
-                  <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="14">
-                    <Border Width="42" Height="42" CornerRadius="21" Background="{DynamicResource BrandBlue}" HorizontalAlignment="Center">
-                      <TextBlock Text="{Binding Initial}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="20" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <TextBlock Text="{Binding Title}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="12.5" FontWeight="SemiBold" Foreground="#F4F6FB" TextAlignment="Center" TextWrapping="Wrap" MaxHeight="38" Margin="0,10,0,0"/>
+        <Grid x:Name="CardOuter" Margin="0,0,14,18" RenderTransformOrigin="0.5,0.5">
+          <Button x:Name="PosterRoot" Style="{StaticResource BareButton}" Click="PosterCardClick" HorizontalContentAlignment="Stretch"
+                  AutomationProperties.AutomationId="AtelierAnimePosterCard" AutomationProperties.Name="{Binding Title}"
+                  RenderTransformOrigin="0.5,0.5">
+            <StackPanel>
+              <Grid x:Name="PosterFrame" Height="{Binding PosterCardHeight, RelativeSource={RelativeSource AncestorType={x:Type local:AnimeShelfView}}}"
+                    Background="{DynamicResource CardSoftBg}" ClipToBounds="True" SizeChanged="PosterFrameSizeChanged">
+                <!-- 柔和排版占位（无突兀黑底蓝圆） -->
+                <Border x:Name="Fallback" Background="{DynamicResource CardSoftBg}" Padding="14">
+                  <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding Initial}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"
+                               FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}" Opacity="0.55" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding Title}" FontSize="11.5" Foreground="{DynamicResource InkMuted}"
+                               TextAlignment="Center" TextWrapping="Wrap" MaxHeight="34" Margin="0,6,0,0" Opacity="0.8"/>
                   </StackPanel>
                 </Border>
-                <Image x:Name="Art" Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8" Background="#C810141D" CornerRadius="8" Padding="8,2">
-                  <TextBlock Text="{Binding Badge}" FontSize="10" FontWeight="Medium" Foreground="#F4F6FB"/>
+
+                <!-- 真实海报图（Stretch=UniformToFill 彻底消除黑边/灰边） -->
+                <Image x:Name="Art" Source="{Binding Cover}" Stretch="UniformToFill"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+
+                <!-- 底部柔和暗角遮罩 + 追番人数 / 评分 -->
+                <Border Height="46" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                      <GradientStop Color="#00090C12" Offset="0"/>
+                      <GradientStop Color="#C4090C12" Offset="1"/>
+                    </LinearGradientBrush>
+                  </Border.Background>
+                  <TextBlock Text="{Binding HeatBadge}" FontSize="11" FontWeight="Medium" Foreground="#FFFFFF"
+                             VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="9,0,9,7"
+                             TextTrimming="CharacterEllipsis"/>
+                </Border>
+
+                <!-- 柔和暗角 + 观看进度条（同置于 PosterFrame 内，真圆角裁切） -->
+                <ProgressBar x:Name="CardProgress" Height="3" VerticalAlignment="Bottom" Minimum="0" Maximum="1"
+                             Value="{Binding WatchFraction, Mode=OneWay}" Visibility="Collapsed"
+                             Foreground="#39C5BB" Background="#55000000" BorderThickness="0" IsHitTestVisible="False"/>
+
+                <!-- 右上角状态 / 高分角标 -->
+                <Border x:Name="CornerPill" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="0,7,7,0" CornerRadius="5" Padding="6,2" Visibility="Collapsed" IsHitTestVisible="False">
+                  <TextBlock Text="{Binding CornerBadge}" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                 </Border>
               </Grid>
-            </Border>
-            <TextBlock Text="{Binding Title}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="13.5" FontWeight="SemiBold"
-                       Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis" Margin="2,8,2,0"/>
-            <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis" Margin="2,2,2,0"/>
-          </StackPanel>
-        </Button>
+
+              <!-- 底部双行信息：标题 + 话数/年份/状态 -->
+              <TextBlock x:Name="CardTitle" Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold"
+                         Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis" Margin="2,8,2,0"/>
+              <DockPanel Margin="2,2,2,0">
+                <Button x:Name="StatusChipBtn" DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierAnimeFollowStatusChip"
+                        Click="CardStatusCycleClick" ToolTip="点击切换：在看 / 想看 / 已看完"
+                        Cursor="Hand" FocusVisualStyle="{x:Null}" Visibility="Collapsed" Margin="6,0,0,0"
+                        motion:FufuMotion.Effect="Squish">
+                  <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                      <Border Background="{DynamicResource SakuraSoft}" CornerRadius="4" Padding="5,1">
+                        <TextBlock Text="{Binding FollowStatusLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SakuraPink}"/>
+                      </Border>
+                    </ControlTemplate>
+                  </Button.Template>
+                </Button>
+                <TextBlock x:Name="CardSubtitle" Text="{Binding Subtitle}" FontSize="11.5" Foreground="{DynamicResource InkMuted}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+              </DockPanel>
+            </StackPanel>
+          </Button>
+
+          <!-- 左上角快捷追番/取消追番心形按钮（同级叠放，点击不误触发打开放映室） -->
+          <Button x:Name="CardFollowBtn" AutomationProperties.AutomationId="AtelierAnimeCardFollow"
+                  AutomationProperties.Name="{Binding Title, StringFormat='追番：{0}'}"
+                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7,7,0,0"
+                  Width="30" Height="30" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                  Opacity="0.0" ToolTip="{Binding FollowToolTip}" Click="CardFollowClick"
+                  motion:FufuMotion.Effect="Squish">
+            <Button.Template>
+              <ControlTemplate TargetType="Button">
+                <Border x:Name="HeartBg" Background="#B30D121C" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="15">
+                  <Path x:Name="HeartIcon" Width="14" Height="14" Stretch="Uniform"
+                        Data="M 12,20.2 C 12,20.2 3.8,14.8 3.8,8.7 C 3.8,6.0 5.9,4.0 8.4,4.0 C 10.0,4.0 11.4,4.9 12,6.2 C 12.6,4.9 14.0,4.0 15.6,4.0 C 18.1,4.0 20.2,6.0 20.2,8.7 C 20.2,14.8 12,20.2 12,20.2 Z"
+                        Stroke="#FFFFFF" Fill="Transparent" StrokeThickness="1.9" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <DataTrigger Binding="{Binding IsFollowed}" Value="True">
+                    <Setter TargetName="HeartBg" Property="Background" Value="#EB4D7B"/>
+                    <Setter TargetName="HeartBg" Property="BorderBrush" Value="#55FFFFFF"/>
+                    <Setter TargetName="HeartIcon" Property="Fill" Value="#FFFFFF"/>
+                  </DataTrigger>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="HeartBg" Property="BorderBrush" Value="#FFFFFF"/>
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Button.Template>
+          </Button>
+        </Grid>
         <DataTemplate.Triggers>
-          <DataTrigger Binding="{Binding Cover}" Value="{x:Null}">
+          <DataTrigger Binding="{Binding HasCover}" Value="True">
+            <Setter TargetName="Fallback" Property="Visibility" Value="Collapsed"/>
+            <Setter TargetName="Art" Property="Visibility" Value="Visible"/>
+          </DataTrigger>
+          <DataTrigger Binding="{Binding HasCover}" Value="False">
             <Setter TargetName="Art" Property="Visibility" Value="Collapsed"/>
             <Setter TargetName="Fallback" Property="Visibility" Value="Visible"/>
           </DataTrigger>
+          <DataTrigger Binding="{Binding HasWatchProgress}" Value="True">
+            <Setter TargetName="CardProgress" Property="Visibility" Value="Visible"/>
+          </DataTrigger>
+          <DataTrigger Binding="{Binding ShowStatusChip}" Value="True">
+            <Setter TargetName="StatusChipBtn" Property="Visibility" Value="Visible"/>
+          </DataTrigger>
+          <DataTrigger Binding="{Binding IsFollowed}" Value="True">
+            <Setter TargetName="CardFollowBtn" Property="Opacity" Value="1.0"/>
+          </DataTrigger>
+          <DataTrigger Binding="{Binding CornerBadgeKind}" Value="pink">
+            <Setter TargetName="CornerPill" Property="Visibility" Value="Visible"/>
+            <Setter TargetName="CornerPill" Property="Background" Value="#E84C7A"/>
+          </DataTrigger>
+          <DataTrigger Binding="{Binding CornerBadgeKind}" Value="blue">
+            <Setter TargetName="CornerPill" Property="Visibility" Value="Visible"/>
+            <Setter TargetName="CornerPill" Property="Background" Value="#2F5CE0"/>
+          </DataTrigger>
+          <DataTrigger Binding="{Binding CornerBadgeKind}" Value="teal">
+            <Setter TargetName="CornerPill" Property="Visibility" Value="Visible"/>
+            <Setter TargetName="CornerPill" Property="Background" Value="#0D9488"/>
+          </DataTrigger>
+          <DataTrigger Binding="{Binding CornerBadgeKind}" Value="amber">
+            <Setter TargetName="CornerPill" Property="Visibility" Value="Visible"/>
+            <Setter TargetName="CornerPill" Property="Background" Value="#D97706"/>
+          </DataTrigger>
+          <Trigger SourceName="CardOuter" Property="IsMouseOver" Value="True">
+            <Setter TargetName="CardTitle" Property="Foreground" Value="{DynamicResource SakuraPink}"/>
+            <Setter TargetName="CardFollowBtn" Property="Opacity" Value="1.0"/>
+            <Setter TargetName="CardOuter" Property="RenderTransform">
+              <Setter.Value>
+                <TranslateTransform Y="-3"/>
+              </Setter.Value>
+            </Setter>
+          </Trigger>
         </DataTemplate.Triggers>
       </DataTemplate>
 
-      <!-- V009 极简 16:9 宽幅更新卡 -->
+      <!-- 16:9 宽幅更新卡（真圆角裁切 + 左上角追番心形按钮 + 柔和占位） -->
       <DataTemplate x:Key="CleanWideTemplate">
-        <Button Style="{StaticResource BareButton}" Click="WideCardClick" Margin="0,0,14,12" HorizontalContentAlignment="Stretch"
-                AutomationProperties.Name="{Binding Title}">
-          <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
-            <StackPanel>
-              <Grid Height="124" Background="#161B26">
-                <Image x:Name="Still" Source="{Binding Still}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                <TextBlock x:Name="StillFallback" Text="{Binding Initial}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="28" FontWeight="Bold" Foreground="#5C89FF"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-              </Grid>
-              <ProgressBar Height="2.5" Minimum="0" Maximum="1" Value="{Binding ProgressFraction, Mode=OneWay}" Foreground="{DynamicResource BrandBlue}" Background="{DynamicResource CardSoftBg}" BorderThickness="0"/>
-              <DockPanel Margin="11,9,11,10">
-                <TextBlock DockPanel.Dock="Right" Text="{Binding EpisodeLabel}" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                <TextBlock Text="{Binding Title}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
-              </DockPanel>
-            </StackPanel>
-          </Border>
-        </Button>
+        <Grid x:Name="WideOuter" Margin="0,0,14,14" RenderTransformOrigin="0.5,0.5">
+          <Button x:Name="WideRoot" Style="{StaticResource BareButton}" Click="WideCardClick" HorizontalContentAlignment="Stretch"
+                  AutomationProperties.Name="{Binding Title}" RenderTransformOrigin="0.5,0.5">
+            <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+              <StackPanel>
+                <Grid Height="132" Background="{DynamicResource CardSoftBg}" ClipToBounds="True" SizeChanged="WideFrameSizeChanged">
+                  <TextBlock x:Name="StillFallback" Text="{Binding Initial}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"
+                             FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}" Opacity="0.55"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <Image x:Name="Still" Source="{Binding Still}" Stretch="UniformToFill"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                         RenderOptions.BitmapScalingMode="HighQuality"/>
+                  <Border x:Name="WideScorePill" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                          Margin="0,0,8,8" Background="#C4090C12" CornerRadius="5" Padding="6,2" Visibility="Collapsed">
+                    <TextBlock Text="{Binding ScoreBadge}" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                  </Border>
+                </Grid>
+                <ProgressBar Height="2" Minimum="0" Maximum="1" Value="{Binding ProgressFraction, Mode=OneWay}"
+                             Foreground="{DynamicResource BrandBlue}" Background="{DynamicResource CardSoftBg}" BorderThickness="0"/>
+                <DockPanel Margin="10,8,10,9">
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding EpisodeLabel}" FontFamily="Consolas" FontSize="10.5"
+                             Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                  <TextBlock x:Name="WideTitle" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                             Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+              </StackPanel>
+            </Border>
+          </Button>
+          <Button x:Name="WideFollowBtn" AutomationProperties.AutomationId="AtelierAnimeWideFollow"
+                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,8,0,0"
+                  Width="28" Height="28" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                  Opacity="0.0" ToolTip="{Binding FollowToolTip}" Click="WideFollowClick"
+                  motion:FufuMotion.Effect="Squish">
+            <Button.Template>
+              <ControlTemplate TargetType="Button">
+                <Border x:Name="HeartBg" Background="#B30D121C" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="14">
+                  <Path x:Name="HeartIcon" Width="13" Height="13" Stretch="Uniform"
+                        Data="M 12,20.2 C 12,20.2 3.8,14.8 3.8,8.7 C 3.8,6.0 5.9,4.0 8.4,4.0 C 10.0,4.0 11.4,4.9 12,6.2 C 12.6,4.9 14.0,4.0 15.6,4.0 C 18.1,4.0 20.2,6.0 20.2,8.7 C 20.2,14.8 12,20.2 12,20.2 Z"
+                        Stroke="#FFFFFF" Fill="Transparent" StrokeThickness="1.9" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <DataTrigger Binding="{Binding IsFollowed}" Value="True">
+                    <Setter TargetName="HeartBg" Property="Background" Value="#EB4D7B"/>
+                    <Setter TargetName="HeartBg" Property="BorderBrush" Value="#55FFFFFF"/>
+                    <Setter TargetName="HeartIcon" Property="Fill" Value="#FFFFFF"/>
+                  </DataTrigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Button.Template>
+          </Button>
+        </Grid>
         <DataTemplate.Triggers>
-          <DataTrigger Binding="{Binding Still}" Value="{x:Null}">
+          <DataTrigger Binding="{Binding HasStill}" Value="True">
+            <Setter TargetName="StillFallback" Property="Visibility" Value="Collapsed"/>
+            <Setter TargetName="Still" Property="Visibility" Value="Visible"/>
+          </DataTrigger>
+          <DataTrigger Binding="{Binding HasStill}" Value="False">
             <Setter TargetName="Still" Property="Visibility" Value="Collapsed"/>
             <Setter TargetName="StillFallback" Property="Visibility" Value="Visible"/>
           </DataTrigger>
+          <DataTrigger Binding="{Binding HasScoreBadge}" Value="True">
+            <Setter TargetName="WideScorePill" Property="Visibility" Value="Visible"/>
+          </DataTrigger>
+          <DataTrigger Binding="{Binding IsFollowed}" Value="True">
+            <Setter TargetName="WideFollowBtn" Property="Opacity" Value="1.0"/>
+          </DataTrigger>
+          <Trigger SourceName="WideOuter" Property="IsMouseOver" Value="True">
+            <Setter TargetName="WideTitle" Property="Foreground" Value="{DynamicResource SakuraPink}"/>
+            <Setter TargetName="WideFollowBtn" Property="Opacity" Value="1.0"/>
+            <Setter TargetName="WideOuter" Property="RenderTransform">
+              <Setter.Value>
+                <TranslateTransform Y="-2"/>
+              </Setter.Value>
+            </Setter>
+          </Trigger>
         </DataTemplate.Triggers>
       </DataTemplate>
     </ResourceDictionary>
@@ -75,45 +273,97 @@
 
   <Grid>
     <!-- 浏览主区 -->
-    <ScrollViewer x:Name="BrowseScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="22,18,18,28">
-        <!-- 路由 1：推荐（V009 柔润影棚画报橱窗） -->
+    <ScrollViewer x:Name="BrowseScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  ScrollChanged="BrowseScrollChanged" SizeChanged="BrowseViewportSizeChanged">
+      <StackPanel Margin="22,16,8,28">
+        <!-- 路由 1：推荐（影棚画报橱窗 + 今日更新 + 热门番剧墙） -->
         <StackPanel x:Name="HomeRoutePanel">
-          <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="16" Padding="22,20" Margin="0,0,0,22">
+          <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="16" Padding="20,18" Margin="0,0,14,22">
             <Grid>
               <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="420"/>
-                <ColumnDefinition Width="28"/>
+                <ColumnDefinition Width="400"/>
+                <ColumnDefinition Width="26"/>
                 <ColumnDefinition Width="*"/>
               </Grid.ColumnDefinitions>
 
-              <Border Grid.Column="0" Height="236" CornerRadius="12" Background="#161B26" ClipToBounds="True">
-                <Grid>
-                  <Image x:Name="HeroStillImage" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                  <TextBlock x:Name="HeroStillFallback" Text="映" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="42" FontWeight="Bold" Foreground="#5C89FF"
-                             HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-                </Grid>
-              </Border>
+              <Grid x:Name="HeroStillFrame" Grid.Column="0" Height="225" Background="{DynamicResource CardSoftBg}" ClipToBounds="True" SizeChanged="HeroFrameSizeChanged">
+                <TextBlock x:Name="HeroStillFallback" Text="映" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="42" FontWeight="SemiBold"
+                           Foreground="{DynamicResource InkMuted}" Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Image x:Name="HeroStillImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+              </Grid>
 
               <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                <Border HorizontalAlignment="Left" Background="{DynamicResource BrandTint}" CornerRadius="9" Padding="10,3">
-                  <TextBlock Text="本季热播" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrandBlue}"/>
-                </Border>
-                <TextBlock x:Name="HeroTitleText" Text="在线番剧放映馆" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="28" FontWeight="Bold"
+                <StackPanel Orientation="Horizontal">
+                  <Border Background="{DynamicResource SakuraSoft}" CornerRadius="6" Padding="9,3" Margin="0,0,8,0">
+                    <TextBlock x:Name="HeroBadgeText" Text="本季热播" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SakuraPink}"/>
+                  </Border>
+                  <TextBlock x:Name="HeroMetaText" Text="" FontSize="11.5" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock x:Name="HeroTitleText" Text="在线番剧放映馆" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="27" FontWeight="Bold"
                            Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis" Margin="0,10,0,0"/>
                 <TextBlock x:Name="HeroLeadText" Text="数据来自 Bangumi 开放目录，播放支持多源自由切换。" FontSize="13.5" LineHeight="22"
-                           Foreground="{DynamicResource InkSecondary}" TextWrapping="Wrap" MaxWidth="430" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                           Foreground="{DynamicResource InkSecondary}" TextWrapping="Wrap" MaxWidth="460" HorizontalAlignment="Left" Margin="0,8,0,0"/>
                 <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
-                  <Button x:Name="HeroWatchBtn" AutomationProperties.AutomationId="AtelierAnimeHeroWatch" Style="{StaticResource PrimaryActionButton}" Padding="18,8" Content="立即观看" Click="HeroWatchClick" Margin="0,0,10,0"/>
-                  <Button x:Name="HeroFollowBtn" AutomationProperties.AutomationId="AtelierAnimeHeroFollow" Padding="16,8" Content="追番" Click="HeroFollowClick"/>
+                  <Button x:Name="HeroWatchBtn" AutomationProperties.AutomationId="AtelierAnimeHeroWatch" Style="{StaticResource PrimaryActionButton}" Padding="20,8" Content="立即观看" Click="HeroWatchClick" Margin="0,0,10,0"/>
+                  <Button x:Name="HeroFollowBtn" AutomationProperties.AutomationId="AtelierAnimeHeroFollow" Click="HeroFollowClick" Cursor="Hand" FocusVisualStyle="{x:Null}" motion:FufuMotion.Effect="Squish">
+                    <Button.Style>
+                      <Style TargetType="Button">
+                        <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+                        <Setter Property="Padding" Value="16,8"/>
+                        <Setter Property="FontSize" Value="12.5"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="Template">
+                          <Setter.Value>
+                            <ControlTemplate TargetType="Button">
+                              <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="18" Padding="{TemplateBinding Padding}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                  <Path x:Name="Heart" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0"
+                                        Data="M 12,20.2 C 12,20.2 3.8,14.8 3.8,8.7 C 3.8,6.0 5.9,4.0 8.4,4.0 C 10.0,4.0 11.4,4.9 12,6.2 C 12.6,4.9 14.0,4.0 15.6,4.0 C 18.1,4.0 20.2,6.0 20.2,8.7 C 20.2,14.8 12,20.2 12,20.2 Z"
+                                        Stroke="{TemplateBinding Foreground}" Fill="Transparent" StrokeThickness="1.8" VerticalAlignment="Center"/>
+                                  <TextBlock x:Name="Label" Text="追番" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                              </Border>
+                              <ControlTemplate.Triggers>
+                                <Trigger Property="Tag" Value="active">
+                                  <Setter TargetName="Box" Property="Background" Value="{DynamicResource SakuraSoft}"/>
+                                  <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource SakuraPink}"/>
+                                  <Setter Property="Foreground" Value="{DynamicResource SakuraPink}"/>
+                                  <Setter TargetName="Heart" Property="Fill" Value="{DynamicResource SakuraPink}"/>
+                                  <Setter TargetName="Label" Property="Text" Value="已追番"/>
+                                </Trigger>
+                                <MultiTrigger>
+                                  <MultiTrigger.Conditions>
+                                    <Condition Property="Tag" Value="active"/>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                  </MultiTrigger.Conditions>
+                                  <Setter TargetName="Label" Property="Text" Value="取消追番"/>
+                                </MultiTrigger>
+                                <MultiTrigger>
+                                  <MultiTrigger.Conditions>
+                                    <Condition Property="Tag" Value="{x:Null}"/>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                  </MultiTrigger.Conditions>
+                                  <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource SakuraPink}"/>
+                                  <Setter Property="Foreground" Value="{DynamicResource SakuraPink}"/>
+                                </MultiTrigger>
+                              </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                          </Setter.Value>
+                        </Setter>
+                      </Style>
+                    </Button.Style>
+                  </Button>
                 </StackPanel>
                 <StackPanel x:Name="HeroDotsPanel" Orientation="Horizontal" Margin="0,16,0,0"/>
               </StackPanel>
             </Grid>
           </Border>
 
-          <!-- 今日新番放送条 -->
-          <DockPanel Margin="0,0,0,12">
+          <!-- 今日新番放送条（最多 8 部 / 2 行） -->
+          <DockPanel Margin="0,0,14,12">
             <StackPanel x:Name="HomeWeekdayStrip" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"/>
             <TextBlock Text="今日新番放送" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="16.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
           </DockPanel>
@@ -123,80 +373,112 @@
             </ItemsControl.ItemsPanel>
           </ItemsControl>
 
-          <!-- 精选番剧库（5 列极净海报墙） -->
-          <DockPanel Margin="0,0,0,12">
-            <StackPanel x:Name="HomeGenreStrip" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"/>
-            <TextBlock Text="精选番剧库" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="16.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
+          <!-- 热门番剧推荐（B 站式 3:4 自适应多列海报墙，默认 18 部） -->
+          <DockPanel Margin="0,0,14,12">
+            <Button DockPanel.Dock="Right" Style="{StaticResource BareButton}" Click="ViewAllCatalogClick" Cursor="Hand" VerticalAlignment="Center">
+              <TextBlock Text="查看全部番剧 →" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SakuraPink}"/>
+            </Button>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="热门番剧推荐" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="16.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="HomeTotalHint" Text="" FontSize="11.5" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
           </DockPanel>
           <ItemsControl x:Name="HomePosterGrid" ItemTemplate="{StaticResource CleanPosterTemplate}">
             <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><UniformGrid Columns="5"/></ItemsPanelTemplate>
+              <ItemsPanelTemplate><UniformGrid Columns="{Binding PosterColumns, RelativeSource={RelativeSource AncestorType={x:Type local:AnimeShelfView}}}"/></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
         </StackPanel>
 
-        <!-- 路由 2：全部番剧（清爽左侧筛选栏 + 4 列海报墙） -->
-        <Grid x:Name="CatalogRoutePanel" Visibility="Collapsed">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="188"/>
-            <ColumnDefinition Width="20"/>
-            <ColumnDefinition Width="*"/>
-          </Grid.ColumnDefinitions>
-          <Border Grid.Column="0" VerticalAlignment="Top" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="14" Padding="15,16">
+        <!-- 路由 2：全部番剧（对标 B 站顶置多行横向筛选 + 自适应 3:4 海报墙 + 无限滚动分页） -->
+        <StackPanel x:Name="CatalogRoutePanel" Visibility="Collapsed">
+          <Border Margin="0,0,14,16" Padding="4,2,4,12" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1">
             <StackPanel>
-              <TextBlock Text="类型" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,8"/>
-              <WrapPanel x:Name="CatalogGenreWrap" Margin="0,0,0,16"/>
-              <TextBlock Text="年份" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,8"/>
-              <WrapPanel x:Name="CatalogYearWrap" Margin="0,0,0,16"/>
-              <TextBlock Text="状态" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,8"/>
-              <WrapPanel x:Name="CatalogStatusWrap" Margin="0,0,0,12"/>
-              <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
-                <TextBlock Text="目录来自 Bangumi 开放 API，播放源由开源规则聚合。" FontSize="11" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap"/>
-              </Border>
+              <!-- 第一行：排序 + 更多筛选切换 + 总数 -->
+              <DockPanel Margin="0,0,0,8">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                  <Border Background="{DynamicResource CardSoftBg}" CornerRadius="9" Padding="10,3" Margin="0,0,8,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="CatalogCountText" Text="0 部" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource InkSecondary}"/>
+                  </Border>
+                  <Button x:Name="MoreFiltersBtn" AutomationProperties.AutomationId="AtelierAnimeMoreFilters"
+                          Style="{StaticResource SegmentChipButton}" Padding="11,4" FontSize="12"
+                          Content="更多筛选 ▾" Click="ToggleMoreFiltersClick"/>
+                </StackPanel>
+                <WrapPanel x:Name="CatalogSortRow" VerticalAlignment="Center"/>
+              </DockPanel>
+
+              <!-- 第二行：地区 -->
+              <WrapPanel x:Name="CatalogRegionRow" Margin="0,0,0,4"/>
+
+              <!-- 第三行：风格 -->
+              <WrapPanel x:Name="CatalogStyleRow" Margin="0,0,0,2"/>
+
+              <!-- 可折叠：版本类型 + 年份 -->
+              <StackPanel x:Name="MoreFiltersPanel" Visibility="Collapsed" Margin="0,6,0,0">
+                <WrapPanel x:Name="CatalogVersionRow" Margin="0,0,0,4"/>
+                <WrapPanel x:Name="CatalogYearRow"/>
+              </StackPanel>
+
+              <!-- 关键词检索状态提示（可一键清除） -->
+              <StackPanel x:Name="SearchBanner" Orientation="Horizontal" Visibility="Collapsed" Margin="0,8,0,0">
+                <TextBlock x:Name="SearchBannerText" FontSize="12" Foreground="{DynamicResource InkSecondary}" VerticalAlignment="Center"/>
+                <Button Style="{StaticResource BareButton}" Click="ClearSearchClick" Margin="10,0,0,0" Cursor="Hand">
+                  <TextBlock Text="清除搜索" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SakuraPink}"/>
+                </Button>
+              </StackPanel>
             </StackPanel>
           </Border>
-          <StackPanel Grid.Column="2">
-            <DockPanel Margin="0,0,0,14">
-              <Border DockPanel.Dock="Right" Background="{DynamicResource CardSoftBg}" CornerRadius="9" Padding="9,2">
-                <TextBlock x:Name="CatalogCountText" Text="0 部" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkSecondary}"/>
-              </Border>
-              <TextBlock Text="全网番剧索引" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
-            </DockPanel>
-            <ItemsControl x:Name="CatalogPosterGrid" ItemTemplate="{StaticResource CleanPosterTemplate}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-            </ItemsControl>
+
+          <!-- 3:4 番剧海报墙 -->
+          <ItemsControl x:Name="CatalogPosterGrid" ItemTemplate="{StaticResource CleanPosterTemplate}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Columns="{Binding PosterColumns, RelativeSource={RelativeSource AncestorType={x:Type local:AnimeShelfView}}}"/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+
+          <!-- 无匹配提示 -->
+          <TextBlock x:Name="CatalogEmptyHint" Text="当前筛选条件下没有找到番剧，试试切换地区、风格或清除关键词。"
+                     FontSize="13" Foreground="{DynamicResource InkMuted}" HorizontalAlignment="Center" Margin="0,42" Visibility="Collapsed"/>
+
+          <!-- 分页底栏 -->
+          <StackPanel x:Name="CatalogFooterPanel" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,14,16">
+            <Button x:Name="LoadMoreBtn" AutomationProperties.AutomationId="AtelierAnimeLoadMore"
+                    Style="{StaticResource SegmentChipButton}" Padding="24,8" FontSize="12.5"
+                    Content="加载更多番剧" Click="LoadMoreClick" Visibility="Collapsed"/>
+            <TextBlock x:Name="CatalogEndText" Text="" FontSize="12" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center" Visibility="Collapsed"/>
           </StackPanel>
-        </Grid>
+        </StackPanel>
 
         <!-- 路由 3：放送表 -->
         <StackPanel x:Name="ScheduleRoutePanel" Visibility="Collapsed">
-          <DockPanel Margin="0,0,0,14">
+          <DockPanel Margin="0,0,14,14">
             <StackPanel x:Name="ScheduleWeekdayStrip" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"/>
             <TextBlock Text="每周新番放送表" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
           </DockPanel>
           <ItemsControl x:Name="SchedulePosterGrid" ItemTemplate="{StaticResource CleanPosterTemplate}">
             <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
+              <ItemsPanelTemplate><UniformGrid Columns="{Binding PosterColumns, RelativeSource={RelativeSource AncestorType={x:Type local:AnimeShelfView}}}"/></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
         </StackPanel>
 
-        <!-- 路由 4：追番 -->
+        <!-- 路由 4：追番（支持状态筛选 + 进度条 + 一键取消与撤销） -->
         <StackPanel x:Name="FollowRoutePanel" Visibility="Collapsed">
-          <DockPanel Margin="0,0,0,14">
-            <Border DockPanel.Dock="Right" Background="{DynamicResource SakuraSoft}" CornerRadius="9" Padding="9,2">
-              <TextBlock x:Name="FollowCountBadge" Text="0 部" FontFamily="Consolas" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SakuraPink}"/>
-            </Border>
+          <DockPanel Margin="0,0,14,14">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <StackPanel x:Name="FollowStatusFilterRow" Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center"/>
+              <Border Background="{DynamicResource SakuraSoft}" CornerRadius="9" Padding="9,2" VerticalAlignment="Center">
+                <TextBlock x:Name="FollowCountBadge" Text="0 部" FontFamily="Consolas" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SakuraPink}"/>
+              </Border>
+            </StackPanel>
             <TextBlock Text="我的追番" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
           </DockPanel>
           <ItemsControl x:Name="FollowPosterGrid" ItemTemplate="{StaticResource CleanPosterTemplate}">
             <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><UniformGrid Columns="5"/></ItemsPanelTemplate>
+              <ItemsPanelTemplate><UniformGrid Columns="{Binding PosterColumns, RelativeSource={RelativeSource AncestorType={x:Type local:AnimeShelfView}}}"/></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
-          <TextBlock x:Name="FollowEmptyHint" Text="还没有追番作品，点击任意海报或在首页点「追番」即可加入。" FontSize="13" Foreground="{DynamicResource InkMuted}" HorizontalAlignment="Center" Margin="0,42" Visibility="Collapsed"/>
+          <TextBlock x:Name="FollowEmptyHint" Text="还没有追番作品，点击海报左上角爱心、首页或放映室的「追番」即可加入。" FontSize="13" Foreground="{DynamicResource InkMuted}" HorizontalAlignment="Center" Margin="0,42" Visibility="Collapsed"/>
         </StackPanel>
       </StackPanel>
     </ScrollViewer>
@@ -220,12 +502,28 @@
       </Border>
     </Grid>
 
-    <!-- 顶部非阻塞灵动状态胶囊 -->
-    <Border x:Name="AnimeProgressCapsule" Visibility="Collapsed" Panel.ZIndex="40"
-            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0" MinWidth="290" MaxWidth="460"
-            Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}" BorderThickness="1" CornerRadius="18" Padding="14,9,14,10">
+    <!-- 首次加载 Fufu Lottie 居中占位 -->
+    <Grid x:Name="AnimeLoadingOverlay" Visibility="Collapsed" Panel.ZIndex="35" Background="{DynamicResource CanvasBg}">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+        <motion:FufuLottieView Width="116" Height="116" SourceUri="pack://application:,,,/Assets/Motion/fufu-loading.json"/>
+        <TextBlock Text="正在唤醒在线番剧放映馆…" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource InkSecondary}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+      </StackPanel>
+    </Grid>
+
+    <!-- 顶部/底部非阻塞灵动状态胶囊（高于抽屉层，内置 Fufu Lottie 加载器与撤销按钮） -->
+    <Border x:Name="AnimeProgressCapsule" Visibility="Collapsed" Panel.ZIndex="60"
+            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0" MinWidth="240" MaxWidth="500"
+            Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}" BorderThickness="1" CornerRadius="18" Padding="14,8,14,9">
       <StackPanel>
-        <TextBlock x:Name="AnimeProgressText" AutomationProperties.AutomationId="AtelierAnimeProgress" FontSize="12.5" FontWeight="SemiBold" Foreground="#F3F7FF" TextWrapping="Wrap"/>
+        <DockPanel>
+          <Button x:Name="AnimeUndoBtn" DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierAnimeUndoUnfollow"
+                  Visibility="Collapsed" Content="撤销" Click="UndoUnfollowClick" Margin="12,0,0,0" Padding="11,3" FontSize="11.5"
+                  Background="#39C5BB" Foreground="#0B1919" BorderThickness="0" VerticalAlignment="Center"/>
+          <motion:FufuLottieView x:Name="CapsuleFufuSpinner" DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,8,0"
+                                 VerticalAlignment="Center" Visibility="Collapsed" SourceUri="pack://application:,,,/Assets/Motion/fufu-loading.json"/>
+          <TextBlock x:Name="AnimeProgressText" AutomationProperties.AutomationId="AtelierAnimeProgress" FontSize="12.5" FontWeight="SemiBold"
+                     Foreground="#F3F7FF" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </DockPanel>
         <ProgressBar x:Name="AnimeProgressBar" Height="2.5" Margin="0,7,0,0" IsIndeterminate="True" Style="{StaticResource IslandProgress}" Visibility="Collapsed"/>
       </StackPanel>
     </Border>
@@ -241,6 +539,36 @@
               <TextBlock Text="开源规则源与聚合库" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
             </DockPanel>
           </Border>
+          <Border DockPanel.Dock="Bottom" Background="{DynamicResource DrawerBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0" Padding="18,12,18,16">
+            <StackPanel>
+              <TextBlock Text="订阅开源规则 JSON / MacCMS API" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,8"/>
+              <DockPanel>
+                <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierAnimeRuleAdd" Style="{StaticResource PrimaryActionButton}" Padding="16,8" Margin="8,0,0,0" Content="订阅" Click="AddRuleSourceClick"/>
+                <Border Background="{DynamicResource InputBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="8" Height="34">
+                  <Grid>
+                    <TextBox x:Name="RuleUrlInput" AutomationProperties.AutomationId="AtelierAnimeRuleInput"
+                             Background="Transparent" BorderThickness="0" Padding="10,0" FontSize="12"
+                             Foreground="{DynamicResource InkPrimary}" CaretBrush="{DynamicResource BrandBlue}"
+                             VerticalContentAlignment="Center"
+                             ToolTip="支持 MacCMS v10 JSON API 或 Kazumi 规则 JSON 链接"/>
+                    <TextBlock Text="粘贴 MacCMS JSON API 或 Kazumi 规则链接…" FontSize="11.5" Foreground="{DynamicResource InkMuted}"
+                               Margin="11,0,10,0" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=RuleUrlInput}" Value="">
+                              <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </Grid>
+                </Border>
+              </DockPanel>
+            </StackPanel>
+          </Border>
           <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,14">
             <StackPanel>
               <TextBlock Text="目录与放送表来自 Bangumi 开放 API；播放线路通过可插拔社区规则（MacCMS JSON / Kazumi 规则 JSON）实时聚合，客户端不托管视频文件。"
@@ -255,13 +583,6 @@
               <StackPanel x:Name="SourcesListHost"/>
               <TextBlock x:Name="SourcesEmptyHint" Text="还没有订阅任何播放源，粘贴下方开源规则 URL 即可启用在线多源切线。"
                          FontSize="11.5" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" Margin="0,6,0,12" Visibility="Collapsed"/>
-              <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0" Margin="0,10,0,12"/>
-              <TextBlock Text="订阅开源规则 JSON / MacCMS API" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,8"/>
-              <DockPanel>
-                <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierAnimeRuleAdd" Style="{StaticResource PrimaryActionButton}" Padding="14,7" Margin="8,0,0,0" Content="订阅" Click="AddRuleSourceClick"/>
-                <TextBox x:Name="RuleUrlInput" AutomationProperties.AutomationId="AtelierAnimeRuleInput" Padding="10,6" FontSize="12"
-                         ToolTip="支持 MacCMS v10 JSON API 或 Kazumi 规则 JSON 链接"/>
-              </DockPanel>
             </StackPanel>
           </ScrollViewer>
         </DockPanel>

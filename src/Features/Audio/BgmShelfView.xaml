@@ -1,6 +1,7 @@
 <UserControl x:Class="PrismShelf.Features.Audio.BgmShelfView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:motion="clr-namespace:PrismShelf.Atelier.Motion"
              AutomationProperties.AutomationId="AtelierBgmView"
              FocusVisualStyle="{x:Null}">
   <UserControl.Resources>
@@ -114,6 +115,7 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="motion:FufuMotion.Effect" Value="Squish"/>
         <Setter Property="Template">
           <Setter.Value>
             <ControlTemplate TargetType="Button">
@@ -259,7 +261,7 @@
 
               <!-- 左侧实体 CD 封套 + 露半截旋转黑胶盘 -->
               <Grid Grid.Column="0" Height="138" Margin="0,0,18,0">
-                <Grid x:Name="HeroDisc" Width="126" Height="126" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" RenderTransformOrigin="0.5,0.5">
+                <Grid x:Name="HeroDisc" Width="126" Height="126" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" RenderTransformOrigin="0.5,0.5" CacheMode="BitmapCache">
                   <Grid.RenderTransform>
                     <RotateTransform x:Name="HeroDiscRotate" Angle="0"/>
                   </Grid.RenderTransform>
@@ -672,12 +674,12 @@
         <TranslateTransform x:Name="LyricsSheetTransform" Y="0"/>
       </Grid.RenderTransform>
 
-      <!-- 柔焦专辑封面氛围底 -->
-      <Grid>
+      <!-- 柔焦专辑封面氛围底（BitmapCache 一次模糊缓存，避免每帧重算） -->
+      <Grid CacheMode="BitmapCache">
         <Rectangle Fill="#0D1017"/>
         <Image x:Name="LyricsBackdropImage" Stretch="UniformToFill" Opacity="0.46" RenderOptions.BitmapScalingMode="LowQuality">
           <Image.Effect>
-            <BlurEffect Radius="58"/>
+            <BlurEffect Radius="44" RenderingBias="Performance"/>
           </Image.Effect>
         </Image>
         <Rectangle>
@@ -738,7 +740,7 @@
           <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center">
             <Grid Width="346" Height="232" HorizontalAlignment="Center">
               <!-- 侧滑黑胶唱片盘 -->
-              <Grid x:Name="LyricsDisc" Width="212" Height="212" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="34,0,0,0" RenderTransformOrigin="0.5,0.5">
+              <Grid x:Name="LyricsDisc" Width="212" Height="212" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="34,0,0,0" RenderTransformOrigin="0.5,0.5" CacheMode="BitmapCache">
                 <Grid.RenderTransform>
                   <TransformGroup>
                     <RotateTransform x:Name="LyricsDiscRotate" Angle="0"/>
@@ -763,7 +765,7 @@
 
               <!-- 实体 CD 封套 + 日式侧标 -->
               <Border x:Name="LyricsSleeveFrame" Width="226" Height="226" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="12"
-                      BorderBrush="#2EFFFFFF" BorderThickness="1" Background="#161B26" ClipToBounds="True">
+                      BorderBrush="#2EFFFFFF" BorderThickness="1" Background="#161B26" ClipToBounds="True" CacheMode="BitmapCache">
                 <Border.Effect>
                   <DropShadowEffect Color="#000000" BlurRadius="32" ShadowDepth="10" Opacity="0.48"/>
                 </Border.Effect>
