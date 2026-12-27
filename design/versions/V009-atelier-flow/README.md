@@ -6,7 +6,7 @@
 
 - 雅集流光（Atelier Flow）：温润宣纸底 / 星夜暗房双外观、`1px` 发丝线、`12–18px` 柔和圆角、零硬偏移黑阴影，补齐 6 枚语义状态 Token、`AtelierFocusVisual` 键盘焦点环与统一 `ToastHost`。
 - 左侧 `82px` 浮岛导轨 + 顶部 `54px` 通栏无框原生 `WindowChrome` 页眉（支持 `PerMonitorV2` DPI、Win11 Snap Layouts、任务栏防遮挡与多屏位置记忆）。
-- `AtelierWindow.xaml` 瘦身至 `324` 行纯壳体：画集四路由/搜索/抽屉拆入 `Gallery/` 独立控件，`NovelShelfView` 独立并通过回调解耦，列表统一 `Recycling` / `VirtualizingWrapPanel`，缩略图 `360/720/1280` 三档 + 并发去重 + `2 GiB` LRU。
+- `AtelierWindow.xaml` 瘦身至 `335` 行纯壳体：画集四路由/搜索/抽屉拆入 `Gallery/` 独立控件，`NovelShelfView` 独立并通过回调解耦，列表统一 `Recycling` / `VirtualizingWrapPanel`，缩略图 `360/720/1280` 三档 + 并发去重 + `2 GiB` LRU。
 - 文库支持纯文字 EPUB 导入、`sha256:` 内容哈希去重与磁盘缓存；原声馆惰性加载且切离后以跨馆伴读灵动胶囊驻留；番剧馆外置播放器、SSRF/XSS/流式代理加固、弹弹play 真实两步弹幕与 `VirtualizingWrapPanel` 海报墙。
 
 ## 页面与修订索引

@@ -41,9 +41,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\gallery.ps1 -Build
 powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-atelier.ps1 -Dataset <测试图库目录>
 powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-atelier.ps1 -NovelOnly -NovelBooks <双本 EPUB 目录>
 powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-atelier.ps1 -NovelOnly -NovelStress
+powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-atelier.ps1 -BgmOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-atelier.ps1 -AnimeOnly
 ```
 
-当前版本使用[艺术室与文库桌面验收](../verify/verify-atelier.ps1)，交付记录发布路径、退出码、产物哈希与证据位置。[构建入口](../scripts/gallery.ps1) · [V009 实机证据](../verify/evidence/V009-atelier-flow/R001/README.md)
+当前版本使用[四馆桌面验收](../verify/verify-atelier.ps1)（画集 / 文库 / 原声 / 番剧），交付记录发布路径、退出码、产物哈希与证据位置。[构建入口](../scripts/gallery.ps1) · [V009 实机证据](../verify/evidence/V009-atelier-flow/R001/README.md)
 
 ## 交付前核对
 

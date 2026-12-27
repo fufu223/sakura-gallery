@@ -1,158 +1,139 @@
-# 映集 · V009 架构拆分方案与 DeepSeek 执行手册
+# 映集 · V009 架构拆分方案与执行手册
 
-> 版本：**V009 · 雅集流光（Atelier Flow）**  
-> 配套文档：[DESIGN.md](../DESIGN.md) · [V009-PRD.md](V009-PRD.md) · [V009-TECH-SPECS.md](V009-TECH-SPECS.md) · 组件规则：[components.md](../.agent/components.md) · 编码规范：[coding.md](../.agent/coding.md) · 分包规则：[packages.md](../.agent/packages.md)  
-> **阅读提醒**：本文中所有标注为规划新增的目录与文件（如 `src/Core/...`、`src/Features/Settings/...`）目前尚未创建，正文统一以反引号标示路径，待对应 Task 落地时同步登记 `.agent/packages.json`。
+> 版本：**V009 · 雅集流光（Atelier Flow）**
+> 配套文档：[DESIGN.md](../DESIGN.md) · [V009-PRD.md](V009-PRD.md) · [V009-TECH-SPECS.md](V009-TECH-SPECS.md) · 组件规则：[components.md](../.agent/components.md) · 编码规范：[coding.md](../.agent/coding.md) · 分包规则：[packages.md](../.agent/packages.md)
+> **状态说明（2026-12-27）**：本文既是架构规划也是执行手册。当前 `feat/v009-atelier-flow` 分支已落地的模块与任务在下文标注为 **已落地 / 部分落地**；标注 **规划 / 未落地** 的路径与接口尚未创建，不应作为现有能力引用。实际行为、数据边界与验收入口以[业务索引](../.agent/BUSINESS.md)和源码为准，产品目标见 [V009-PRD.md](V009-PRD.md)。
 
 ---
 
-## 1. 当前架构病灶盘点与拆分硬红线
+## 1. 当前架构与拆分红线
 
-### 1.1 超大“上帝文件”现状
+### 1.1 源码现状（按 2026-12-27 实测）
 
-| 文件 | 体积 | 痛点 |
+| 文件 | 原始行数 | 现状 |
 | --- | --- | --- |
-| `src/Features/Atelier/AtelierWindow.xaml` | `~117 KB` | 同时塞入主壳体、画集 4 路由、文库 2 路由、导入栏、空间抽屉与死 `AmbientHost` |
-| `src/Features/Anime/AnimePlayerView.xaml.cs` | `~96 KB` | 内联 700+ 行 HTML/CSS/JS 播放器、HTTP 代理服务、WebGL 着色器与 WPF 事件 |
-| `src/Features/Atelier/AtelierWindow.xaml.cs` | `~87 KB` | 混杂主题、窗体消息、画集状态、文库导入、快捷键与跨馆协调 |
-| `src/Features/Audio/BgmShelfView.xaml` / `.cs` | `~70 KB` / `~59 KB` | 唱片架、专辑库、珍藏、作曲家、播控条、歌词页、混音器、队列全挤在一个控件 |
-| `src/Features/Anime/AnimeShelfView.xaml.cs` | `~59 KB` | 目录筛选、追番逻辑、海报墙管理与动画耦合 |
+| `src/Features/Atelier/AtelierWindow.xaml` | `335` | 已拆为纯壳体：左轨 + 54px 顶栏 + 路由宿主 + 浮层宿主 + 灵动胶囊；四路由 / 搜索 / 空间抽屉已抽到 `Gallery/` 与 `AtelierWindow.Search.cs` |
+| `src/Features/Atelier/AtelierWindow.xaml.cs` | `1500` | 仍承担窗口装配、主题、画集状态、文库 / 原声 / 番剧协调与全局快捷键，是后续拆分重点 |
+| `src/Features/Atelier/AtelierWindow.Search.cs` | `495` | 画集搜索防抖、下拉、缩略图加载与直达 |
+| `src/Features/Audio/BgmShelfView.xaml.cs` | `1418` | 唱片架、专辑库、珍藏、作曲家、播控条、歌词页、混音 / 休眠 / 队列浮层与渲染仍在同一控件 |
+| `src/Features/Anime/AnimeShelfView.xaml.cs` | `1453` | 番剧目录、放送表、追番、源站抽屉与海报墙渲染 |
+| `src/Features/Anime/AnimePlayerView.xaml.cs` | `1105` | WebView2 生命周期、选集 / 切源、看门狗、弹幕与播放状态桥接 |
+| `src/Features/Anime/AnimeSourceEngine.cs` | `820` | MacCMS / Kazumi 规则解析、默认 8 源、测速与并发查询 |
+| `src/Features/Anime/BangumiCatalogClient.cs` | `771` | Bangumi 目录、搜索分页、放送表、图片 LRU / 磁盘缓存 |
+| `src/Features/Novels/NovelReaderView.xaml.cs` | `621` | 原生 WPF 阅读器：流式行、目录、纸色、排版面板与续读 |
+| `src/Core/Storage/AppDatabase.cs` | `663` | SQLite WAL 索引库、隔离重建与三馆缓存同步 |
+| `src/Features/Atelier/AtelierStore.cs` | `745` | `atelier.json` 配置、备份 / 隔离恢复、收藏 / 展架 / 偏好读写 |
 
-### 1.2 拆分硬红线（DeepSeek 强制遵守）
+已完成的实际拆分：
+- `src/Features/Atelier/Gallery/`：`GalleryExhibitionView`、`GalleryCollectionsView`、`GalleryFavoritesView`、`GalleryExploreView`、`AtelierSearchOverlay`、`AtelierDrawerView`；`AtelierWindow.NovelWallpaper.cs` / `NovelChrome.cs` / `Anime.cs` / `Bgm.cs` 分文件承载集成。
+- `src/Features/Novels/NovelShelfView.xaml(.cs)` 独立于主窗，通过回调契约接入。
+- `src/Features/Audio/Engine/`：`NAudioEngine`、`GaplessQueueSampleProvider`、`AmbientMixerProvider`、`AudioDspProviders`、`SmtcBridge`；`BgmMixerDrawerBuilder` 独立构建混音抽屉。
+- `src/Features/Anime/`：`AnimeProxyServer`、`DandanPlayClient`、`AnimeSourceEngine`、`BangumiCatalogClient` 分文件；播放器前端已外置至 `src/Assets/Player/`（`player.html` / `player.css` / `player.js` + `hls.min.js`，`RES-005`）。
+- `src/Core/`：日志、窗口、桌面壁纸、SQLite、目录监听、Toast、导航历史、快捷键速查、平滑滚动（`CMP-020`）。
 
-1. **单文件规模上限**：新增或重构拆分后的 C# / XAML 文件原则上 **`≤ 500 行`**；超过 `700` 行必须按职责拆出独立 `UserControl`、服务类或 `partial`（仅限同一控件分工）。
-2. **禁止内联巨型前端资源**：HTML / CSS / JS 一律外置到 `src/Assets/Player/` 或 `src/Assets/Reader/` 作为独立文件维护，禁止继续往 `.cs` 字符串里塞网页代码。
-3. **依赖单向铁律**：`App / Shell` → `Features/*` → `Core/*`。**严禁 `Core` 引用任何 `Features`**；**严禁 `Features` 之间直接访问彼此的私有控件或内部实现**，跨馆协同（伴读胶囊、切番停歌、设为文库壁纸、跨馆命令面板）一律经由 `Core` 接口或轻量事件总线通信。
-4. **既有契约零破坏**：严禁删改 [DESIGN.md](../DESIGN.md) 第 0.3 节的任何 `AutomationId`；严禁破坏 `atelier.json` 既有字段读写兼容；所有 `src/Features/Reading/` 解析层保持不依赖窗口/控件。
+**尚未创建（规划）**：`src/Features/Settings/`（设置中心）、`src/Core/Ui/CommandPalette.*`、`src/Core/Platform/SingleInstanceGuard.cs` / `TrayService.cs`、`src/Core/Net/`、`src/Assets/Reader/`（`foliate-js` 宿主）、`src/Features/Anime/LibMpvBackend.cs` / `BangumiOAuthService.cs`、`DesktopLyricsWindow` / `LrclibClient`、`GalleryDuplicateView` 等。
+
+### 1.2 拆分硬红线
+
+1. **单文件规模**：新增或重构拆分后的 C# / XAML 文件原则上 **`≤ 500` 行**；超过 `700` 行必须按职责拆出独立 `UserControl`、服务类或 `partial`（仅限同一控件分工）。既有超标文件在功能改动范围内逐步瘦身。
+2. **禁止内联巨型前端资源**：HTML / CSS / JS 外置到 `src/Assets/` 下作为独立文件维护，禁止往 `.cs` 字符串中继续塞网页代码。
+3. **依赖单向**：`App / 窗口装配` → `Features/*` → `Core/*`；`Core` 不引用 `Features`；功能组件之间不直接访问彼此私有控件，跨馆协同（伴读胶囊、番剧起播停原声、设为文库壁纸等）由主窗通过回调 / 事件与公开方法协调。
+4. **既有契约零破坏**：不得删除或重命名 [DESIGN.md](../DESIGN.md) 0.3 节列出的当前 `AutomationId`；不得删除或重命名 `atelier.json` 既有字段；`src/Features/Reading/` 解析层不引用窗口或控件。
 
 ---
 
-## 2. 目标分层架构与分包规划
+## 2. 目标分层架构与分包登记
 
 ```mermaid
 flowchart TD
-  App["App.xaml.cs / Shell (AtelierWindow <= 350L)"]
-  Core["src/Core/ (CMP-020 规划)"]
-  Gallery["src/Features/Atelier/ (CMP-016 瘦身)"]
-  Novels["src/Features/Novels/ + Reading/ (CMP-017 / CMP-014)"]
-  Audio["src/Features/Audio/ (CMP-018)"]
-  Anime["src/Features/Anime/ (CMP-019)"]
-  Settings["src/Features/Settings/ (CMP-021 规划)"]
+  App["App.xaml.cs / 窗口装配（AtelierWindow）"]
+  Core["src/Core/（CMP-020 已建，部分能力）"]
+  Gallery["src/Features/Atelier/（CMP-016）"]
+  Novels["src/Features/Novels/ + Reading/（CMP-017 / CMP-014）"]
+  Audio["src/Features/Audio/（CMP-018）"]
+  Anime["src/Features/Anime/（CMP-019）"]
+  Settings["src/Features/Settings/（CMP-021 规划，未创建）"]
 
   App --> Core
   App --> Gallery
   App --> Novels
   App --> Audio
   App --> Anime
-  App --> Settings
+  App -. 规划 .-> Settings
 
   Gallery --> Core
   Novels --> Core
   Audio --> Core
   Anime --> Core
-  Settings --> Core
+  Settings -. 规划 .-> Core
 ```
 
-### 2.1 分包扩展与内部目录规划（待对应 Sprint 创建目录时登记 `.agent/packages.json`）
+### 2.1 分包现状（对照 `.agent/packages.json`）
 
-| 包号 | 责任路径 | 状态 | 职责拆分说明 |
+| 包号 | 责任路径 | 状态 | 已落地职责 / 缺口 |
 | --- | --- | --- | --- |
-| `CMP-020` | `src/Core/` | 规划新建 | 跨馆基础设施：`Storage/`（`AppDatabase` SQLite + `SafeJsonStore`）、`Platform/`（`WindowChromeService`、`DpiHelper`、`DesktopWallpaperService`、`SingleInstanceGuard`、`TrayService`）、`Ui/`（`ToastHost`、`CommandPalette`、`NavigationHistory`、`ShortcutSheet`、`SmoothScroll`、`ThemeManager`）、`Net/`（统一 `HttpClient` + 代理）、`Diagnostics/`（`Serilog` 初始化与崩溃处理） |
-| `CMP-021` | `src/Features/Settings/` | 规划新建 | 独立「设置中心」`SettingsView.xaml(.cs)` 与 `SettingsViewModel.cs`（外观、存储清理、代理、行为、关于/更新） |
-| `CMP-016` | `src/Features/Atelier/` | 既有瘦身 | 保留纯壳体 `AtelierWindow.xaml(.cs)`（左轨 + 顶栏 + 路由宿主 + 浮层宿主，`≤ 350 行`）；抽离 `Gallery/`（`GalleryExhibitionView`、`GalleryCollectionsView`、`GalleryFavoritesView`、`GalleryExploreView`）与 `AtelierLightbox` |
-| `CMP-017` | `src/Features/Novels/` | 既有拆分 | 从 `AtelierWindow.xaml` 独立出 `NovelShelfView.xaml(.cs)`；阅读器新增 `FoliateReaderHost` 托管 `src/Assets/Reader/foliate-js/`（新增资源包号按规则取 `RES-007`），保留 `INovelReaderBackend` 抽象 |
-| `CMP-018` | `src/Features/Audio/` | 既有分层 | 拆分为 `Engine/`（`NAudioEngine`、`AmbientMixerProvider`、`SmtcBridge`、`AtlTagReader`、`LyricsParser`）与 `Views/`（`BgmShelfView`、`BgmLyricsSheet`、`BgmQueueDrawer`、`DesktopLyricsWindow`） |
-| `CMP-019` | `src/Features/Anime/` | 既有拆解 | 内联 HTML/CSS/JS 外置至 `src/Assets/Player/player.html`、`player.css`、`player.js`（复用 `RES-005`）；拆出 `AnimeProxyServer.cs`、`DandanPlayClient.cs`、`AnimeDetailView.xaml(.cs)`；抽象 `IAnimePlaybackBackend`（`WebView2Backend` / 中期 `LibMpvBackend`） |
+| `CMP-020` | `src/Core/` | 已创建（部分能力） | 已落地：`AppLogger`、`WindowChromeService` / `IWindowChromeService` / `WindowPlacement`、`DesktopWallpaperService`、`AppDatabase`（SQLite WAL）、`DirectoryWatchService`、`ToastHost` / `IToastService`、`NavigationHistory`、`ShortcutSheetOverlay`、`SmoothScroll`。缺口：统一网络 / 代理工厂、设置存储、命令面板、首次引导、单实例与托盘 |
+| `CMP-021` | `src/Features/Settings/` | 规划，未创建 | 设置中心（外观 / 存储清理 / 代理 / 行为 / 关于更新）无 UI 入口 |
+| `CMP-016` | `src/Features/Atelier/` | 已有拆分 | 壳体 `AtelierWindow.xaml` 335 行；`Gallery/` 四路由 + 搜索浮层 + 空间抽屉；`AtelierLightbox`、`AtelierFilmstrip`、`AtelierStore`、`AtelierCatalog`、`AtelierImageMeta`、`AtelierThumbs`、`AtelierPieceActions`、缩略图 LRU、`Motion/`。缺口：主窗 .cs 仍 1500 行，详情页内部变换与右键仍集中 |
+| `CMP-017` | `src/Features/Novels/` | 已拆分 | `NovelShelfView` 独立、`NovelShelf` 扫描 / 哈希去重 / 封面缓存、`NativeNovelImport` / `NovelImport`、`EpubWriter`、原生 WPF `NovelReaderView`。规划：`FoliateReaderHost` 与 `src/Assets/Reader/` 未创建 |
+| `CMP-018` | `src/Features/Audio/` | 已拆分引擎 | `AudioCatalog`、`AudioMetadataReader`、`AudioModels`、`AudioPlaybackController`、`BgmShelfView(.xaml)`、`BgmMixerDrawerBuilder`、`Engine/`（NAudio / Gapless / Ambient / DSP / SMTC）。规划：视图按 `Views/` 拆分、桌面歌词窗、LRCLIB |
+| `CMP-019` | `src/Features/Anime/` | 已拆分 | `AnimeModels`、`AnimeShelfView`、`AnimePlayerView`、`AnimeSourceEngine`、`BangumiCatalogClient`、`AnimeProxyServer`、`DandanPlayClient`；播放器前端资源 `RES-005`。规划：`AnimeDetailView`、`IAnimePlaybackBackend` / `LibMpvBackend`、`BangumiOAuthService` |
+
+其余 `CMP-001`、`CMP-014`、`DOC-*`、`VER-*`、`RES-*`、`REL-001` 及具体路径以 [packages.json](../.agent/packages.json) 为准。
 
 ---
 
-## 3. 核心 C# 接口与 SQLite Schema 契约
+## 3. 核心类型与 SQLite Schema
 
-### 3.1 跨馆核心接口契约（放置于 `src/Core/`）
+### 3.1 已落地核心类型（节选）
 
 ```csharp
-namespace PrismShelf.Core;
-
-public interface IAppDatabase : IDisposable
+// src/Core/Storage/AppDatabase.cs
+internal sealed class AppDatabase : IAppDatabase
 {
     Task InitializeAsync(CancellationToken ct = default);
-    // 各馆仓储按接口隔离取得，共享 WAL 模式单连接写入序列化
+    string? GetKv(string key);
+    Dictionary<string, GalleryIndexRow> LoadGalleryRows(string rootFolder);
+    void SyncGalleryRows(IReadOnlyList<GalleryIndexRow> upserts, IReadOnlyList<string> removedPaths);
+    Dictionary<string, NovelIndexRow> LoadNovelRowsByPath();
+    void SyncNovelRows(IReadOnlyList<NovelIndexRow> upserts, IReadOnlyList<string> removedHashes);
+    Dictionary<string, AudioIndexRow> LoadAudioRows(string rootFolder);
+    void SyncAudioRows(IReadOnlyList<AudioIndexRow> upserts, IReadOnlyList<string> removedPaths);
 }
 
-public enum ToastLevel { Info, Success, Warning, Error }
-
+// src/Core/Ui/ToastHost.xaml.cs + IToastService.cs
 public interface IToastService
 {
     void Show(string message, ToastLevel level = ToastLevel.Info,
-        string? actionText = null, Action? action = null,
-        TimeSpan? duration = null);
+        string? actionText = null, Action? action = null, TimeSpan? duration = null);
     void ShowProgress(string id, string message, double? fraction = null, Action? cancel = null);
     void CompleteProgress(string id);
 }
 
-public interface INavigationService
-{
-    bool CanGoBack { get; }
-    bool CanGoForward { get; }
-    void Push(NavEntry entry);
-    NavEntry? GoBack();
-    NavEntry? GoForward();
-    void NavigateTo(string module, string? route = null, object? payload = null);
-}
-
-public interface ICommandPaletteProvider
-{
-    string ProviderId { get; }
-    Task<IReadOnlyList<PaletteItem>> QueryAsync(string query, CancellationToken ct);
-}
-
+// src/Core/Platform/WindowChromeService.cs
 public interface IWindowChromeService
 {
-    void Attach(System.Windows.Window window);
+    void Attach(Window window);
     void ApplyBackdrop(bool lightTheme, bool useMica);
-    void SavePlacement(System.Windows.Window window);
-    void RestorePlacement(System.Windows.Window window);
+    void SetCaptionHeight(double height);
+    void SavePlacement(Window window);
+    void RestorePlacement(Window window);
 }
 
-public interface IAudioPlaybackEngine : IDisposable
-{
-    event Action<PlaybackSnapshot>? StateChanged;
-    Task LoadAndPlayAsync(string path, TimeSpan? startAt = null, CancellationToken ct = default);
-    Task PreloadNextAsync(string? path, CancellationToken ct = default); // Gapless
-    void Play();
-    void Pause(); // 50ms micro-fade
-    void Seek(TimeSpan position);
-    void SetVolume(double normalized01); // 内部对数映射
-    void SetEqBandGain(int bandIndex, float gainDb); // 10-band
-    void SetOutputDevice(string? deviceId, bool exclusive);
-    void SetAmbientLevel(string channelId, float gain01);
-}
-
-public interface INovelReaderBackend
-{
-    Task OpenAsync(string epubPath, string? initialAnchor, CancellationToken ct);
-    Task NavigateAsync(string target, CancellationToken ct);
-    Task ApplySettingsAsync(ReaderTypographyOptions options, string paperTheme);
-    Task<IReadOnlyList<BookSearchHit>> SearchAsync(string keyword, CancellationToken ct);
-    Task DisposeAsync();
-}
-
-public interface IAnimePlaybackBackend : IDisposable
-{
-    string BackendName { get; }
-    Task LoadAsync(AnimeStreamLine line, TimeSpan startAt, CancellationToken ct);
-    void PlayPause(bool? play = null);
-    void Seek(TimeSpan position);
-    void SetSpeed(double rate);
-    void SetVolume(double normalized01, bool muted);
-    void SetUpscaleMode(string mode);
-    Task<string?> CaptureSnapshotAsync(string outputPath);
-    void Suspend();
-    void Resume();
-}
+// src/Core/Ui/NavigationHistory.cs：有界 50 条历史（Push / GoBack / GoForward / Clear）
 ```
 
-### 3.2 `prism.db`（SQLite WAL）核心表结构
+功能组件不通过虚构的跨馆接口通信，当前采用：
+- `Gallery*View` 向主窗暴露路由事件与输入模型（如 `SortChanged`、`ShelfSelected`、`AddShelfRequested`）；主窗负责状态、持久化与视图刷新。
+- `NovelShelfView` 通过 `NovelShelfCallbacks` 回调契约接入打开 / 导入 / 收藏 / 进度。
+- `BgmShelfView` / `AnimeShelfView` 由主窗按需创建（惰性），暴露 `PlaybackChanged` / `PlaybackStarted` / `SearchCleared` / `CinemaFullscreenChanged` 等事件；`AtelierWindow.Bgm.cs` / `Anime.cs` / `NovelWallpaper.cs` 负责协调。
+- `AppLogger` 提供 `Initialize()`、`AttachGlobalHandlers(Application)`、`Info/Warn/Error/Fatal` 与 `CloseAndFlush()`。
+
+**规划中未落地的接口**（勿当作现状）：`ICommandPaletteProvider`、`IAnimePlaybackBackend` / `LibMpvBackend`、`INovelReaderBackend` / `FoliateReaderHost`、`BangumiOAuthService`、`SingleInstanceGuard` / `TrayService`、`ProxyHttpClientFactory`。
+
+### 3.2 `prism.db`（SQLite WAL）Schema
+
+以下 Schema 已由 `AppDatabase.SchemaSql` 实际创建；`gallery_items`、`novel_books`、`audio_tracks` 为活跃索引表，其余为已建好供后续能力使用的扩展表。删除此库可无损重建索引缓存。
 
 ```sql
 PRAGMA journal_mode = WAL;
@@ -216,7 +197,7 @@ CREATE TABLE IF NOT EXISTS novel_books (
     custom_title TEXT,
     custom_author TEXT,
     custom_cover_path TEXT,
-    status INTEGER NOT NULL DEFAULT 0, -- 0=未读 1=在读 2=已读完
+    status INTEGER NOT NULL DEFAULT 0,
     reading_seconds INTEGER NOT NULL DEFAULT 0,
     added_at INTEGER NOT NULL
 );
@@ -224,7 +205,7 @@ CREATE TABLE IF NOT EXISTS novel_books (
 CREATE TABLE IF NOT EXISTS novel_annotations (
     id TEXT PRIMARY KEY,
     content_hash TEXT NOT NULL,
-    kind TEXT NOT NULL, -- bookmark | highlight | note
+    kind TEXT NOT NULL,
     cfi_or_anchor TEXT NOT NULL,
     chapter_index INTEGER NOT NULL,
     excerpt TEXT,
@@ -250,7 +231,8 @@ CREATE TABLE IF NOT EXISTS audio_tracks (
     bit_depth INTEGER NOT NULL DEFAULT 0,
     bitrate_kbps INTEGER NOT NULL DEFAULT 0,
     replay_gain_track REAL,
-    cover_cache_path TEXT
+    cover_cache_path TEXT,
+    extra_json TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_audio_album ON audio_tracks(album, disc_no, track_no);
 
@@ -269,267 +251,133 @@ CREATE TABLE IF NOT EXISTS audio_playlist_items (
 
 CREATE TABLE IF NOT EXISTS anime_cache_meta (
     cache_key TEXT PRIMARY KEY,
-    kind TEXT NOT NULL, -- img | json
+    kind TEXT NOT NULL,
     file_path TEXT NOT NULL,
     bytes INTEGER NOT NULL,
     last_access_utc INTEGER NOT NULL
 );
 ```
 
----
-
-## 4. 成熟开源技术选型与 NuGet 迁移清单
-
-### 4.1 工程文件变更（`src/PrismShelf.csproj`）
-
-- `TargetFramework`：`net8.0-windows` → **`net8.0-windows10.0.19041.0`**（启用原生 Windows SMTC、WinRT `SpeechSynthesis` 等 API；保留 Windows 10/11 x64 兼容）。
-- 新增 `<ApplicationManifest>app.manifest</ApplicationManifest>`，声明 `PerMonitorV2` DPI 感知。
-- 保留 `IncludeNativeLibrariesForSelfExtract=true`，新增原生 DLL 包后须验证 `scripts/gallery.ps1 -Build` 单文件自解压启动无缺失。
-
-### 4.2 引入库矩阵
-
-| 库 / 组件 | 协议 | 用途 | 引入阶段 | 备注 / 风险控制 |
-| --- | --- | --- | --- | --- |
-| `Serilog` + `Serilog.Sinks.File` | Apache-2.0 | 结构化滚动文件日志与崩溃排错 | Sprint 1 | 零 UI 侵入，极小体积 |
-| `VirtualizingWrapPanel` (sbaeumlisberger) | MIT | 画集 / 文库 / 番剧大网格虚拟化 | Sprint 1 | 仅替换滚动面板容器，不影响模板样式 |
-| `Microsoft.Data.Sqlite` | MIT | 四馆统一元数据/检索/批注/缓存索引 | Sprint 2 | 注意单文件自解压 `e_sqlite3.dll` |
-| `XamlAnimatedGif` | Apache-2.0 | 画集动图 GIF/动态图真播放 | Sprint 2 | 仅在检测到 GIF 时启用 |
-| `NAudio` + `NAudio.Vorbis` | MIT | 全格式、Gapless、Crossfade、WASAPI、EQ、单图白噪音 | Sprint 2 | 若需 Opus 可补 `Concentus` (BSD) |
-| `z440.atl.core` (`ATL.NET`) | MIT | 替代 LGPL 的 TagLibSharp，读取 ID3/Vorbis/MP4/FLAC/分碟/内嵌封面 | Sprint 2 | 100% 商业友好 MIT |
-| `foliate-js`（内置静态资源，托管于已有 WebView2） | MIT | 完整 EPUB3/CSS、`<ruby>` 注音、双栏/竖排、CFI 批注、全文检索 | Sprint 2 | 零新增 NuGet 与安装体积，Readest 同源 |
-| `CommunityToolkit.Mvvm` | MIT | 新增设置中心、命令面板、番剧详情页 ViewModel | Sprint 2/3 | 渐进式引入，不强迫重写既有 code-behind |
-| `H.NotifyIcon.Wpf` | MIT | 系统托盘图标与后台听歌常驻 | Sprint 3 | 纯 WPF，不引入 WinForms 依赖 |
-| `Velopack` | MIT | 商业级桌面增量自动更新与快捷方式管理 | Sprint 3 | Squirrel 现代继任者 |
-| `CoenM.ImageHash` | Apache-2.0 | 画集相似/重复图 dHash/pHash 感知哈希查重 | Sprint 3 | 依赖小，配合 `SkiaSharp` 计算 |
-| `Flyleaf` / `Mpv.NET` (`libmpv`) | LGPL-2.1 / MIT | 番剧直链原生硬解、ASS 特效字幕、正版 Anime4K、无 Airspace | Sprint 3 | 仅负责直链；WebView2 保留网页兜底 |
-
-> **明确不采用的库**：**不整套引入 `WPF-UI` / `HandyControl` 等重型控件皮肤框架**，以免覆盖 V009 原创「雅集流光」视觉并破坏大量既有 `AutomationId` 契约；Win11 Mica / 圆角 / Snap Layouts 直接通过 ~80 行轻量 Win32 P/Invoke（`DwmSetWindowAttribute` + `WM_NCHITTEST`）实现。
+后台实际使用 `nv-` / `gallery_items` / `novel_books` / `audio_tracks` 与 `PRAGMA journal_mode=WAL`；损坏数据库隔离为 `prism.corrupt.<timestamp>.db` 后重建（`AppDatabase.ResolveDataRoot` 受 `PRISMSHELF_DATA` 隔离）。
 
 ---
 
-## 5. 分期原子开发任务清单（DeepSeek 执行卡）
+## 4. 依赖与开源组件落地矩阵
 
-> 每张任务卡为一次独立可验证的最小交付单元。完成后务必跑通该卡指定验证命令并检查 `git diff`。
+### 4.1 工程配置（已落地）
 
-### Sprint 1 · 止血、安全与丝滑地基（P0 全清）
+- `src/PrismShelf.csproj`：`TargetFramework=net8.0-windows10.0.19041.0`，`UseWPF=true`，`ApplicationManifest=app.manifest`，`IncludeNativeLibrariesForSelfExtract=true`，`Version=5.0.0`。
+- `src/app.manifest`：声明 Windows 10/11 兼容与 `PerMonitorV2` DPI 感知、`longPathAware`。
+- 发布输出：`dist\atelier\映集.exe`（由 `scripts/gallery.ps1 -Build` 生成）。
 
-#### `T1.1` Win11 原生窗口、PerMonitorV2、崩溃捕获与配置防损
-- **目标**：落地 `REQ-PLAT-01`、`REQ-PLAT-03`；代码级协议见 [V009-TECH-SPECS.md](V009-TECH-SPECS.md) **Spec A**。
-- **前置依赖**：无。
-- **涉及包号与路径**：`CMP-001`（`src/PrismShelf.csproj`、`src/app.manifest`、`src/App.xaml.cs`）、`CMP-016`（`AtelierWindow.xaml`、`AtelierWindow.xaml.cs`、`AtelierStore.cs`）、规划新建 `CMP-020`（`src/Core/Platform/WindowChromeService.cs`、`src/Core/Diagnostics/AppLogger.cs`）。
-- **关键契约与禁动红线**：移除 `AllowsTransparency="True"` 后确保最大化不遮挡任务栏且悬停最大化触发 Snap Layouts；`AtelierStore` 绝不删改旧字段，读坏 JSON 必须隔离成 `.corrupt.<ts>.json` 而非静默清空。
-- **验证命令**：`scripts/gallery.ps1 -Build` + `verify-atelier.ps1 -Dataset <图库>` + 手动测坏 `atelier.json` 恢复。
+### 4.2 实际引用的 NuGet 包（`src/PrismShelf.csproj`）
 
-#### `T1.2` 全站 V009 视觉清旧、统一 `ToastHost` 与键盘焦点环
-- **目标**：按 [DESIGN.md](../DESIGN.md) 第 1.2 节逐项清理 V008 残留，落地 `REQ-PLAT-04`（Toast/Undo + 焦点环）并补齐 2.2 节新增语义 Token。
-- **前置依赖**：`T1.1`。
-- **涉及包号与路径**：`CMP-016`（`AtelierStyles.xaml`、`AtelierLightbox.xaml(.cs)`、`AtelierWindow.xaml(.cs)`、`AtelierWindow.Search.cs`、`AtelierCards.cs`、`AtelierHero.cs`、`PieceTile.cs`、`AtelierWindow.NovelWallpaper.cs`）、规划 `CMP-020`（`src/Core/Ui/ToastHost.xaml(.cs)`）。
-- **关键契约与禁动红线**：严禁删除任何既有 `AutomationId`；删除 `DefaultDataset = @"F:\DSH\workspace\datasets"` 与 `BuildDotBrush`；修正 `\u0000loose` 搜索乱码与文库横幅铃铛色；移除过期 `"规划中"` 文案。
-- **验证命令**：`scripts/gallery.ps1 -Build` + 四套 `verify-atelier.ps1` 回归 + 读图确认 Lightbox 缩略带/弹窗/铃铛/抽屉视觉统一。
+| 包 | 版本 | 当前用途 |
+| --- | --- | --- |
+| `Serilog` + `Serilog.Sinks.File` | `4.2.0` / `6.0.0` | 按日滚动日志（保留 14 天、单文件 10 MB） |
+| `Microsoft.Data.Sqlite` | `8.0.11` | `prism.db` 三馆元数据缓存 |
+| `VirtualizingWrapPanel` | `2.1.0` | 典藏目录、番剧海报墙等虚拟化网格 |
+| `XamlAnimatedGif` | `2.3.1` | 画集详情页 GIF 动图播放 |
+| `NAudio` + `NAudio.Vorbis` | `2.2.1` / `1.5.0` | 原声单混音图、Gapless、EQ、氛围合成、WASAPI、虚拟时钟 |
+| `z440.atl.core`（`ATL.NET`） | `6.14.0` | FLAC / MP3 / M4A / OGG / Opus / WMA / AIFF 等标签、封面与 ReplayGain |
+| `Microsoft.Web.WebView2` | `1.0.2903.40` | 番剧放映室（本地 `player.local` + 代理） |
+| `SkiaSharp.Skottie` + `SkiaSharp.Views.WPF` | `2.88.9` | Fufu Lottie 动效；`AtelierImageMeta` 中 WebP / AVIF / HEIC 等延迟降级解码 |
 
-#### `T1.3` 冷启动加速、空转定时器清零与全局 `Esc` 栈
-- **目标**：落地 `REQ-PLAT-07` 与 `REQ-PLAT-04` 的 7 层 `Esc` 栈。
-- **前置依赖**：`T1.2`。
-- **涉及包号与路径**：`CMP-016`（`AtelierWindow.xaml(.cs)`、`AtelierHero.cs`、`AtelierStore.cs`、`Motion/FufuLottieView.cs`）、`CMP-018`（`AudioPlaybackController.cs`、`BgmShelfView.xaml.cs`）。
-- **关键契约与禁动红线**：`BgmView`/`AnimeView`/`FufuLottieView` 惰性创建；`FufuLottieView` 卸载释放 `Skottie.Animation`；`AtelierHero` 与 `AudioPlaybackController` 不可见/空闲停表；`AtelierStore` 收藏维护 `HashSet<string>` 并移除 getter 中的 `Normalize()`；音量/氛围滑块写盘防抖 `400ms`。
-- **验证命令**：实机采样冷启首窗 `< 500ms`、空库 WS `< 110MB`；`verify-atelier.ps1 -BgmOnly`。
-
-#### `T1.4` 番剧 P0 安全加固、真实弹幕与海报墙虚拟化
-- **目标**：落地 `REQ-ANI-01`、`REQ-ANI-02`、`REQ-ANI-07`；安全代理与弹弹play 协议见 [V009-TECH-SPECS.md](V009-TECH-SPECS.md) **Spec D**（D.1 / D.2）。
-- **前置依赖**：`T1.1`。
-- **涉及包号与路径**：`CMP-019`（`AnimePlayerView.xaml.cs`、`BangumiCatalogClient.cs`、`AnimeShelfView.xaml(.cs)`）、`RES-005`（外置 `src/Assets/Player/player.html` / `player.css` / `player.js`）。
-- **关键契约与禁动红线**：彻底消除 `qualityMenu` XSS；代理流式 `206` 分块 + 透传 `Headers` + 禁私网/回环 SSRF + 收敛 CORS；WebView2 禁弹窗与非白名单导航 + `iframe` 加 `sandbox`；切离番剧 Tab 自动暂停保存进度；接入弹弹play 真实两步 API；海报墙改 `VirtualizingWrapPanel` + 图片 LRU(150) / 磁盘上限(200MB) + 修复取消令牌传染。
-- **验证命令**：`scripts/gallery.ps1 -Build` + `verify-atelier.ps1 -AnimeOnly`。
-
-#### `T1.5` 文库 P0 止血（放行纯文、哈希去重、缓存与虚拟化）
-- **目标**：落地 `REQ-NOV-01`、`REQ-NOV-02`。
-- **前置依赖**：`T1.1`。
-- **涉及包号与路径**：`CMP-017`（`NativeNovelImport.cs`、`NovelShelf.cs`、`NovelRecentStrip.xaml.cs`、`NovelReaderView.xaml.cs`）、`CMP-014`（`EpubBook.cs`）、`CMP-016`（`AtelierWindow.xaml(.cs)`）。
-- **关键契约与禁动红线**：`CopyAsync` 改 `requireIllustrated: false`；书库按内容指纹去重并兼容旧进度键；封面写入磁盘缓存懒加载；清空隐藏视图 `ItemsSource` + 虚拟化 + 搜索 `150ms` 防抖；修 `NovelRecentStrip` 劫持垂直滚轮与单屏章进度 `0%`。
-- **验证命令**：`verify-atelier.ps1 -NovelOnly -NovelBooks <目录>` + `-NovelStress` + 自测导入纯文字 EPUB 与双目录同书去重。
-
-#### `T1.6` 画集 P0 止血与 `AtelierWindow` 瘦身预拆
-- **目标**：落地 `REQ-GAL-02`（基础虚拟化）、`REQ-GAL-03`（分档/去重/LRU）并从 `AtelierWindow` 抽离画集与文库视图。
-- **前置依赖**：`T1.2`、`T1.3`。
-- **涉及包号与路径**：`CMP-016`（拆分 `src/Features/Atelier/Gallery/*`，`AtelierWindow.xaml` 瘦身至 `≤ 350 行`、`AtelierThumbs.cs`）、`CMP-017`（独立 `NovelShelfView.xaml(.cs)`）。
-- **关键契约与禁动红线**：列表切 `VirtualizationMode="Recycling"` + `VirtualizingWrapPanel`；缩略图按 `360/720/1280` 分档 + 并发去重 + `2GB` 磁盘 LRU；搜索加 `120ms` 防抖；完整保留所有既有 `AutomationId`。
-- **验证命令**：`scripts/gallery.ps1 -Build` + `verify-atelier.ps1 -Dataset <图库>` + `-NovelOnly`。
-
-#### `T1.7` V009 实机设计图档迁档与证据封版
-- **目标**：将设计归档与实机证据由 V008 正式迁至 `V009-atelier-flow`；完整步骤见 [V009-TECH-SPECS.md](V009-TECH-SPECS.md) **Spec E**。
-- **前置依赖**：`T1.1`–`T1.6` 全部验收通过。
-- **涉及包号与路径**：`DOC-005`（`design/README.md`、`design/versions/`、`DESIGN.md`）、`DOC-001`（`README.md`）、`VER-005`（`verify/evidence/`）。
-- **关键契约与禁动红线**：`design/versions/` 与 `verify/evidence/` 必须同步只保留唯一目录名 `V009-atelier-flow`；`manifest.tsv` 表头严格 `path\tsha256\tbytes\twidth\theight` 且逐图哈希/尺寸完全匹配；`README.md` 须链接全部主图。
-- **验证命令**：`powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\packages.ps1 -RequireOutputs` + `test-packages.ps1`。
+**规划但尚未引入**：`foliate-js`（静态资源）、`CommunityToolkit.Mvvm`、`H.NotifyIcon.Wpf`、`Velopack`、`CoenM.ImageHash`、`Flyleaf` / `Mpv.NET`。
+**不采用**：整套 `WPF-UI` / `HandyControl` 等重型控件皮肤框架；Win11 窗口细节由 `WindowChromeService` 的轻量 P/Invoke 完成。
 
 ---
 
-### Sprint 2 · 商业级核心体验跃升（P1 主力）
+## 5. 分期任务与当前状态
 
-#### `T2.1` SQLite 统一索引层与目录实时监听
-- **目标**：落地 `REQ-GAL-01` 及文库/原声 SQLite 增量索引基座。
-- **前置依赖**：`T1.5`、`T1.6`。
-- **涉及包号与路径**：`CMP-001`（引入 `Microsoft.Data.Sqlite`）、`CMP-020`（`src/Core/Storage/AppDatabase.cs`）、`CMP-016/017/018` 各目录扫描器。
-- **关键契约**：按第 3.2 节建表；源目录保持绝对只读；`FileSystemWatcher` 防抖 `500ms` 增量同步。
-- **验证命令**：大库冷扫/二次重启基准对比 + 全套 `verify-atelier.ps1`。
+> 任务卡目标详见 [V009-PRD.md](V009-PRD.md) 与 [V009-TECH-SPECS.md](V009-TECH-SPECS.md)。以下为当前分支的实际完成度。
 
-#### `T2.2` 全站桌面高频交互（右键、拖拽、桌面壁纸、历史栈、平滑滚动）
-- **目标**：落地 `REQ-GAL-05`、`REQ-GAL-06`、`REQ-PLAT-04`（导航历史与快捷键速查）。
-- **前置依赖**：`T1.6`。
-- **涉及包号与路径**：`CMP-020`（`DesktopWallpaperService.cs`、`NavigationHistory.cs`、`SmoothScroll.cs`）、`CMP-016`（`PieceTile.cs`、`AtelierLightbox.xaml(.cs)`）。
-- **验证命令**：实测拖图出站、拖文件夹入站、设为桌面壁纸、鼠标侧键返回与右键菜单。
+### Sprint 1 · 止血、安全与丝滑地基
 
-#### `T2.3` 画集专业化（缩放/多维筛选/自定义展架/现代格式/AI Prompt）
-- **目标**：落地 `REQ-GAL-03`（SkiaSharp WebP/AVIF + `XamlAnimatedGif`）、`REQ-GAL-04`、`REQ-GAL-07`、`REQ-GAL-08`。
-- **前置依赖**：`T2.1`、`T2.2`。
-- **涉及包号与路径**：`CMP-016`、`CMP-001`（引入 `XamlAnimatedGif`）。
-- **验证命令**：`verify-atelier.ps1 -Dataset <图库>` + 手动核验 4K 真 1:1 光标缩放、自定义展架多归属、WebP/GIF 与 PNG Prompt 复制。
+| 任务 | 状态 | 已落地内容 / 缺口 |
+| --- | --- | --- |
+| `T1.1` Win11 原生窗口、DPI、崩溃捕获与配置防损 | 已落地 | `WindowChromeService`（Snap Layouts、任务栏防遮挡、DWM 圆角 / 暗色标题栏、多屏位置记忆）、`PerMonitorV2` 清单、`AppLogger` 全局异常与日志、`AtelierStore` 备份轮转与损坏隔离、`AppDatabase` 损坏隔离重建 |
+| `T1.2` 全站 V009 视觉清旧、Toast 与焦点环 | 已落地 | 颜色 / 语义 Token、`AtelierFocusVisual`、`ToastHost`、Lightbox 发丝线与圆角、删除硬编码路径 / 死节点 / 过期文案、文库横幅铃铛对比、阅读态不加载整窗壁纸 |
+| `T1.3` 冷启动加速、空转定时器与 Esc 栈 | 部分落地 | 原声 / 番剧视图惰性创建、Fufu 动画卸载释放、`Esc` 统一逐层关闭栈与部分定时器停止；未做完整启动 SLA 与全量空闲 CPU 采样固化 |
+| `T1.4` 番剧安全、真实弹幕与海报墙虚拟化 | 已落地 | `AnimeProxyServer`（SSRF 校验、4 MiB 流式转发、`Range` / `206`、CORS 收敛、HLS 改写）、`player.html` 外置与沙箱、防 XSS、`DandanPlayClient` 两步匹配 + 签名、Canvas 弹幕、海报墙虚拟化与内存 / 磁盘 LRU |
+| `T1.5` 文库止血（纯文字、哈希去重、缓存、虚拟化） | 已落地 | 纯文字 EPUB 放行、SHA-256 去重、`sha256:` 进度 / 珍藏键、`novel_books` + 封面缓存、双视图虚拟化、150ms 防抖、滚轮修复、单屏章 100% |
+| `T1.6` 画集止血与主窗瘦身 | 部分落地 | 三档缩略图 + 并发去重 + 2 GiB 磁盘 LRU + 内存 LRU + Skia 降级、`SmoothScroll`、`PageStep=56` 增量追加、`Gallery/` 视图与 `NovelShelfView` 拆分、`AtelierWindow.xaml` 335 行；`AtelierWindow.xaml.cs` 仍 1500 行，未达到整体 ≤350 行目标 |
+| `T1.7` V009 设计图档迁档与证据封版 | 已落地 | `design/versions/V009-atelier-flow/` 与 `verify/evidence/V009-atelier-flow/R001/` 为当前唯一版本，`V008` 目录已移除，清单可经 `packages.ps1` 校验 |
 
-#### `T2.4` 原声引擎换代（`NAudio` + `ATL.NET`）与 Windows SMTC
-- **目标**：落地 `REQ-BGM-01`、`REQ-BGM-02`、`REQ-BGM-03`；单图拓扑、Gapless、Hann 窗环形缓冲与 SMTC Interop 协议见 [V009-TECH-SPECS.md](V009-TECH-SPECS.md) **Spec B**。
-- **前置依赖**：`T1.3`、`T2.1`。
-- **涉及包号与路径**：`CMP-001`（TFM 升 `net8.0-windows10.0.19041.0`，引入 `NAudio`、`NAudio.Vorbis`、`z440.atl.core`）、`CMP-018`（拆分 `Engine/`）。
-- **验证命令**：`verify-atelier.ps1 -BgmOnly` + 实机测试 Win11 SMTC 封面卡片、Gapless 联奏、M4A/OGG 标签与 60s 白噪音无停顿。
+### Sprint 2 · 商业级核心体验跃升
 
-#### `T2.5` 原声真实队列、自定义歌单、进度拖拽与多编码歌词
-- **目标**：落地 `REQ-BGM-04`（离屏柔焦、冻结画刷、黑胶续转）、`REQ-BGM-05`、`REQ-BGM-06`；衔接 Spec B 的播控状态事件与断点续播。
-- **前置依赖**：`T2.4`。
-- **涉及包号与路径**：`CMP-018`（拆分 `Views/BgmLyricsSheet`、`Views/BgmQueueDrawer`）。
-- **验证命令**：`verify-atelier.ps1 -BgmOnly` + 实测队列拖拽、Shift-JIS LRC、歌词页 `Space` 与进度拖拽。
+| 任务 | 状态 | 已落地内容 / 缺口 |
+| --- | --- | --- |
+| `T2.1` SQLite 统一索引与目录监听 | 已落地 | `AppDatabase` 全量 Schema、画集 / 文库 / 原声缓存读写、`DirectoryWatchService` 500ms 防抖只读监听 |
+| `T2.2` 右键、拖拽、桌面壁纸、历史栈与平滑滚动 | 已落地 | `AtelierPieceActions` 右键菜单、拖入文件夹 / 拖图出站、`DesktopWallpaperService`、`NavigationHistory`（`Alt+←/→`、鼠标侧键）、`F1` / `?` 速查、`SmoothScroll` |
+| `T2.3` 画集专业化（缩放 / 筛选 / 展架 / 现代格式 / Prompt） | 部分落地 | 光标居中 0.25×–8×、真 1:1、`R` 旋转、`H` 镜像、5s 幻灯片、GIF、排序 / 比例 / 4K+ / 格式筛选、PNG Prompt / EXIF、自定义展架与多归属、Skia 降级；缺本地用户标签 / 星级编辑、主色筛选、密度滑块 / 4 布局、多选批量与查重 |
+| `T2.4` 原声引擎换代与 SMTC | 已落地 | `NAudio` 单混音图、Gapless、交叉淡入、ReplayGain、10 段 EQ、WASAPI 共享 / 独占与虚拟时钟、SMTC 与任务栏三键、`LastPositionSeconds` 断点恢复 |
+| `T2.5` 原声队列、歌单、进度与多编码歌词 | 部分落地 | 播放队列抽屉（收藏 / 专辑 / 全库集合）、A-B 循环、定时休眠渐隐、氛围 6 路内存合成、三语 / 双语歌词页；缺自定义歌单 CRUD / M3U8、拖拽 Seek、手滚防抢占、歌词偏移与多编码识别 |
+| `T2.6` 阅读器换代（`foliate-js`）与书库增强 | 未落地 | 未引入 `foliate-js`、WebView2 阅读宿主、注音 / 双栏 / 竖排、批注 / 书签 / 全文检索、TTS、书库排序 / 状态 / TXT·PDF 导入；现有原生 WPF 阅读器可继续演进 |
+| `T2.7` 番剧详情页、源站流式竞速与播控增强 | 部分落地 | Bangumi 年份 / 筛选修复、UA、错误重试面板、开源源抽屉 + 8 默认源、MacCMS / Kazumi 订阅、测速、12s 看门狗、失败换源、同进度切源、跳过 OP、±10s / ±5s / 长按 2×、倍速、超分、比例、弹幕样式、全屏、PNG 截图；缺番剧详情页、首源先播、5s 自动连播、PiP、>100 集分页、429 退避与社区源订阅引导 |
 
-#### `T2.6` 轻小说阅读器换代（WebView2 + `foliate-js`）与书库增强
-- **目标**：落地 `REQ-NOV-03`、`REQ-NOV-04`、`REQ-NOV-05`、`REQ-NOV-06`；流式 EPUB、`postMessage` 协议与 17 个阅读器 AutomationId 兼容方案见 [V009-TECH-SPECS.md](V009-TECH-SPECS.md) **Spec C**。
-- **前置依赖**：`T1.5`、`T2.1`。
-- **涉及包号与路径**：`CMP-017`（`FoliateReaderHost`）、规划 `RES-007`（`src/Assets/Reader/foliate-js/`）、`CMP-014`（`EpubWriter` 支持 TXT 转 EPUB）。
-- **关键契约**：阅读器三色主题联动；消除顶部 `44px` 空窗控条；批注按 SHA-256 写入 `prism.db`；完整保留 Spec C.3 列出的全部 17 个阅读器 `AutomationId` 并在 `INovelReaderBackend` 下保留原 `NativeWpfReaderBackend` 降级兜底。
-- **验证命令**：`verify-atelier.ps1 -NovelOnly -NovelBooks <目录>` + `-NovelStress` + 日轻 `<ruby>` 注音、双栏、竖排与划词高亮实测。
+### Sprint 3 · 商业化完整度与护城河（全部未落地）
 
-#### `T2.7` 番剧详情页、源站流式竞速与播控/合规跃升
-- **目标**：落地 `REQ-ANI-03`、`REQ-ANI-04`、`REQ-ANI-05`；源站流式竞速协议见 [V009-TECH-SPECS.md](V009-TECH-SPECS.md) **Spec D**（D.3）。
-- **前置依赖**：`T1.4`。
-- **涉及包号与路径**：`CMP-019`（新增 `AnimeDetailView.xaml(.cs)`、`AnimeSourceEngine.cs`、`BangumiCatalogClient.cs`、`AnimePlayerView.xaml.cs`）。
-- **关键契约**：不再内置 8 个采集站域名，改为首次引导导入社区订阅；保持 `verify-atelier.ps1 -AnimeOnly` 本地模拟源测试通过。
-- **验证命令**：`verify-atelier.ps1 -AnimeOnly` + 960px 窄窗底栏与 100+ 集分页验证。
+| 任务 | 状态 | 规划范围 |
+| --- | --- | --- |
+| `T3.1` 设置中心、托盘、单实例与自动更新 | 未落地 | `SettingsView`、系统托盘、`SingleInstanceGuard`、缓存治理、强调色 / Mica 开关、`Velopack` |
+| `T3.2` 跨馆命令面板与首次运行引导 | 未落地 | `Ctrl+K` 升级为跨馆命令面板（`>` 命令）、4 馆轻引导 |
+| `T3.3` 相似 / 重复图查重与本地元数据覆盖层 | 未落地 | pHash / dHash、`gallery_user_meta` / `gallery_shelves` UI、回收站安全清理 |
+| `T3.4` 桌面悬浮歌词、主色氛围与 LRCLIB | 未落地 | 置顶 / 穿透桌面歌词窗、封面色氛围、在线歌词 |
+| `T3.5` `libmpv` 双后端与 Bangumi OAuth2 | 未落地 | `IAnimePlaybackBackend` / `LibMpvBackend`、Anime4K / ASS 字幕、DPAPI 加密 Token 与双向同步 |
 
----
+### 5.1 阶段闸门核对
 
-### Sprint 3 · 商业化完整度与护城河（P2）
-
-#### `T3.1` 独立「设置中心」、系统托盘、单实例守护与 `Velopack` 自动更新
-- **目标**：落地 `REQ-PLAT-02`、`REQ-PLAT-06`；单实例命名隔离与管道唤醒协议见 [V009-TECH-SPECS.md](V009-TECH-SPECS.md) **Spec A**（A.7）。
-- **前置依赖**：`T1.1`、`T2.1`（`prism.db` 存储统计）。
-- **涉及包号与路径**：规划新建 `CMP-021`（`src/Features/Settings/SettingsView.xaml(.cs)`、`SettingsViewModel.cs`）、`CMP-020`（`src/Core/Platform/SingleInstanceGuard.cs`、`TrayService.cs`、`src/Core/Net/ProxyHttpClientFactory.cs`）、`CMP-001`（引入 `H.NotifyIcon.Wpf`、`CommunityToolkit.Mvvm`、`Velopack`）。
-- **关键契约与禁动红线**：单实例 `Mutex`/`NamedPipe` 必须按 `PRISMSHELF_DATA` 哈希隔离，绝不阻断自动化测试多实例；外观跟随 Windows `AppsUseLightTheme` 实时响应；清理缓存绝不动收藏/进度/源目录；保留 `RailSettingsBtn`、`AtelierSettingsView`。
-- **验证命令**：`scripts/gallery.ps1 -Build` + 双击双开仅存单实例 + 切换系统深浅色联动 + 缓存分项体积归零测试 + 代理对 Bangumi 生效验证。
-
-#### `T3.2` 全站跨馆 `Ctrl+K` 命令面板与首次运行 4 馆轻引导
-- **目标**：落地 `REQ-PLAT-05`、`REQ-PLAT-08`。
-- **前置依赖**：`T1.6`、`T2.1`、`T3.1`。
-- **涉及包号与路径**：`CMP-020`（`src/Core/Ui/CommandPalette.xaml(.cs)`、`OnboardingOverlay.xaml(.cs)`）、`CMP-016/017/018/019` 各馆实现 `ICommandPaletteProvider` 注册。
-- **关键契约与禁动红线**：`Ctrl+K` 统一唤起跨馆面板，支持 `>` 命令前缀（切换主题 / 打开设置 / 清缓存 / 刷新目录 / 打开日志）；`Ctrl+F` 保留为当前页本地筛选；首次引导（`!HasOnboarded`）可一键跳过且绝不覆盖用户已有目录配置。
-- **验证命令**：`scripts/gallery.ps1 -Build` + 空 `PRISMSHELF_DATA` 启动出现 `AtelierOnboardingOverlay` + 文库页 `Ctrl+K` 跨馆搜索并直达原声播放/设置页。
-
-#### `T3.3` 画集相似/重复图查重与本地打标/星评覆盖层
-- **目标**：落地 `REQ-GAL-07`（重复图查重与本地元数据闭环）。
-- **前置依赖**：`T2.1`、`T2.3`。
-- **涉及包号与路径**：`CMP-001`（引入 `CoenM.ImageHash`）、`CMP-016`（`src/Features/Atelier/Gallery/GalleryDuplicateView.xaml(.cs)`、元数据编辑侧栏）。
-- **关键契约与禁动红线**：源图目录全程只读（用户标签/星评/备注仅写 `prism.db` `gallery_user_meta` 表）；查重清理须弹出二次确认并仅移入 Windows 回收站（`Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(..., SendToRecycleBin)`），严禁静默硬删；无 `manifest.jsonl` 图库打标后可在探索页正常检索。
-- **验证命令**：`verify-atelier.ps1 -Dataset <图库>` + 复制同图/缩放图验证相似组检出及回收站确认流程。
-
-#### `T3.4` 原声桌面悬浮歌词窗、封面主色氛围与 LRCLIB 在线歌词
-- **目标**：落地 `REQ-BGM-07`。
-- **前置依赖**：`T2.5`。
-- **涉及包号与路径**：`CMP-018`（`src/Features/Audio/Views/DesktopLyricsWindow.xaml(.cs)`、`Engine/AlbumAccentExtractor.cs`、`Engine/LrclibClient.cs`）。
-- **关键契约与禁动红线**：悬浮歌词窗支持置顶、字号/透明度、锁定鼠标穿透（Win32 `WS_EX_TRANSPARENT | WS_EX_LAYERED`）及从托盘/播控条一键解锁；主色提取在后台线程降采样计算并确保与前景字对比度 ≥ 4.5:1；LRCLIB 检索须可关闭且受 `ProxyHttpClientFactory` 统一代理与超时约束。
-- **验证命令**：`verify-atelier.ps1 -BgmOnly` + 实测锁定穿透点击底层应用 + 切专辑背景渐变过渡 + 无本地 `.lrc` 曲目在线拉取。
-
-#### `T3.5` 番剧直链 `libmpv` 双后端与 Bangumi OAuth2 双向同步
-- **目标**：落地 `REQ-ANI-06`、`REQ-ANI-08`；双后端与 OAuth2/DPAPI 协议见 [V009-TECH-SPECS.md](V009-TECH-SPECS.md) **Spec D**（D.4 / D.5）。
-- **前置依赖**：`T2.7`、`T3.1`（代理与设置页 OAuth 入口）。
-- **涉及包号与路径**：`CMP-001`（按选型引入 `Flyleaf` 或 `Mpv.NET`）、`CMP-019`（`IAnimePlaybackBackend`、`LibMpvBackend.cs`、`WebView2Backend.cs`、`BangumiOAuthService.cs`）。
-- **关键契约与禁动红线**：直链 `HLS/MP4/MKV` 走 `LibMpvBackend`（无 Airspace 遮挡、支持 ASS 字幕与正版 Anime4K），网页 `iframe` 保留 `WebView2Backend`；缺乏 `libmpv` 原生库时自动降级；OAuth Token 必须经 DPAPI `DataProtectionScope.CurrentUser` 加密落盘，严禁明文写入 `atelier.json`。
-- **验证命令**：`verify-atelier.ps1 -AnimeOnly` + 实机测试 10-bit HEVC + ASS 字幕 + Anime4K 着色器 + 抽屉叠在视频上方无遮挡 + OAuth 令牌加密存储核验。
-
----
-
-## 6. 全周期执行拓扑、总验闸门与 DeepSeek 派单 SOP
-
-### 6.1 全周期 19 卡串/并行拓扑与三阶段总验闸门
-
-```mermaid
-flowchart LR
-  T11["T1.1 壳体/DPI/防损"] --> T12["T1.2 V009清旧/Toast"]
-  T11 --> T14["T1.4 番剧安全/弹幕"]
-  T11 --> T15["T1.5 文库止血/缓存"]
-  T12 --> T13["T1.3 冷启/停表/Esc"]
-  T13 --> T16["T1.6 画集虚拟化/拆壳"]
-  T14 --> G1{{"Sprint 1 Gate"}}
-  T15 --> G1
-  T16 --> G1
-  G1 --> T17["T1.7 V009图档迁档"]
-
-  T17 --> T21["T2.1 SQLite统一索引"]
-  T17 --> T22["T2.2 右键/拖拽/壁纸"]
-  T17 --> T27["T2.7 番剧详情/竞速"]
-  T21 --> T23["T2.3 画集专业化"]
-  T22 --> T23
-  T21 --> T24["T2.4 NAudio/SMTC"]
-  T24 --> T25["T2.5 真实队列/歌词"]
-  T21 --> T26["T2.6 foliate-js阅读器"]
-  T23 --> G2{{"Sprint 2 Gate"}}
-  T25 --> G2
-  T26 --> G2
-  T27 --> G2
-
-  G2 --> T31["T3.1 设置中心/托盘/更新"]
-  G2 --> T33["T3.3 查重/本地打标"]
-  G2 --> T34["T3.4 桌面歌词/LRCLIB"]
-  T31 --> T32["T3.2 跨馆Ctrl+K/引导"]
-  T31 --> T35["T3.5 libmpv/OAuth2"]
-  T32 --> G3{{"Sprint 3 Gate"}}
-  T33 --> G3
-  T34 --> G3
-  T35 --> G3
-```
-
-| 总验闸门 | 强制退出标准（全部退出码 `0` 方可进入下一阶段） |
+| 闸门 | 当前状态与尚未满足的退出条件 |
 | --- | --- |
-| **`Sprint 1 Gate`**（`T1.1`–`T1.7`） | 全部 P0 缺陷与安全漏洞清零；冷启首窗 `< 500ms`、空库 WS `< 110MB`；`V009-atelier-flow` 实机图档迁档完成；`-Build` + 全部 5 套 `verify-atelier.ps1` + 3 个治理脚本全绿 |
-| **`Sprint 2 Gate`**（`T2.1`–`T2.7`） | SQLite 增量索引、`NAudio` + SMTC、`foliate-js`（`<ruby>`/双栏/竖排/批注）、番剧详情页与流式竞速稳定；`-Build` + 全部 5 套 `verify-atelier.ps1` + 3 个治理脚本全绿 |
-| **`Sprint 3 Gate`**（`T3.1`–`T3.5`） | 设置中心、单实例、系统托盘、`Velopack`、跨馆 `Ctrl+K`、查重、桌面歌词、`libmpv` 双后端与 OAuth2 全闭环；达成 [V009-PRD.md](V009-PRD.md) 第 1.2 节全部量化 SLA；3 个治理脚本与 `-RequireOutputs` 全绿 |
+| Sprint 1 Gate（`T1.1`–`T1.7`） | 功能主体已落地；`T1.3` 的量化启动 / CPU SLA 与 `T1.6` 的主窗 .cs 瘦身未收口；量化指标须按 PRD 实测后另行登记 |
+| Sprint 2 Gate（`T2.1`–`T2.7`） | `T2.1/T2.2/T2.4` 已落地，`T2.3/T2.5/T2.7` 部分落地，`T2.6` 未落地；不得宣称 Sprint 2 通过 |
+| Sprint 3 Gate（`T3.1`–`T3.5`） | 全部未落地 |
 
-### 6.2 每次接单标准流程（6 步闭环）
+---
+
+## 6. 执行流程、验收闸门与派单模板
+
+### 6.1 每次接单标准流程
 
 1. 先查业务索引：`powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\business.ps1` 与 `-Id <BIZ-*>`。
-2. 必读契约：[DESIGN.md](../DESIGN.md)（锁定视觉 Token 与 AutomationId 禁删表）+ 本文档对应 `T*` 任务卡 + 涉及的 [V009-TECH-SPECS.md](V009-TECH-SPECS.md) Spec。
-3. 小步实现：单次 PR/提交只做一个 `T*`；新文件控制 `≤ 500 行`；遵循 [.agent/coding.md](../.agent/coding.md)（C# 4 空格 CRLF、XAML 2 空格 CRLF、新增公共方法写 `/// <summary>`、PowerShell UTF-8 BOM）。
-4. 同步治理：新建目录时登记 `.agent/packages.json`；行为/入口变化同步更新 `.agent/BUSINESS.md`（每节 `≤ 40 行且 ≤ 4 KiB`）。
-5. 强制验证：
+2. 必读契约：[DESIGN.md](../DESIGN.md)（视觉 Token 与当前 AutomationId 禁删表）+ [V009-PRD.md](V009-PRD.md) 对应 `REQ-*` + 本文对应任务状态 + 涉及的 [V009-TECH-SPECS.md](V009-TECH-SPECS.md) 协议。
+3. 小步实现：单次提交只做一个可独立审阅的目的；新增文件控制 `≤ 500` 行；遵循 [.agent/coding.md](../.agent/coding.md)（C# 4 空格 CRLF、XAML 2 空格 CRLF、新增公共方法写 `/// <summary>`、PowerShell UTF-8 BOM）。
+4. 同步治理：新建目录时登记 `.agent/packages.json`；行为 / 入口变化同步更新 `.agent/BUSINESS.md`（每节 `≤ 40` 行且 `≤ 4 KiB`）；未落地规划与现状分开记录。
+5. 强制验证（按改动范围选择，文档 / 包号 / 设计归档类改动也必须通过治理脚本）：
    - `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\gallery.ps1 -Build`
-   - 对应模块 `verify-atelier.ps1`（画集 / 文库 / 压测 / `-BgmOnly` / `-AnimeOnly`）
+   - 对应模块 `verify\verify-atelier.ps1`（画集 / 文库 / 压测 / `-BgmOnly` / `-AnimeOnly`）
    - `business.ps1 -Check`、`packages.ps1 -RequireOutputs`、`test-packages.ps1`
-6. 提交交付：使用约定提交格式（如 `🐛 fix(novels): 放行纯文字 EPUB 导入并按内容哈希去重`），说明涉及 `BIZ-*`、`CMP-*` 与实测退出码。
+6. 提交交付：使用约定提交格式（如 `📝 docs(atelier): 按当前实现更新 V009 文档`），说明涉及 `BIZ-*`、`CMP-*` 与实测退出码。
 
-### 6.3 可直接复制的 DeepSeek 派单 Prompt 模板
+### 6.2 闸门退出标准
+
+| 闸门 | 退出标准 |
+| --- | --- |
+| **Sprint 1 Gate** | 全部 P0 缺陷与安全漏洞清零；冷启首窗 `< 500ms`、空库 WS `< 110MB`；设计图档迁档完成；`-Build` + 五套 `verify-atelier.ps1` + 三个治理脚本全绿 |
+| **Sprint 2 Gate** | SQLite 增量索引、`NAudio` + SMTC、`foliate-js`（注音 / 双栏 / 竖排 / 批注）、番剧详情页与流式竞速稳定；`-Build` + 五套回归 + 三个治理脚本全绿 |
+| **Sprint 3 Gate** | 设置中心、单实例、系统托盘、`Velopack`、跨馆 `Ctrl+K`、查重、桌面歌词、`libmpv` 双后端与 OAuth2 全闭环；达成 PRD 第 1.2 节量化 SLA；三个治理脚本与 `-RequireOutputs` 全绿 |
+
+### 6.3 派单 Prompt 模板
 
 ```markdown
 请严格按仓库治理约定执行「映集」V009 开发任务：<填入任务编号，如 T1.1 / T2.4 / T3.1>。
 
 1. 先阅读：
    - AGENTS.md
-   - DESIGN.md（第 0.3 节 AutomationId 禁删清单、第 1.2 节清旧清单、第 2 节 V009 颜色 Token）
+   - DESIGN.md（0.3 节 AutomationId 禁删表、1.2 节防回归约束、2 节颜色 Token）
    - docs/V009-PRD.md 中对应的 REQ-* 条目
-   - docs/V009-ARCHITECTURE.md 中的任务卡 <T*.*>、第 1.2 节拆分硬红线与第 6.1 节闸门
-   - docs/V009-TECH-SPECS.md 中本卡引用的 Spec <A/B/C/D/E>（严格按协议常量、接口与边界实现，勿自行另发明方案）
+   - docs/V009-ARCHITECTURE.md 中的任务状态与闸门、docs/V009-TECH-SPECS.md 中对应的 Spec
+   - .agent/BUSINESS.md 中涉及的业务编号
 
 2. 硬约束：
-   - 一次只完成本任务卡范围，不顺手重写无关模块；
+   - 一次只完成本任务卡范围内可独立审阅的改动；
    - 严禁删除或重命名任何既有 AutomationId 与 atelier.json 既有字段；
    - 源图库、自选 EPUB 目录、本地原声目录全程只读；
    - 严禁在业务控件中写死未登记的十六进制色值；运行时创建的复用 Brush/Geometry 必须 .Freeze()；
-   - 若新建顶层目录或组件包，须同步登记 .agent/packages.json；若行为/入口变动，须同步回写 .agent/BUSINESS.md（单节 <=40 行、<=4KiB）。
+   - 若新建顶层目录或组件包，须同步登记 .agent/packages.json；若行为/入口/数据契约变动，须同步回写 .agent/BUSINESS.md 与文档状态表。
 
-3. 完成后必须依次执行并报告真实结果与退出码：
+3. 完成后必须依次执行并报告真实结果与退出码（按改动范围）：
    - powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\gallery.ps1 -Build
    - 对应模块的 verify\verify-atelier.ps1 回归
    - powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent\tools\business.ps1 -Check

@@ -1,8 +1,53 @@
 # 映集 · V009 商业化正式产品需求文档（PRD）
 
-> 版本：**V009 · 雅集流光（Atelier Flow）**  
-> 关联设计契约：[DESIGN.md](../DESIGN.md) · 架构拆分与执行手册：[V009-ARCHITECTURE.md](V009-ARCHITECTURE.md) · 业务索引：[BUSINESS.md](../.agent/BUSINESS.md)  
-> 文档定位：面向研发（含 DeepSeek 分期执行）的唯一正式功能与验收基线。所有条目均以 `REQ-*` 唯一编号，标注优先级（`P0` 阻断/安全/性能地基、`P1` 商业核心体验、`P2` 完整度与护城河）及可量化的验收标准。
+> 版本：**V009 · 雅集流光（Atelier Flow）**
+> 关联设计契约：[DESIGN.md](../DESIGN.md) · 架构拆分与执行手册：[V009-ARCHITECTURE.md](V009-ARCHITECTURE.md) · 业务索引：[BUSINESS.md](../.agent/BUSINESS.md)
+> 文档定位：面向研发的 V009 产品需求与验收目标。所有条目均以 `REQ-*` 唯一编号，标注优先级（`P0` 阻断/安全/性能地基、`P1` 商业核心体验、`P2` 完整度与护城河）及验收标准；**本文描述的是目标，不代表全部已实现**。
+
+### 当前实现状态速览（2026-12-27）
+
+> 当前 `feat/v009-atelier-flow` 分支的实际行为、入口与验收场景以[业务索引](../.agent/BUSINESS.md)及源码为准。未落地条目属于路线图，不得在用户文档中当作现有功能。
+
+| 需求 | 状态 | 说明 |
+| --- | --- | --- |
+| `REQ-PLAT-01` | 已落地 | 原生 `WindowChrome`、`PerMonitorV2`、Snap Layouts、任务栏防遮挡、多屏位置记忆与 DWM 圆角/暗色标题栏；Mica 仅保留服务分支，未启用 UI 开关 |
+| `REQ-PLAT-02` | 未落地 | 无单实例守护与系统托盘 |
+| `REQ-PLAT-03` | 已落地 | Serilog 滚动日志、全局异常处理与恢复对话框、`atelier.json` 轮转 `.bak` / 隔离损坏文件、`prism.db` 损坏隔离重建 |
+| `REQ-PLAT-04` | 部分落地 | 窗口级 `ToastHost`（含动作/撤销时长）、统一 `Esc` 栈、有界 `NavigationHistory`、快捷键速查与焦点环已落地；Undo 仅覆盖已有接入点 |
+| `REQ-PLAT-05` | 未落地 | `Ctrl+K` 仍是画集实时下拉搜索，未升级为跨馆命令面板 |
+| `REQ-PLAT-06` | 未落地 | 无设置中心与强调色 / Mica / 缓存清理入口 |
+| `REQ-PLAT-07` | 部分落地 | 原声与番剧视图惰性创建、Fufu 动画卸载释放、部分定时器停止；无量化 SLA 实测保证 |
+| `REQ-PLAT-08` | 未落地 | 无首次运行 4 馆引导 |
+| `REQ-GAL-01` | 已落地 | `gallery_items` 增量索引、并行扫描与进度、500ms 防抖目录监听 |
+| `REQ-GAL-02` | 部分落地 | `Recycling` + `VirtualizingWrapPanel`、增量追加与 `SmoothScroll` 已落地；无密度滑块与 4 种独立布局（仅两种墙体） |
+| `REQ-GAL-03` | 已落地 | `360/720/1280` 三档、并发去重、2 GiB 磁盘 LRU（320 MiB 内存 LRU）、SkiaSharp 现代格式降级、`XamlAnimatedGif` 动图 |
+| `REQ-GAL-04` | 已落地 | 光标居中缩放、真 1:1、旋转 / 镜像、5s 幻灯片、真实文件名、紧凑信息卡与缩略带视觉统一 |
+| `REQ-GAL-05` | 部分落地 | 统一右键菜单、拖入文件夹与拖图出站、`Home/End` 已落地；无多选批量条与网格方向键导航 |
+| `REQ-GAL-06` | 已落地 | `DesktopWallpaperService` 支持设为 Windows 桌面壁纸（含填充等模式） |
+| `REQ-GAL-07` | 部分落地 | 排序、比例 / 4K+ / 格式筛选、PNG Prompt 与 EXIF 读取复制、评分展示已落地；无本地用户标签 / 星级覆盖层、主色筛选与相似图查重 |
+| `REQ-GAL-08` | 已落地 | 自定义展架增删、单图多展架归属、收藏 `HashSet` 与搜索防抖 / 乱码修复 |
+| `REQ-NOV-01` | 已落地 | 纯文字 EPUB 放行、SHA-256 内容去重、`sha256:` 进度 / 珍藏键兼容旧路径 |
+| `REQ-NOV-02` | 已落地 | `novel_books` 元数据与封面缓存、双视图虚拟化、释放隐藏 `ItemsSource`、150ms 防抖、`RecentStrip` 滚轮修复 |
+| `REQ-NOV-03` | 未落地 | 无排序 / 阅读状态筛选、TXT/PDF 拖入、元数据编辑、删书或阅读时长统计 |
+| `REQ-NOV-04` | 未落地 | 未引入 `foliate-js`；当前为原生 WPF 流式阅读器（目录、切章、字号 / 行距、三套纸色） |
+| `REQ-NOV-05` | 部分落地 | 字号、行距、三种纸色、单屏短章 100% 与续读已落地；无字族、首行缩进、页宽、剩余时间估算 |
+| `REQ-NOV-06` | 未落地 | 无划词批注、书签、笔记与全文检索（`novel_annotations` 仅建表） |
+| `REQ-NOV-07` | 未落地 | 无 TTS 听书、自动滚屏与完整翻页 / 全屏快捷键 |
+| `REQ-BGM-01` | 已落地 | `NAudio` 单混音图、`ATL.NET` 标签解析、Gapless、交叉淡入、ReplayGain、10 段 EQ、WASAPI 设备 / 独占切换与降级 |
+| `REQ-BGM-02` | 已落地 | 6 路氛围白噪音并入主混音图，12.0s Hann 闭环内存合成，休眠归零并同步 UI |
+| `REQ-BGM-03` | 已落地 | WinRT SMTC、任务栏三键、`LastPositionSeconds` 断点恢复播放位置（暂停待播） |
+| `REQ-BGM-04` | 部分落地 | `audio_tracks` 索引、封面缓存、目录监听、曲目列表不虚拟化；空闲轮询与离屏资源仍有优化空间 |
+| `REQ-BGM-05` | 部分落地 | 可按专辑 / 珍藏设置播放队列并打开队列抽屉；无自定义歌单 CRUD、队列拖拽排序 / 移除或 M3U8 导入导出 |
+| `REQ-BGM-06` | 部分落地 | 三语 / 双语歌词、时间戳解析、点击进度跳转、A-B 循环已落地；无拖拽 Seek、手动歌词偏移、Shift-JIS / GB18030 识别与 `<mm:ss.xx>` 增强解析 |
+| `REQ-BGM-07` | 未落地 | 无桌面悬浮歌词窗、专辑主色氛围与 LRCLIB 在线歌词 |
+| `REQ-ANI-01` | 已落地 | 防 DOM XSS、流式代理 4 MiB 分块、SSRF 逐跳校验、CORS 收敛、WebView2 导航 / 弹窗限制、切离番剧暂停保存 |
+| `REQ-ANI-02` | 已落地 | 弹弹play 真实两步匹配、可选签名头、Canvas 轨道防重叠与 Seek 重建 |
+| `REQ-ANI-03` | 部分落地 | 全源并发解析（先全部完成后排序，非首源先播）、12s 看门狗、失败换源、同进度切源、快捷键 / 倍速 / 超分 / 比例 / 弹幕 / 截图 / 全屏已落地；无 5s 自动连播倒计时、PiP 与窄窗“更多”折叠 |
+| `REQ-ANI-04` | 未落地 | 无番剧详情页；海报主点击直接进入放映室 |
+| `REQ-ANI-05` | 部分落地 | 年份筛选、Bangumi UA、网络失败重试面板、规则源抽屉与 8 个默认源已落地；无 429/Retry-After 退避、分集超过 100 集分页、JST 深夜档映射 |
+| `REQ-ANI-06` | 未落地 | 无搜索历史 / 清除按钮、Bangumi OAuth2 同步与更新角标 |
+| `REQ-ANI-07` | 已落地 | 海报墙 `VirtualizingWrapPanel` + `Recycling`、图片 LRU 150、磁盘 200 MB / 14 天回收、海报 240 / Hero 720 解码尺寸、空闲 5 分钟回收 WebView2 |
+| `REQ-ANI-08` | 未落地 | 播放内核仍为 WebView2，未接入 `libmpv` |
 
 ---
 
