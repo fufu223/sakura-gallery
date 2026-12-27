@@ -8,16 +8,21 @@
     <AssemblyName>映集</AssemblyName>
     <RootNamespace>PrismShelf</RootNamespace>
     <Version>5.0.0</Version>
-    <Description>映集 · 画集艺术室与轻小说文库</Description>
+    <Description>映集 · 画集艺术室、轻小说文库、原声唱片馆与在线番剧放映馆</Description>
     <ApplicationIcon>Assets\SakuraGallery.ico</ApplicationIcon>
     <DebugType>embedded</DebugType>
     <NuGetAudit>false</NuGetAudit>
-    <RestoreSources>$(MSBuildThisFileDirectory)</RestoreSources>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <RestoreSources>https://api.nuget.org/v3/index.json;$(MSBuildThisFileDirectory)</RestoreSources>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+  </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\SakuraGallery.ico" />
     <Resource Include="Assets\Frames\*.jpg" />
     <Resource Include="Assets\Fonts\*.otf" />
     <Resource Include="Assets\Fonts\OFL-*.txt" />
+    <Resource Include="Assets\Player\*" />
   </ItemGroup>
 </Project>

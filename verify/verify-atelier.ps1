@@ -27,7 +27,9 @@ param(
     [Parameter(ParameterSetName = 'Novels', Mandatory)]
     [switch] $NovelOnly,
     [Parameter(ParameterSetName = 'Bgm', Mandatory)]
-    [switch] $BgmOnly
+    [switch] $BgmOnly,
+    [Parameter(ParameterSetName = 'Anime', Mandatory)]
+    [switch] $AnimeOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,7 +39,7 @@ if (-not [IO.File]::Exists($exe)) { throw "找不到发布程序 $exe，请先�
 if ($NovelBooks) {
     if (-not (Test-Path -LiteralPath $NovelBooks -PathType Container)) { throw "找不到 EPUB 目录：$NovelBooks" }
     $NovelBooks = (Get-Item -LiteralPath $NovelBooks).FullName
-} elseif (-not $NovelOnly -and -not $BgmOnly) {
+} elseif (-not $NovelOnly -and -not $BgmOnly -and -not $AnimeOnly) {
     if (-not (Test-Path -LiteralPath $Dataset -PathType Container)) { throw "找不到测试图库目录：$Dataset" }
     $Dataset = (Get-Item -LiteralPath $Dataset).FullName
 }
@@ -533,6 +535,187 @@ function Test-BgmShelf {
     Write-Host 'BGM=PASS'
 }
 
+function Test-AnimeHall {
+    $emptyGallery = Join-Path $runRoot 'empty-gallery'
+    $null = New-Item -ItemType Directory -Force -Path $emptyGallery
+
+    # 寻找空闲本地端口启动离线 Bangumi + MacCMS + Kazumi + 弹幕模拟服务
+    $listenerTmp = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listenerTmp.Start()
+    $port = ([Net.IPEndPoint]$listenerTmp.LocalEndpoint).Port
+    $listenerTmp.Stop()
+    $baseUrl = "http://127.0.0.1:$port"
+
+    $assetDir = Join-Path $PSScriptRoot 'runs\anime-prototype\assets'
+    $fallbackImg = Join-Path $repoRoot 'src\Assets\Frames\novel-dusk.jpg'
+
+    $mockJob = Start-Job -ArgumentList $baseUrl, $assetDir, $fallbackImg -ScriptBlock {
+        param($url, $assets, $fallback)
+        $http = [Net.HttpListener]::new()
+        $http.Prefixes.Add("$url/")
+        $http.Start()
+        function Send-Json($res, [string]$json) {
+            $bytes = [Text.Encoding]::UTF8.GetBytes($json)
+            $res.ContentType = 'application/json; charset=utf-8'
+            $res.ContentLength64 = $bytes.Length
+            $res.OutputStream.Write($bytes, 0, $bytes.Length)
+            $res.Close()
+        }
+        try {
+            while ($http.IsListening) {
+                $ctx = $http.GetContext()
+                $req = $ctx.Request
+                $res = $ctx.Response
+                $path = $req.Url.AbsolutePath
+                if ($path -eq '/shutdown') { $res.Close(); break }
+                if ($path.StartsWith('/img/')) {
+                    $name = [IO.Path]::GetFileName($path)
+                    $file = Join-Path $assets $name
+                    if (-not (Test-Path -LiteralPath $file)) { $file = $fallback }
+                    $bytes = [IO.File]::ReadAllBytes($file)
+                    $res.ContentType = 'image/jpeg'
+                    $res.ContentLength64 = $bytes.Length
+                    $res.OutputStream.Write($bytes, 0, $bytes.Length)
+                    $res.Close()
+                    continue
+                }
+                if ($path -eq '/player/preview.html') {
+                    $img = "$url/img/still-skybridge.jpg"
+                    $html = "<!doctype html><html><body style='margin:0;background:#070910;overflow:hidden;position:relative;height:100vh;width:100vw;font-family:sans-serif;'><img src='$img' style='width:100%;height:100%;object-fit:cover;'/><div style='position:absolute;top:24%;left:22%;color:#FFF;font-size:20px;font-weight:700;text-shadow:0 2px 6px #000;'>这段空镜太美了</div><div style='position:absolute;top:42%;right:16%;color:#FFE8A3;font-size:20px;font-weight:700;text-shadow:0 2px 6px #000;'>极光线路秒加载 1080P</div><div style='position:absolute;bottom:18px;left:18px;right:18px;color:#FFF;font-size:13px;background:rgba(7,9,16,0.72);padding:8px 14px;border-radius:6px;'>08:14 / 24:10 · 正在通过 WebView2 多源放映</div></body></html>"
+                    $bytes = [Text.Encoding]::UTF8.GetBytes($html)
+                    $res.ContentType = 'text/html; charset=utf-8'
+                    $res.ContentLength64 = $bytes.Length
+                    $res.OutputStream.Write($bytes, 0, $bytes.Length)
+                    $res.Close()
+                    continue
+                }
+                if ($path -eq '/calendar') {
+                    $todayId = [int][DateTime]::Now.DayOfWeek
+                    if ($todayId -eq 0) { $todayId = 7 }
+                    $json = "[{`"weekday`":{`"id`":$todayId},`"items`":[" +
+                        "{`"id`":1001,`"name_cn`":`"葬送的芙莉莲`",`"air_date`":`"2024-01-12`",`"eps`":12,`"badge`":`"更新至 05`",`"summary`":`"跨越千年的旅途，在晚风与星光里重新认识告别。`",`"rating`":{`"score`":9.6},`"images`":{`"large`":`"$url/img/poster-frieren.jpg`",`"landscape`":`"$url/img/still-skybridge.jpg`"}}," +
+                        "{`"id`":1002,`"name_cn`":`"雨暮站台短篇集`",`"air_date`":`"2024-04-08`",`"eps`":6,`"badge`":`"更新至 04`",`"summary`":`"细雨停靠的郊区电车站，藏着关于青春的六段独白。`",`"rating`":{`"score`":8.9},`"images`":{`"large`":`"$url/img/poster-rain.jpg`",`"landscape`":`"$url/img/poster-rain.jpg`"}}," +
+                        "{`"id`":1003,`"name_cn`":`"星海天台与夏风`",`"air_date`":`"2024-07-06`",`"eps`":12,`"badge`":`"更新至 08`",`"summary`":`"盛夏积雨云下的天台约定，与一首尚未写完的歌。`",`"rating`":{`"score`":9.2},`"images`":{`"large`":`"$url/img/poster-classroom.jpg`",`"landscape`":`"$url/img/still-rooftop.jpg`"}}," +
+                        "{`"id`":1004,`"name_cn`":`"紫罗兰书信馆`",`"air_date`":`"2023-10-01`",`"eps`":13,`"badge`":`"已完结`",`"summary`":`"替人书写未曾出口的心意，在光影里学会理解爱。`",`"rating`":{`"score`":9.7},`"images`":{`"large`":`"$url/img/poster-dusk.jpg`",`"landscape`":`"$url/img/poster-dusk.jpg`"}}," +
+                        "{`"id`":1005,`"name_cn`":`"深夜霓虹脉冲`",`"air_date`":`"2025-01-05`",`"eps`":12,`"badge`":`"更新至 02`",`"summary`":`"雨后两点的东京暗巷，电光交错的赛博追逐。`",`"rating`":{`"score`":8.7},`"images`":{`"large`":`"$url/img/poster-neon.jpg`",`"landscape`":`"$url/img/poster-neon.jpg`"}}" +
+                        "]}]"
+                    Send-Json $res $json; continue
+                }
+                if ($path -eq '/v0/search/subjects') {
+                    $json = "{`"data`":[" +
+                        "{`"id`":1001,`"name_cn`":`"葬送的芙莉莲`",`"date`":`"2024-01-12`",`"total_episodes`":12,`"summary`":`"跨越千年的旅途，在晚风与星光里重新认识告别。`",`"rating`":{`"score`":9.6},`"image`":`"$url/img/poster-frieren.jpg`",`"images`":{`"large`":`"$url/img/poster-frieren.jpg`",`"landscape`":`"$url/img/still-skybridge.jpg`"}}," +
+                        "{`"id`":1002,`"name_cn`":`"雨暮站台短篇集`",`"date`":`"2024-04-08`",`"total_episodes`":6,`"summary`":`"细雨停靠的郊区电车站，藏着关于青春的六段独白。`",`"rating`":{`"score`":8.9},`"image`":`"$url/img/poster-rain.jpg`",`"images`":{`"large`":`"$url/img/poster-rain.jpg`",`"landscape`":`"$url/img/poster-rain.jpg`"}}," +
+                        "{`"id`":1003,`"name_cn`":`"星海天台与夏风`",`"date`":`"2024-07-06`",`"total_episodes`":12,`"summary`":`"盛夏积雨云下的天台约定，与一首尚未写完的歌。`",`"rating`":{`"score`":9.2},`"image`":`"$url/img/poster-classroom.jpg`",`"images`":{`"large`":`"$url/img/poster-classroom.jpg`",`"landscape`":`"$url/img/still-rooftop.jpg`"}}," +
+                        "{`"id`":1004,`"name_cn`":`"紫罗兰书信馆`",`"date`":`"2023-10-01`",`"total_episodes`":13,`"summary`":`"替人书写未曾出口的心意，在光影里学会理解爱。`",`"rating`":{`"score`":9.7},`"image`":`"$url/img/poster-dusk.jpg`",`"images`":{`"large`":`"$url/img/poster-dusk.jpg`",`"landscape`":`"$url/img/poster-dusk.jpg`"}}," +
+                        "{`"id`":1005,`"name_cn`":`"深夜霓虹脉冲`",`"date`":`"2025-01-05`",`"total_episodes`":12,`"summary`":`"雨后两点的东京暗巷，电光交错的赛博追逐。`",`"rating`":{`"score`":8.7},`"image`":`"$url/img/poster-neon.jpg`",`"images`":{`"large`":`"$url/img/poster-neon.jpg`",`"landscape`":`"$url/img/poster-neon.jpg`"}}" +
+                        "]}"
+                    Send-Json $res $json; continue
+                }
+                if ($path -eq '/v0/episodes') {
+                    $eps = (1..12 | ForEach-Object { "{`"type`":0,`"sort`":$_,`"name_cn`":`"第 $_ 集`"}" }) -join ','
+                    Send-Json $res "{`"data`":[$eps]}"; continue
+                }
+                if ($path -eq '/api/src1') {
+                    $json = "{`"code`":1,`"list`":[{`"vod_play_from`":`"极光主线`$`$`$极光备用`",`"vod_play_url`":`"第01集`$$url/player/preview.html#第02集`$$url/player/preview.html`$`$`$第01集`$$url/player/preview.html`"}]}"
+                    Send-Json $res $json; continue
+                }
+                if ($path -eq '/api/src2') {
+                    $json = "{`"code`":1,`"list`":[{`"vod_play_from`":`"樱花蓝光`$`$`$樱花流畅`",`"vod_play_url`":`"第01集`$$url/player/preview.html`$`$`$第01集`$$url/player/preview.html`"}]}"
+                    Send-Json $res $json; continue
+                }
+                if ($path -eq '/rules/kazumi.json') {
+                    $json = "{`"name`":`"Kazumi 社区示例源`",`"baseURL`":`"$url`",`"searchURL`":`"$url/player/preview.html?q=@keyword`"}"
+                    Send-Json $res $json; continue
+                }
+                if ($path -eq '/api/v2/comment/search') {
+                    Send-Json $res "{`"comments`":[{`"p`":`"1.0,1,16777215`",`"m`":`"这段空镜太美了`"}]}"; continue
+                }
+                $res.StatusCode = 404; $res.Close()
+            }
+        } finally {
+            $http.Stop(); $http.Close()
+        }
+    }
+
+    Start-Sleep -Milliseconds 500
+    $oldApi = $env:PRISMSHELF_ANIME_API_BASE
+    $oldDm = $env:PRISMSHELF_ANIME_DANMAKU_BASE
+    $env:PRISMSHELF_ANIME_API_BASE = $baseUrl
+    $env:PRISMSHELF_ANIME_DANMAKU_BASE = $baseUrl
+
+    try {
+        $settings = Join-Path $profileRoot 'atelier.json'
+        @{
+            LightTheme = $true
+            Anime = @{
+                Sources = @(
+                    @{ Id = 'src1'; Name = '极光动漫'; Kind = 0; ApiUrl = "$baseUrl/api/src1"; Enabled = $true; LatencyMs = 36 },
+                    @{ Id = 'src2'; Name = '樱花影视'; Kind = 0; ApiUrl = "$baseUrl/api/src2"; Enabled = $true; LatencyMs = 58 }
+                )
+                DanmakuEnabled = $true
+            }
+        } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $settings -Encoding UTF8
+
+        $argsList = @('--atelier', '--dir', $emptyGallery, '--width', '1280', '--height', '800')
+        $proc, $win, $hwnd = Start-Atelier $argsList $profileRoot
+        try {
+            Invoke-Id $proc $win 'RailAnimeBtn'
+            $null = Wait-For $proc {
+                $btn = Find-Id $win 'AtelierAnimeHeroWatch'
+                $card = Find-Id $win 'AtelierAnimePosterCard'
+                if ($btn -and $card) { $btn }
+            } '方案 A 在线番剧首页加载完成'
+            Start-Sleep -Milliseconds 1500
+            $captured.Add((Save-Shot $hwnd '18-anime-hall-sky.png'))
+
+            # 测试追番按钮与星夜外观
+            Invoke-Id $proc $win 'AtelierAnimeHeroFollow'
+            Start-Sleep -Milliseconds 300
+            Invoke-Id $proc $win 'AtelierThemeToggle'
+            Start-Sleep -Milliseconds 900
+            $captured.Add((Save-Shot $hwnd '19-anime-hall-starlight.png'))
+
+            # 切回晴空，打开规则源抽屉订阅 Kazumi 规则 JSON
+            Invoke-Id $proc $win 'AtelierThemeToggle'
+            Start-Sleep -Milliseconds 300
+            Invoke-Id $proc $win 'AtelierAnimeSourcePill'
+            $ruleInput = Wait-For $proc { Find-Id $win 'AtelierAnimeRuleInput' } '规则源订阅输入框'
+            $ruleInput.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue("$baseUrl/rules/kazumi.json")
+            Invoke-Id $proc $win 'AtelierAnimeRuleAdd'
+            Start-Sleep -Milliseconds 800
+            Invoke-Id $proc $win 'AtelierAnimeDrawerClose'
+            Start-Sleep -Milliseconds 300
+
+            # 进入嵌入式在线多源放映室并切源
+            Invoke-Id $proc $win 'AtelierAnimeHeroWatch'
+            $null = Wait-For $proc { Find-Id $win 'AtelierAnimeSourceLine' } '多源线路列表渲染'
+            Start-Sleep -Milliseconds 1800
+            $lines = $win.FindAll($descendants, [Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty, 'AtelierAnimeSourceLine'))
+            if ($lines.Count -lt 2) { throw "期望至少 2 条在线线路，实际 $($lines.Count)" }
+            $lines[1].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            Start-Sleep -Milliseconds 1200
+            $captured.Add((Save-Shot $hwnd '20-anime-player.png'))
+
+            # 验证返回与追番持久化
+            Invoke-Id $proc $win 'AtelierAnimeBack'
+            Start-Sleep -Milliseconds 400
+            Invoke-Id $proc $win 'AtelierAnimeFollow'
+            $null = Wait-For $proc { Find-Id $win 'AtelierAnimePosterCard' } '追番列表持久化'
+        } finally { Stop-Atelier $proc }
+
+        $savedJson = Get-Content -LiteralPath $settings -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($savedJson.Anime.Sources.Count -lt 3) { throw "Kazumi 规则源未成功持久化，当前 $($savedJson.Anime.Sources.Count)" }
+        if ($savedJson.Anime.FollowedSubjects.PSObject.Properties.Count -lt 1) { throw '追番记录未成功持久化' }
+        Write-Host 'ANIME=PASS'
+    } finally {
+        $env:PRISMSHELF_ANIME_API_BASE = $oldApi
+        $env:PRISMSHELF_ANIME_DANMAKU_BASE = $oldDm
+        try { Invoke-WebRequest -Uri "$baseUrl/shutdown" -TimeoutSec 2 -ErrorAction SilentlyContinue | Out-Null } catch {}
+        Stop-Job $mockJob -ErrorAction SilentlyContinue | Out-Null
+        Remove-Job $mockJob -Force -ErrorAction SilentlyContinue | Out-Null
+    }
+}
+
 if ($NovelOnly) {
     Test-NovelShelf
     Write-Host "ATELIER_RUN=$runRoot"
@@ -542,6 +725,13 @@ if ($NovelOnly) {
 
 if ($BgmOnly) {
     Test-BgmShelf
+    Write-Host "ATELIER_RUN=$runRoot"
+    $captured | ForEach-Object { Write-Host "SHOT=$_" }
+    return
+}
+
+if ($AnimeOnly) {
+    Test-AnimeHall
     Write-Host "ATELIER_RUN=$runRoot"
     $captured | ForEach-Object { Write-Host "SHOT=$_" }
     return

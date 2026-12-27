@@ -28,3 +28,5 @@
 | P10 | 内置阅读器（双外观统一） | r02 | 阅读器外框随画集晴空 / 星夜同步，中央纸页保持独立晴空纸页 / 星夜深读 | [P10 r02](P10-novel-reader/r02/screen.png) |
 | P11 | 原声唱片馆（方案 A · 赛璐璐唱片行） | r01 | 晴空双外观、CD 侧标 Obi + 旋转黑胶盘、情绪磁带条、唱片墙、曲目清单与 6 路白噪音叠层 | [P11 r01](P11-bgm-shelf/r01/screen.png) |
 | P12 | 跨馆伴读灵动胶囊 | r01 | 切至轻小说文库时原声退居底部非阻塞悬浮灵动胶囊，保留播控与快速返回 | [P12 r01](P12-bgm-companion/r01/screen.png) |
+| P13 | 在线番剧放映馆（方案 A · 影棚画报橱窗） | r01 | 低密度留白 Hero、今日新番放送条与 5 列极净海报墙，接入 Bangumi 开放目录 | [P13 r01](P13-anime-hall/r01/screen.png) |
+| P14 | 在线多源放映室（WebView2 + 离线 hls.js） | r01 | 顶栏与右轨常驻，内嵌播放视窗、弹幕与右侧 MacCMS / Kazumi 多源切线测速面板 | [P14 r01](P14-anime-player/r01/screen.png) |

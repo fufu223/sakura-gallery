@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using PrismShelf.Features.Anime;
 using PrismShelf.Features.Audio;
 using PrismShelf.Features.Novels;
 
@@ -188,6 +189,63 @@ internal sealed class AtelierStore
         return TrySave();
     }
 
+    /// <summary>获取并归一化在线番剧偏好；旧版存档缺少 <c>Anime</c> 节点时按默认值返回。</summary>
+    internal AnimePreferences AnimeSettings => (data.Anime ??= new AnimePreferences()).Normalize();
+
+    /// <summary>保存番剧规则源订阅、弹幕/倍速与偏好设置。</summary>
+    internal bool SaveAnimeSettings(AnimePreferences settings)
+    {
+        data.Anime = settings.Normalize();
+        return TrySave();
+    }
+
+    /// <summary>查询番剧是否已在我的追番列表中。</summary>
+    internal bool IsAnimeFollowed(string subjectId) =>
+        AnimeSettings.FollowedSubjects.ContainsKey(subjectId);
+
+    /// <summary>切换番剧追番状态并返回切换后结果。</summary>
+    internal bool ToggleAnimeFollow(AnimeSubject subject)
+    {
+        var prefs = AnimeSettings;
+        bool nowFollowed;
+        if (prefs.FollowedSubjects.ContainsKey(subject.Id))
+        {
+            prefs.FollowedSubjects.Remove(subject.Id);
+            nowFollowed = false;
+        }
+        else
+        {
+            prefs.FollowedSubjects[subject.Id] = AnimeSubjectSummary.FromSubject(subject);
+            nowFollowed = true;
+        }
+        TrySave();
+        return nowFollowed;
+    }
+
+    /// <summary>获取番剧上次在线观看断点。</summary>
+    internal AnimeWatchRecord? GetAnimeProgress(string subjectId) =>
+        AnimeSettings.WatchHistory.GetValueOrDefault(subjectId);
+
+    /// <summary>记录在线观看断点与偏好源站。</summary>
+    internal bool SaveAnimeProgress(AnimeWatchRecord record)
+    {
+        if (string.IsNullOrWhiteSpace(record.SubjectId)) return false;
+        var prefs = AnimeSettings;
+        record.UpdatedAt = DateTimeOffset.UtcNow;
+        prefs.WatchHistory[record.SubjectId] = record;
+        if (!string.IsNullOrWhiteSpace(record.SourceId))
+        {
+            prefs.PreferredSourceId = record.SourceId;
+        }
+        return TrySave();
+    }
+
+    /// <summary>番剧元数据与海报缓存目录，随 <c>PRISMSHELF_DATA</c> 隔离。</summary>
+    internal string GetAnimeCacheDirectory() => Path.Combine(Path.GetDirectoryName(path)!, "anime-cache");
+
+    /// <summary>WebView2 运行时数据目录，随 <c>PRISMSHELF_DATA</c> 隔离。</summary>
+    internal string GetWebView2DataDirectory() => Path.Combine(Path.GetDirectoryName(path)!, "webview2-data");
+
     public IReadOnlyList<string> FavoritePaths => data.Favorites;
 
     /// <summary>首次使用且收藏为空时，从当前画集挑选不同章节的精选作品预置三个个人展架。</summary>
@@ -306,6 +364,7 @@ internal sealed class AtelierStore
                 loaded.NovelWallpaperPath = null;
             }
             loaded.Audio = (loaded.Audio ?? new AudioPreferences()).Normalize();
+            loaded.Anime = (loaded.Anime ?? new AnimePreferences()).Normalize();
             return loaded;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
@@ -338,6 +397,7 @@ internal sealed class AtelierStore
         public Dictionary<string, DateTimeOffset> NovelLastRead { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public NovelReaderSettings? NovelSettings { get; set; }
         public AudioPreferences? Audio { get; set; }
+        public AnimePreferences? Anime { get; set; }
         public bool Seeded { get; set; }
         public List<string> Favorites { get; set; } = [];
         public Dictionary<string, string> Shelves { get; set; } = new(StringComparer.OrdinalIgnoreCase);

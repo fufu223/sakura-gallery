@@ -1,0 +1,129 @@
+<UserControl x:Class="PrismShelf.Features.Anime.AnimePlayerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+             AutomationProperties.AutomationId="AtelierAnimePlayer"
+             FocusVisualStyle="{x:Null}">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="pack://application:,,,/Features/Atelier/AtelierStyles.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <Grid Margin="18,14,18,16">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="16"/>
+      <ColumnDefinition Width="312"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- 左侧 16:9 WebView2 在线放映视窗 -->
+    <Grid Grid.Column="0">
+      <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="8" Margin="5,5,0,0"/>
+      <Border Background="#070910" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="8" Margin="0,0,5,5" ClipToBounds="True">
+        <Grid>
+          <wv2:WebView2 x:Name="PlayerWebView" DefaultBackgroundColor="#070910"/>
+
+          <!-- 顶部轻量 HUD：左番名集数 + 右可点击源站切换胶囊 -->
+          <Grid VerticalAlignment="Top" Margin="14,12,14,0" Panel.ZIndex="10">
+            <Border HorizontalAlignment="Left" Background="#D80B0E18" BorderBrush="#88C8D8FA" BorderThickness="1.5" CornerRadius="16" Padding="12,5">
+              <TextBlock x:Name="HudTitleText" Text="准备放映" FontSize="12" FontWeight="Bold" Foreground="#F7F8FC" TextTrimming="CharacterEllipsis" MaxWidth="360"/>
+            </Border>
+            <Button x:Name="HudSourcePillBtn" AutomationProperties.AutomationId="AtelierAnimePlayerSourcePill"
+                    HorizontalAlignment="Right" Style="{StaticResource BareButton}" Click="OpenSourcesTabClick" ToolTip="点击切换资源源站与清晰度">
+              <Border Background="#D80B0E18" BorderBrush="{DynamicResource CelYellow}" BorderThickness="1.5" CornerRadius="16" Padding="12,5">
+                <StackPanel Orientation="Horizontal">
+                  <Ellipse x:Name="HudLatencyDot" Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="HudSourceText" Text="正在检索资源…" FontSize="11.5" FontWeight="Bold" Foreground="#F7F8FC" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Border>
+            </Button>
+          </Grid>
+
+          <!-- WebView2 缺失或未起播时的友好覆盖提示 -->
+          <Border x:Name="PlayerNoticeOverlay" Visibility="Collapsed" Background="#C8070910" Panel.ZIndex="8">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Margin="24">
+              <TextBlock x:Name="PlayerNoticeTitle" Text="正在聚合开源播放线路…" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="18" FontWeight="Bold" Foreground="#F7F8FC" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="PlayerNoticeBody" Text="请在右侧「切换资源」选择任意在线线路。" FontSize="12" Foreground="#B8C7E8" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"/>
+              <Button x:Name="PlayerRetryBtn" AutomationProperties.AutomationId="AtelierAnimeRetryBtn" Style="{StaticResource SegmentChipButton}"
+                      Content="重新加载" Margin="0,14,0,0" Padding="14,6" HorizontalAlignment="Center" Visibility="Collapsed" Click="RetryCurrentLineClick"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- 右侧双 Tab 面板：选集 / 切换资源 -->
+    <Grid Grid.Column="2">
+      <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="8" Margin="4,4,0,0"/>
+      <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="8" Margin="0,0,4,4" ClipToBounds="True">
+        <DockPanel>
+          <!-- 顶部双 Tab -->
+          <Grid DockPanel.Dock="Top" Background="{DynamicResource CardSoftBg}" Height="42">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="TabEpisodesBtn" AutomationProperties.AutomationId="AtelierAnimeTabEpisodes" Style="{StaticResource BareButton}" Click="TabEpisodesClick">
+              <Border x:Name="TabEpisodesBorder" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,0,1,2">
+                <TextBlock x:Name="TabEpisodesText" Text="选集" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+            </Button>
+            <Button x:Name="TabSourcesBtn" AutomationProperties.AutomationId="AtelierAnimeTabSources" Grid.Column="1" Style="{StaticResource BareButton}" Click="TabSourcesClick">
+              <Border x:Name="TabSourcesBorder" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1,0,0,2">
+                <TextBlock x:Name="TabSourcesText" Text="切换资源" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+            </Button>
+          </Grid>
+
+          <!-- 底部精简快捷播控（保证 UIA 与键盘可达） -->
+          <Border DockPanel.Dock="Bottom" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,2,0,0" Padding="10,9">
+            <UniformGrid Columns="2">
+              <Button AutomationProperties.AutomationId="AtelierAnimePlayPause" x:Name="PlayPauseBtn" Style="{StaticResource PrimaryActionButton}" Padding="6,5" Margin="0,0,5,6" FontSize="11.5" Content="播放 / 暂停" Click="PlayPauseClick"/>
+              <Button AutomationProperties.AutomationId="AtelierAnimeSkipOp" Padding="6,5" Margin="5,0,0,6" FontSize="11.5" Content="跳过 OP +85s" Click="SkipOpClick"/>
+              <Button AutomationProperties.AutomationId="AtelierAnimeDanmakuBtn" x:Name="DanmakuToggleBtn" Padding="6,5" Margin="0,0,5,0" FontSize="11.5" Content="弹幕：开" Click="ToggleDanmakuClick"/>
+              <Button AutomationProperties.AutomationId="AtelierAnimeSpeedBtn" x:Name="SpeedBtn" Padding="6,5" Margin="5,0,0,0" FontSize="11.5" Content="倍速 1.0x" Click="CycleSpeedClick"/>
+            </UniformGrid>
+          </Border>
+
+          <!-- 主体内容 -->
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,12">
+            <StackPanel>
+              <!-- 选集面板 -->
+              <StackPanel x:Name="EpisodesPanel" Visibility="Collapsed">
+                <DockPanel Margin="0,0,0,10">
+                  <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierAnimeNextEp" Style="{StaticResource SegmentChipButton}" Padding="8,3" FontSize="11" Content="下一集" Click="NextEpisodeClick"/>
+                  <TextBlock x:Name="EpisodesHintText" Text="选择集数" FontSize="12" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <ItemsControl x:Name="EpisodesGrid">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Button AutomationProperties.AutomationId="AtelierAnimeEpBtn" Content="{Binding Label}" Tag="{Binding ActiveTag}" ToolTip="{Binding Title}"
+                              Style="{StaticResource SegmentChipButton}" Margin="0,0,6,8" Padding="4,8" FontFamily="Consolas" FontWeight="Bold" Click="EpisodeBtnClick"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <!-- 切换资源面板 -->
+              <StackPanel x:Name="SourcesPanel">
+                <DockPanel Margin="0,0,0,10">
+                  <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierAnimePingBtn" Style="{StaticResource SegmentChipButton}" Padding="9,3" FontSize="11" Content="测速" Click="PingSourcesClick"/>
+                  <TextBlock Text="切换自动保留当前进度" FontSize="11.5" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <StackPanel x:Name="SourceCardsHost"/>
+                <TextBlock x:Name="NoSourcesHint" Text="暂无匹配线路。请在右上角「源站在线」抽屉添加 MacCMS 或 Kazumi 规则源。" FontSize="11.5"
+                           Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" Margin="0,14,0,0" Visibility="Collapsed"/>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

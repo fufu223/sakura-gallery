@@ -55,6 +55,13 @@ internal static class AtelierIcons
     public static Geometry PinOut { get; } = Parse("M 15,3 L 21,3 L 21,9 M 10,14 L 21,3 M 18,13 L 18,19 A 2,2 0 0 1 16,21 L 5,21 A 2,2 0 0 1 3,19 L 3,8 A 2,2 0 0 1 5,6 L 11,6");
     public static Geometry Users { get; } = Parse("M 16,21 L 16,19 A 4,4 0 0 0 12,15 L 6,15 A 4,4 0 0 0 2,19 L 2,21 M 9,11 A 4,4 0 1 0 9,3 A 4,4 0 1 0 9,11 M 22,21 L 22,19 A 4,4 0 0 0 19,15.1 M 16,3.1 A 4,4 0 0 1 16,10.9");
     public static Geometry Upload { get; } = Parse("M 12,15 L 12,3 M 7,8 L 12,3 L 17,8 M 5,20 L 19,20");
+    public static Geometry Calendar { get; } = Parse("M 3,6 L 21,6 L 21,21 L 3,21 Z M 16,3 L 16,7 M 8,3 L 8,7 M 3,10 L 21,10");
+    public static Geometry Layers { get; } = Parse("M 12,2 L 2,7 L 12,12 L 22,7 Z M 2,12 L 12,17 L 22,12 M 2,17 L 12,22 L 22,17");
+    public static Geometry Zap { get; } = Parse("M 13,2 L 3,14 L 12,14 L 11,22 L 21,10 L 12,10 Z");
+    public static Geometry MessageBubble { get; } = Parse("M 21,15 A 2,2 0 0 1 19,17 L 7,17 L 3,21 L 3,5 A 2,2 0 0 1 5,3 L 19,3 A 2,2 0 0 1 21,5 Z");
+    public static Geometry SkipForward { get; } = Parse("M 4,5 L 13,12 L 4,19 Z M 13,5 L 21,12 L 13,19 Z");
+    public static Geometry Globe { get; } = Parse("M 12,2 A 10,10 0 1 0 12,22 A 10,10 0 1 0 12,2 M 2,12 L 22,12 M 12,2 A 15,15 0 0 1 16,12 A 15,15 0 0 1 12,22 A 15,15 0 0 1 8,12 A 15,15 0 0 1 12,2");
+    public static Geometry Refresh { get; } = Parse("M 21,3 L 21,9 L 15,9 M 20.5,15 A 9,9 0 1 1 18.4,6.4 L 21,9");
 
     /// <summary>生成非对称 45° 斜切角路径（右上与左下切去 <paramref name="cut"/>），用于赛璐璐透卡。</summary>
     public static Geometry BuildChamferGeometry(Size size, double cut = 14)

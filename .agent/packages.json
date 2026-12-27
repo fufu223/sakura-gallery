@@ -13,6 +13,7 @@
     {"id":"CMP-016", "name":"画集艺术室主窗口、路由、搜索与详情", "paths":["src/Features/Atelier/"]},
     {"id":"CMP-017", "name":"轻小说书架、原版 EPUB 导入与艺术室阅读器", "paths":["src/Features/Novels/"]},
     {"id":"CMP-018", "name":"原声唱片馆、无损标签解析、伴读播控与氛围混音", "paths":["src/Features/Audio/"]},
+    {"id":"CMP-019", "name":"在线番剧放映馆、Bangumi 开放目录、开源多源解析与 WebView2 播放器", "paths":["src/Features/Anime/"]},
     {"id":"DOC-001", "name":"用户指南", "paths":["README.md"]},
     {"id":"DOC-002", "name":"治理入口与分包登记", "paths":["AGENTS.md",".agent/knowledge.md",".agent/components.md",".agent/coding.md",".agent/delivery.md",".agent/packages.md",".agent/packages.json"]},
     {"id":"DOC-003", "name":"业务索引与验收规则", "paths":[".agent/BUSINESS.md"]},
@@ -24,6 +25,7 @@
     {"id":"RES-001", "name":"应用图标", "paths":["src/Assets/SakuraGallery.ico"]},
     {"id":"RES-002", "name":"字体与许可", "paths":["src/Assets/Fonts/"]},
     {"id":"RES-003", "name":"文库默认壁纸素材", "paths":["src/Assets/Frames/"]},
+    {"id":"RES-005", "name":"在线播放器离线 HLS 脚本与许可", "paths":["src/Assets/Player/"]},
     {"id":"REL-001", "name":"Windows x64 发布包、构建与启动入口", "paths":["scripts/gallery.ps1"], "outputs":["dist/atelier/映集.exe"]}
   ]
 }

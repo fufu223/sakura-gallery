@@ -31,6 +31,7 @@ public partial class AtelierWindow : Window
         Explore,
         Novel,
         Audio,
+        Anime,
     }
 
     private readonly AtelierStore store;
@@ -103,6 +104,7 @@ public partial class AtelierWindow : Window
         Lightbox.SetStore(store);
         InitializeNovelWallpaper();
         InitializeBgmModule();
+        InitializeAnimeModule();
         Lightbox.FavoriteChanged += (_, _) => OnFavoritesMutated();
         Lightbox.TagRequested += (_, tag) => JumpToExploreTag(tag);
         Lightbox.PreviewChanged += SetAmbientImage;
@@ -154,6 +156,7 @@ public partial class AtelierWindow : Window
             novelFetch?.Cancel();
             novelScan?.Cancel();
             BgmView.Shutdown();
+            AnimeView.Shutdown();
         };
     }
 
@@ -304,6 +307,7 @@ public partial class AtelierWindow : Window
         UpdateSearchCapsuleAppearance(SearchBox.IsKeyboardFocused);
         UpdateHeaderChromeState();
         BgmView?.SyncThemeResources(Resources);
+        AnimeView?.SyncThemeResources(Resources);
     }
 
     private async Task LoadDirectoryAsync(string directory)
@@ -400,9 +404,18 @@ public partial class AtelierWindow : Window
         RouteCollectionsBtn.Tag = route == GalleryRoute.Collections ? "active" : null;
         RouteFavoritesBtn.Tag = route == GalleryRoute.Favorites ? "active" : null;
         RouteExploreBtn.Tag = route == GalleryRoute.Explore ? "active" : null;
-        RailGalleryBtn.Tag = route is not (GalleryRoute.Novel or GalleryRoute.Audio) ? "active" : null;
+        RailGalleryBtn.Tag = route is not (GalleryRoute.Novel or GalleryRoute.Audio or GalleryRoute.Anime) ? "active" : null;
         RailNovelBtn.Tag = route == GalleryRoute.Novel ? "active" : null;
         RailAudioBtn.Tag = route == GalleryRoute.Audio ? "active" : null;
+        RailAnimeBtn.Tag = route == GalleryRoute.Anime ? "active" : null;
+
+        if (route == GalleryRoute.Anime)
+        {
+            ShowAnimeRoute();
+            return;
+        }
+        AnimeView.Visibility = Visibility.Collapsed;
+        SetAnimeHeader(false);
 
         if (route == GalleryRoute.Audio)
         {
@@ -1745,7 +1758,12 @@ public partial class AtelierWindow : Window
     {
         if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
         {
-            if (currentRoute == GalleryRoute.Audio)
+            if (currentRoute == GalleryRoute.Anime)
+            {
+                AnimeSearchBox.Focus();
+                AnimeSearchBox.SelectAll();
+            }
+            else if (currentRoute == GalleryRoute.Audio)
             {
                 BgmSearchBox.Focus();
                 BgmSearchBox.SelectAll();
@@ -1762,6 +1780,10 @@ public partial class AtelierWindow : Window
             {
                 FocusSearchAndOpenDropdown();
             }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && currentRoute == GalleryRoute.Anime && AnimeView.HandleEscape())
+        {
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && currentRoute == GalleryRoute.Audio && BgmView.CloseOverlays())
