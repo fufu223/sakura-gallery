@@ -8,110 +8,232 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="pack://application:,,,/Features/Atelier/AtelierStyles.xaml"/>
       </ResourceDictionary.MergedDictionaries>
-    <!-- 唱片纯排版兜底限定封套（缺封面时显示） -->
-    <DataTemplate x:Key="BgmCoverTemplate">
-      <Grid ClipToBounds="True">
-        <Border x:Name="TypoSleeve" Background="#141926" Padding="10" Visibility="Collapsed">
-          <Grid>
-            <Border BorderBrush="#88FFC72C" BorderThickness="1.5" Margin="2"/>
-            <DockPanel Margin="9,8">
-              <DockPanel DockPanel.Dock="Top">
-                <TextBlock Text="{Binding CatalogNumber}" FontFamily="Consolas" FontSize="8.5" FontWeight="Bold" Foreground="#FFC72C"/>
-                <TextBlock DockPanel.Dock="Right" Text="OST" FontFamily="Consolas" FontSize="8.5" FontWeight="Bold" Foreground="#B9C8EA" HorizontalAlignment="Right"/>
-              </DockPanel>
-              <TextBlock DockPanel.Dock="Bottom" Text="{Binding Composer}" FontFamily="Consolas" FontSize="8.5" Foreground="#B9C8EA" TextTrimming="CharacterEllipsis"/>
-              <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="{Binding TypoTitle}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="14" FontWeight="Bold"
-                           Foreground="#F7F8FC" TextWrapping="Wrap" MaxHeight="62" TextTrimming="CharacterEllipsis"/>
-                <Border Height="3" Width="36" Background="#39B4FF" HorizontalAlignment="Left" Margin="0,6,0,0"/>
-              </StackPanel>
-            </DockPanel>
-          </Grid>
-        </Border>
-        <Image x:Name="Art" Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-      </Grid>
-      <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding Cover}" Value="{x:Null}">
-          <Setter TargetName="Art" Property="Visibility" Value="Collapsed"/>
-          <Setter TargetName="TypoSleeve" Property="Visibility" Value="Visible"/>
-        </DataTrigger>
-      </DataTemplate.Triggers>
-    </DataTemplate>
 
-    <!-- 方案 A 唱片陈列卡 -->
-    <DataTemplate x:Key="BgmAlbumCardTemplate">
-      <Grid Margin="0,0,12,14">
-        <Border x:Name="CardShadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="5" Margin="4,4,0,0"/>
-        <Border x:Name="CardPlate" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="5" Padding="8" Margin="0,0,4,4">
+      <!-- 唱片纯排版兜底限定封套（缺封面时显示） -->
+      <DataTemplate x:Key="BgmCoverTemplate">
+        <Grid ClipToBounds="True">
+          <Border x:Name="TypoSleeve" Background="#161B26" Padding="10" Visibility="Collapsed">
+            <Grid>
+              <Border BorderBrush="#44FFFFFF" BorderThickness="1" CornerRadius="4" Margin="2"/>
+              <DockPanel Margin="9,8">
+                <DockPanel DockPanel.Dock="Top">
+                  <TextBlock Text="{Binding CatalogNumber}" FontFamily="Consolas" FontSize="8.5" FontWeight="SemiBold" Foreground="#E9C97B"/>
+                  <TextBlock DockPanel.Dock="Right" Text="OST" FontFamily="Consolas" FontSize="8.5" Foreground="#9AA7C0" HorizontalAlignment="Right"/>
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Composer}" FontFamily="Consolas" FontSize="8.5" Foreground="#9AA7C0" TextTrimming="CharacterEllipsis"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding TypoTitle}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="13.5" FontWeight="Bold"
+                             Foreground="#F4F6FB" TextWrapping="Wrap" MaxHeight="62" TextTrimming="CharacterEllipsis"/>
+                  <Border Height="2" Width="28" Background="#5C89FF" CornerRadius="1" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                </StackPanel>
+              </DockPanel>
+            </Grid>
+          </Border>
+          <Image x:Name="Art" Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+        </Grid>
+        <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding Cover}" Value="{x:Null}">
+            <Setter TargetName="Art" Property="Visibility" Value="Collapsed"/>
+            <Setter TargetName="TypoSleeve" Property="Visibility" Value="Visible"/>
+          </DataTrigger>
+        </DataTemplate.Triggers>
+      </DataTemplate>
+
+      <!-- V009 雅集唱片陈列卡（1px Hairline，柔润圆角，深浅双模可读角标） -->
+      <DataTemplate x:Key="BgmAlbumCardTemplate">
+        <Border x:Name="CardPlate" Margin="0,0,12,14" Background="{DynamicResource CardBg}"
+                BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="9"
+                RenderTransformOrigin="0.5,0.5">
+          <Border.RenderTransform>
+            <TranslateTransform x:Name="CardLift" Y="0"/>
+          </Border.RenderTransform>
           <StackPanel>
             <Button Style="{StaticResource BareButton}" Click="AlbumCardClick" AutomationProperties.AutomationId="AtelierBgmAlbumCard"
                     AutomationProperties.Name="{Binding Title}" HorizontalContentAlignment="Stretch">
               <Grid>
-                <Border BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="3" Background="#141926" ClipToBounds="True" Height="164">
+                <Border CornerRadius="8" Background="#161B26" ClipToBounds="True" Height="156">
                   <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource BgmCoverTemplate}"/>
                 </Border>
-                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,6,0,0" Background="#141926" CornerRadius="3" Padding="6,2">
-                  <TextBlock Text="{Binding CatalogNumber}" FontFamily="Consolas" FontSize="9.5" FontWeight="Bold" Foreground="#F7F8FC"/>
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7,7,0,0" Background="#B810141D" CornerRadius="6" Padding="7,2">
+                  <TextBlock Text="{Binding CatalogNumber}" FontFamily="Consolas" FontSize="9.5" FontWeight="SemiBold" Foreground="#F4F6FB"/>
                 </Border>
-                <Button HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,7,7" Width="30" Height="30"
+                <!-- 浅色半透圆标 + 固定深墨色播放符，保证深浅模式均高对比可读 -->
+                <Button HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8" Width="32" Height="32"
                         Style="{StaticResource BareButton}" Click="AlbumCardPlayClick" ToolTip="播放本辑">
-                  <Grid>
-                    <Border Background="#141926" CornerRadius="15" Margin="2,2,0,0"/>
-                    <Border Background="{DynamicResource CelYellow}" BorderBrush="#141926" BorderThickness="2" CornerRadius="15" Margin="0,0,2,2">
-                      <Path Data="M 7,4 L 20,12 L 7,20 Z" Width="10" Height="10" Stretch="Uniform" Fill="#141926" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>
-                    </Border>
-                  </Grid>
+                  <Border Background="#F2FFFFFF" BorderBrush="#26000000" BorderThickness="1" CornerRadius="16">
+                    <Path Data="M 7,4 L 20,12 L 7,20 Z" Width="10" Height="10" Stretch="Uniform" Fill="#1C1917"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                  </Border>
                 </Button>
               </Grid>
             </Button>
-            <TextBlock Text="{Binding Title}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="12.5" FontWeight="Bold"
-                       Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis" Margin="0,7,0,0"/>
-            <DockPanel Margin="0,2,0,0">
-              <TextBlock DockPanel.Dock="Right" Text="{Binding TrackCountLabel}" FontFamily="Consolas" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource InkMuted}"/>
-              <TextBlock Text="{Binding Composer}" FontSize="10.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0"/>
+            <TextBlock Text="{Binding Title}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis" Margin="2,9,2,0"/>
+            <DockPanel Margin="2,3,2,1">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding TrackCountLabel}" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkMuted}"/>
+              <TextBlock Text="{Binding Composer}" FontSize="11" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0"/>
             </DockPanel>
           </StackPanel>
         </Border>
-      </Grid>
-      <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding IsActiveAlbum}" Value="True">
-          <Setter TargetName="CardPlate" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
-          <Setter TargetName="CardShadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
-        </DataTrigger>
-      </DataTemplate.Triggers>
-    </DataTemplate>
+        <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding IsActiveAlbum}" Value="True">
+            <Setter TargetName="CardPlate" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+            <Setter TargetName="CardPlate" Property="BorderThickness" Value="1.5"/>
+          </DataTrigger>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Setter TargetName="CardPlate" Property="BorderBrush" Value="{DynamicResource BrandSky}"/>
+            <Trigger.EnterActions>
+              <BeginStoryboard>
+                <Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="CardLift" Storyboard.TargetProperty="Y" To="-3" Duration="0:0:0.18">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                  </DoubleAnimation>
+                </Storyboard>
+              </BeginStoryboard>
+            </Trigger.EnterActions>
+            <Trigger.ExitActions>
+              <BeginStoryboard>
+                <Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="CardLift" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.2">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                  </DoubleAnimation>
+                </Storyboard>
+              </BeginStoryboard>
+            </Trigger.ExitActions>
+          </Trigger>
+        </DataTemplate.Triggers>
+      </DataTemplate>
 
-    <!-- 紧凑无框图标按钮（播控条用） -->
-    <Style x:Key="PlayerIconBtn" TargetType="Button">
-      <Setter Property="Width" Value="30"/>
-      <Setter Property="Height" Value="30"/>
-      <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderBrush" Value="Transparent"/>
-      <Setter Property="BorderThickness" Value="1.5"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Hit" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Hit" Property="Background" Value="{DynamicResource HoverSurface}"/>
-                <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-              </Trigger>
-              <Trigger Property="Tag" Value="active">
-                <Setter TargetName="Hit" Property="Background" Value="{DynamicResource BrandTint}"/>
-                <Setter TargetName="Hit" Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-                <Setter Property="Foreground" Value="{DynamicResource BrandBlue}"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
+      <!-- 柔和圆角播控图标按钮 -->
+      <Style x:Key="PlayerIconBtn" TargetType="Button">
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="Hit" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Hit" Property="Background" Value="{DynamicResource HoverSurface}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="active">
+                  <Setter TargetName="Hit" Property="Background" Value="{DynamicResource BrandTint}"/>
+                  <Setter TargetName="Hit" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource BrandBlue}"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
+      <!-- A-B 区间循环胶囊按钮（深浅模式均柔和可读） -->
+      <Style x:Key="AbPillBtn" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
+        <Setter Property="Background" Value="{DynamicResource CardSoftBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="9,3"/>
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="FontFamily" Value="Consolas"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="Hit" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Hit" Property="Background" Value="{DynamicResource HoverSurface}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="active">
+                  <Setter TargetName="Hit" Property="Background" Value="{DynamicResource BrandTint}"/>
+                  <Setter TargetName="Hit" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource BrandBlue}"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
+      <!-- 沉浸歌词页暗色玻璃按钮 -->
+      <Style x:Key="LyricsGlassBtn" TargetType="Button">
+        <Setter Property="Foreground" Value="#DDE3F0"/>
+        <Setter Property="Background" Value="#1AFFFFFF"/>
+        <Setter Property="BorderBrush" Value="#28FFFFFF"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="11,5"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="Hit" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="16" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Hit" Property="Background" Value="#30FFFFFF"/>
+                  <Setter Property="Foreground" Value="#FFFFFF"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="active">
+                  <Setter TargetName="Hit" Property="Background" Value="#485B8CFF"/>
+                  <Setter TargetName="Hit" Property="BorderBrush" Value="#997CA2FF"/>
+                  <Setter Property="Foreground" Value="#FFFFFF"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
+      <Style x:Key="LyricsIconBtn" TargetType="Button">
+        <Setter Property="Width" Value="34"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Foreground" Value="#C8D0E0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="Hit" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="17">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Hit" Property="Background" Value="#1EFFFFFF"/>
+                  <Setter Property="Foreground" Value="#FFFFFF"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="active">
+                  <Setter TargetName="Hit" Property="Background" Value="#385B8CFF"/>
+                  <Setter Property="Foreground" Value="#9DB6FF"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
     </ResourceDictionary>
   </UserControl.Resources>
 
@@ -123,174 +245,140 @@
 
     <!-- 主内容滚动区 -->
     <ScrollViewer x:Name="MainScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel x:Name="ContentHost" Margin="18,14,18,18">
-        <!-- 子路由 1：唱片架（方案 A 主视图） -->
+      <StackPanel x:Name="ContentHost" Margin="20,16,20,22">
+        <!-- 子路由 1：唱片架（精简清爽版） -->
         <StackPanel x:Name="ShelfRoutePanel">
-          <!-- 40/60 主打唱片扉页：日式 CD 侧标 Obi + 露半截旋转黑胶盘 -->
-          <Grid Margin="0,0,0,14">
-            <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="5,5,0,0"/>
-            <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Padding="20,16" Margin="0,0,5,5">
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="378"/>
-                  <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
+          <!-- 精简主打唱片扉页 -->
+          <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1"
+                  CornerRadius="16" Padding="20,16" Margin="0,0,0,16">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="228"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
 
-                <!-- 左侧实体 CD 封套 + 旋转唱片盘 -->
-                <Grid Grid.Column="0" Height="218" Margin="0,0,18,0">
-                  <!-- 露半截旋转黑胶唱片 -->
-                  <Grid x:Name="HeroDisc" Width="190" Height="190" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" RenderTransformOrigin="0.5,0.5">
-                    <Grid.RenderTransform>
-                      <RotateTransform x:Name="HeroDiscRotate" Angle="0"/>
-                    </Grid.RenderTransform>
-                    <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="95" Margin="3,3,0,0"/>
-                    <Border Background="#141926" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="95" Margin="0,0,3,3">
-                      <Grid>
-                        <Border Margin="18" CornerRadius="77" BorderBrush="#26314A" BorderThickness="1"/>
-                        <Border Margin="34" CornerRadius="61" BorderBrush="#26314A" BorderThickness="1"/>
-                        <Border Width="76" Height="76" CornerRadius="38" Background="{DynamicResource SakuraPink}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2">
-                          <DockPanel Margin="0,9">
-                            <TextBlock x:Name="HeroDiscCat" DockPanel.Dock="Top" Text="OST" FontFamily="Consolas" FontSize="8" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
-                            <TextBlock x:Name="HeroDiscYear" DockPanel.Dock="Bottom" Text="2024" FontFamily="Consolas" FontSize="8" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
-                            <Border Width="14" Height="14" CornerRadius="7" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                          </DockPanel>
-                        </Border>
-                      </Grid>
-                    </Border>
-                  </Grid>
-
-                  <!-- 实体 CD 封套 + 晴黄日式侧标 Obi -->
-                  <Grid Width="212" Height="212" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="4,4,0,0"/>
-                    <Border CornerRadius="4" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Background="#141926" Margin="0,0,4,4" ClipToBounds="True">
-                      <Grid>
-                        <ContentControl x:Name="HeroCoverHost" ContentTemplate="{StaticResource BgmCoverTemplate}"/>
-                        <!-- 日式侧标 Obi -->
-                        <Border Width="38" HorizontalAlignment="Left" Background="{DynamicResource CelYellow}" BorderBrush="#141926" BorderThickness="0,0,2,0" Padding="1,8">
-                          <DockPanel>
-                            <TextBlock x:Name="HeroObiCat" DockPanel.Dock="Bottom" Text="OST" FontFamily="Consolas" FontSize="7" FontWeight="Bold" Foreground="#141926" HorizontalAlignment="Center"/>
-                            <TextBlock x:Name="HeroObiText" Text="蒼き原声" FontSize="10" FontWeight="Bold" Foreground="#141926" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="14" LineHeight="13" TextAlignment="Center"/>
-                          </DockPanel>
-                        </Border>
-                        <!-- 格式贴纸 -->
-                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Background="#141926" CornerRadius="3" Padding="6,2">
-                          <TextBlock x:Name="HeroFormatBadge" Text="FLAC" FontFamily="Consolas" FontSize="9.5" FontWeight="Bold" Foreground="#F7F8FC"/>
-                        </Border>
-                      </Grid>
-                    </Border>
-                  </Grid>
-                </Grid>
-
-                <!-- 右侧信息与操作 -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                  <WrapPanel Margin="0,0,0,6">
-                    <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5" CornerRadius="3" Padding="7,2" Margin="0,0,6,4">
-                      <TextBlock Text="FEATURED OST" FontFamily="Consolas" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}"/>
-                    </Border>
-                    <Border Background="{DynamicResource SakuraPink}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5" CornerRadius="3" Padding="7,2" Margin="0,0,6,4">
-                      <TextBlock x:Name="HeroCategoryBadge" Text="OST 原声" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF"/>
-                    </Border>
-                    <ItemsControl x:Name="HeroMoodBadges">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <Border Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5" CornerRadius="3" Padding="7,2" Margin="0,0,6,4">
-                            <TextBlock Text="{Binding}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </WrapPanel>
-
-                  <TextBlock x:Name="HeroCodeText" Text="DISC 01" FontFamily="Consolas" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource BrandBlue}" Margin="0,-2,0,0"/>
-                  <TextBlock x:Name="HeroTitleText" Text="原声专辑" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis" Margin="0,2,0,2"/>
-                  <TextBlock x:Name="HeroSubtitleText" Text="" FontSize="12.5" Foreground="{DynamicResource InkSecondary}" TextTrimming="CharacterEllipsis"/>
-
-                  <WrapPanel Margin="0,12,0,0">
-                    <Button x:Name="HeroPlayBtn" AutomationProperties.AutomationId="AtelierBgmHeroPlay" Style="{StaticResource PrimaryActionButton}" Padding="14,7" Margin="0,0,8,0" Click="HeroPlayClick">
-                      <StackPanel Orientation="Horizontal">
-                        <Path x:Name="HeroPlayIcon" Width="12" Height="12" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="HeroPlayLabel" Text="立即播放" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                      </StackPanel>
-                    </Button>
-                    <Button x:Name="HeroCompanionBtn" AutomationProperties.AutomationId="AtelierBgmHeroCompanion" Padding="12,7" Margin="0,0,8,0" Click="HeroCompanionClick">
-                      <StackPanel Orientation="Horizontal">
-                        <Path x:Name="HeroCompanionIcon" Width="12" Height="12" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8" VerticalAlignment="Center"/>
-                        <TextBlock Text="设为伴读背景" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                      </StackPanel>
-                    </Button>
-                    <Button x:Name="HeroLyricsBtn" AutomationProperties.AutomationId="AtelierBgmHeroLyrics" Padding="12,7" Click="OpenLyricsClick">
-                      <StackPanel Orientation="Horizontal">
-                        <Path x:Name="HeroLyricsIcon" Width="12" Height="12" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8" VerticalAlignment="Center"/>
-                        <TextBlock Text="歌词与小册子" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                      </StackPanel>
-                    </Button>
-                  </WrapPanel>
-
-                  <!-- COMPOSER / FORMAT / CATALOG 三格参数表 -->
-                  <Border Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="4" Margin="0,12,0,0">
+              <!-- 左侧实体 CD 封套 + 露半截旋转黑胶盘 -->
+              <Grid Grid.Column="0" Height="138" Margin="0,0,18,0">
+                <Grid x:Name="HeroDisc" Width="126" Height="126" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" RenderTransformOrigin="0.5,0.5">
+                  <Grid.RenderTransform>
+                    <RotateTransform x:Name="HeroDiscRotate" Angle="0"/>
+                  </Grid.RenderTransform>
+                  <Border Background="#141820" BorderBrush="#283044" BorderThickness="1" CornerRadius="63">
                     <Grid>
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                      </Grid.ColumnDefinitions>
-                      <Border Grid.Column="0" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,0,2,0" Padding="10,6">
-                        <StackPanel>
-                          <TextBlock Text="COMPOSER" FontFamily="Consolas" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource InkMuted}"/>
-                          <TextBlock x:Name="HeroSpecComposer" Text="-" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
-                        </StackPanel>
-                      </Border>
-                      <Border Grid.Column="1" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,0,2,0" Padding="10,6">
-                        <StackPanel>
-                          <TextBlock Text="FORMAT" FontFamily="Consolas" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource InkMuted}"/>
-                          <TextBlock x:Name="HeroSpecFormat" Text="-" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
-                        </StackPanel>
-                      </Border>
-                      <Border Grid.Column="2" Padding="10,6">
-                        <StackPanel>
-                          <TextBlock Text="CATALOG" FontFamily="Consolas" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource InkMuted}"/>
-                          <TextBlock x:Name="HeroSpecCatalog" Text="-" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
-                        </StackPanel>
+                      <Border Margin="14" CornerRadius="49" BorderBrush="#26314A" BorderThickness="1"/>
+                      <Border Margin="26" CornerRadius="37" BorderBrush="#26314A" BorderThickness="1"/>
+                      <Border Width="48" Height="48" CornerRadius="24" Background="{DynamicResource SakuraPink}">
+                        <DockPanel Margin="0,6">
+                          <TextBlock x:Name="HeroDiscCat" DockPanel.Dock="Top" Text="OST" FontFamily="Consolas" FontSize="6.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                          <TextBlock x:Name="HeroDiscYear" DockPanel.Dock="Bottom" Text="2024" FontFamily="Consolas" FontSize="6.5" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                          <Border Width="10" Height="10" CornerRadius="5" Background="{DynamicResource CardBg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </DockPanel>
                       </Border>
                     </Grid>
                   </Border>
-                </StackPanel>
-              </Grid>
-            </Border>
-          </Grid>
+                </Grid>
 
-          <!-- 伴读情绪磁带条 -->
-          <DockPanel Margin="0,0,0,8">
-            <TextBlock DockPanel.Dock="Right" Text="按场景一键筛出适合画集或轻小说的原声" FontSize="11" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <Border Width="4" Height="16" Background="{DynamicResource BrandBlue}" Margin="0,0,8,0"/>
-              <TextBlock Text="伴读情绪磁带" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
-            </StackPanel>
+                <!-- CD 封套 + 纤细日式侧标 Obi -->
+                <Button Style="{StaticResource BareButton}" Click="OpenLyricsClick" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Width="138" Height="138" ToolTip="展开沉浸歌词">
+                  <Border x:Name="HeroSleeveFrame" CornerRadius="10" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Background="#161B26" ClipToBounds="True">
+                    <Grid>
+                      <ContentControl x:Name="HeroCoverHost" ContentTemplate="{StaticResource BgmCoverTemplate}"/>
+                      <Border Width="26" HorizontalAlignment="Left" Background="#E6F3EFE6" BorderBrush="#22000000" BorderThickness="0,0,1,0" Padding="1,7">
+                        <DockPanel>
+                          <TextBlock x:Name="HeroObiCat" DockPanel.Dock="Bottom" Text="OST" FontFamily="Consolas" FontSize="6.5" FontWeight="SemiBold" Foreground="#2B2622" HorizontalAlignment="Center"/>
+                          <TextBlock x:Name="HeroObiText" Text="蒼き原声" FontSize="9" FontWeight="SemiBold" Foreground="#2B2622" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="12" LineHeight="12" TextAlignment="Center"/>
+                        </DockPanel>
+                      </Border>
+                      <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,7,0" Background="#B810141D" CornerRadius="6" Padding="6,2">
+                        <TextBlock x:Name="HeroFormatBadge" Text="FLAC" FontFamily="Consolas" FontSize="9" FontWeight="SemiBold" Foreground="#F4F6FB"/>
+                      </Border>
+                    </Grid>
+                  </Border>
+                </Button>
+              </Grid>
+
+              <!-- 右侧精简信息与操作 -->
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <WrapPanel Margin="0,0,0,5">
+                  <TextBlock x:Name="HeroCodeText" Text="DISC 01" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrandBlue}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <Border Background="{DynamicResource BrandTint}" CornerRadius="8" Padding="8,2" Margin="0,0,6,0">
+                    <TextBlock x:Name="HeroCategoryBadge" Text="OST 原声" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrandBlue}"/>
+                  </Border>
+                  <ItemsControl x:Name="HeroMoodBadges">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Background="{DynamicResource CardSoftBg}" CornerRadius="8" Padding="8,2" Margin="0,0,6,0">
+                          <TextBlock Text="{Binding}" FontSize="10" Foreground="{DynamicResource InkSecondary}"/>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </WrapPanel>
+
+                <TextBlock x:Name="HeroTitleText" Text="原声专辑" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="HeroSubtitleText" Text="" FontSize="12.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+
+                <!-- 精简元数据行 -->
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                  <TextBlock x:Name="HeroSpecComposer" Text="-" FontSize="11.5" Foreground="{DynamicResource InkSecondary}"/>
+                  <TextBlock Text=" · " FontSize="11.5" Foreground="{DynamicResource InkMuted}"/>
+                  <TextBlock x:Name="HeroSpecFormat" Text="-" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                  <TextBlock Text=" · " FontSize="11.5" Foreground="{DynamicResource InkMuted}"/>
+                  <TextBlock x:Name="HeroSpecCatalog" Text="-" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <WrapPanel Margin="0,12,0,0">
+                  <Button x:Name="HeroPlayBtn" AutomationProperties.AutomationId="AtelierBgmHeroPlay" Style="{StaticResource PrimaryActionButton}" Padding="16,7" Margin="0,0,8,0" Click="HeroPlayClick">
+                    <StackPanel Orientation="Horizontal">
+                      <Path x:Name="HeroPlayIcon" Width="11" Height="11" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="HeroPlayLabel" Text="立即播放" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button x:Name="HeroLyricsBtn" AutomationProperties.AutomationId="AtelierBgmHeroLyrics" Padding="14,7" Margin="0,0,8,0" Click="OpenLyricsClick">
+                    <StackPanel Orientation="Horizontal">
+                      <Path x:Name="HeroLyricsIcon" Width="12" Height="12" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" VerticalAlignment="Center"/>
+                      <TextBlock Text="沉浸歌词" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button x:Name="HeroCompanionBtn" AutomationProperties.AutomationId="AtelierBgmHeroCompanion" Padding="14,7" Click="HeroCompanionClick">
+                    <StackPanel Orientation="Horizontal">
+                      <Path x:Name="HeroCompanionIcon" Width="12" Height="12" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" VerticalAlignment="Center"/>
+                      <TextBlock Text="设为伴读背景" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                </WrapPanel>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <!-- 伴读情绪筛选胶囊条 -->
+          <DockPanel Margin="0,0,0,10">
+            <TextBlock DockPanel.Dock="Right" Text="按阅读心境筛选" FontSize="11.5" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="MoodTapeStrip" Orientation="Horizontal"/>
+            </ScrollViewer>
           </DockPanel>
-          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,12">
-            <StackPanel x:Name="MoodTapeStrip" Orientation="Horizontal"/>
-          </ScrollViewer>
 
           <!-- 下方双栏：左 3 列唱片陈列墙 + 右 当前专辑曲目与快捷氛围混音 -->
           <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="1.38*"/>
-              <ColumnDefinition Width="14"/>
+              <ColumnDefinition Width="16"/>
               <ColumnDefinition Width="1*"/>
             </Grid.ColumnDefinitions>
 
             <!-- 左侧唱片墙 -->
             <StackPanel Grid.Column="0">
               <DockPanel Margin="0,0,0,10">
-                <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierBgmShuffleBtn" Style="{StaticResource SegmentChipButton}" Padding="10,4" FontSize="11" Content="随机换碟" Click="ShuffleTrackClick"/>
+                <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierBgmShuffleBtn" Style="{StaticResource SegmentChipButton}" Padding="11,4" FontSize="11" Content="随机换碟" Click="ShuffleTrackClick"/>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <Border Width="4" Height="16" Background="{DynamicResource BrandBlue}" Margin="0,0,8,0"/>
-                  <TextBlock Text="唱片陈列墙" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
-                  <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5" CornerRadius="3" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="ShelfCountBadge" Text="0 辑" FontFamily="Consolas" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}"/>
+                  <TextBlock Text="唱片陈列" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}"/>
+                  <Border Background="{DynamicResource CardSoftBg}" CornerRadius="9" Padding="8,2" Margin="9,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="ShelfCountBadge" Text="0 辑" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkSecondary}"/>
                   </Border>
                 </StackPanel>
               </DockPanel>
@@ -303,93 +391,85 @@
 
             <!-- 右侧：当前专辑曲目清单 + 氛围白噪音快捷卡 -->
             <StackPanel Grid.Column="2">
-              <Grid Margin="0,0,0,14">
-                <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="4,4,0,0"/>
-                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Margin="0,0,4,4" ClipToBounds="True">
-                  <StackPanel>
-                    <Border Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,0,0,2" Padding="12,9">
-                      <DockPanel>
-                        <Border DockPanel.Dock="Right" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5" CornerRadius="3" Padding="6,1">
-                          <TextBlock x:Name="TrackPanelCount" Text="0 TRACKS" FontFamily="Consolas" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+              <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="14" Margin="0,0,0,14" ClipToBounds="True">
+                <StackPanel>
+                  <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="14,11">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Right" x:Name="TrackPanelCount" Text="0 TRACKS" FontFamily="Consolas" FontSize="10" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="TrackPanelTitle" Text="DISC 01 · 曲目清单" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                  </Border>
+                  <ItemsControl x:Name="HeroTrackList">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border x:Name="RowBg" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="12,8" Background="Transparent">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="26"/>
+                              <ColumnDefinition Width="*"/>
+                              <ColumnDefinition Width="44"/>
+                              <ColumnDefinition Width="28"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="NoText" Text="{Binding TrackNumber}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Style="{StaticResource BareButton}" Click="TrackRowClick" HorizontalContentAlignment="Left"
+                                    AutomationProperties.AutomationId="AtelierBgmTrackRow" AutomationProperties.Name="{Binding Title}">
+                              <StackPanel Margin="0,0,6,0">
+                                <TextBlock x:Name="TitleText" Text="{Binding Title}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Subtitle}" FontSize="10.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                              </StackPanel>
+                            </Button>
+                            <TextBlock Grid.Column="2" Text="{Binding DurationLabel}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource InkMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <Button Grid.Column="3" Style="{StaticResource BareButton}" Click="TrackFavoriteClick" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="收藏 / 取消收藏">
+                              <Path x:Name="HeartIcon" Data="M 12,20.2 C 12,20.2 3.8,14.8 3.8,8.7 C 3.8,6.0 5.9,4.0 8.4,4.0 C 10.0,4.0 11.4,4.9 12,6.2 C 12.6,4.9 14.0,4.0 15.6,4.0 C 18.1,4.0 20.2,6.0 20.2,8.7 C 20.2,14.8 12,20.2 12,20.2 Z"
+                                    Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.7" Fill="Transparent"/>
+                            </Button>
+                          </Grid>
                         </Border>
-                        <TextBlock x:Name="TrackPanelTitle" Text="DISC 01 · 曲目清单" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
-                      </DockPanel>
-                    </Border>
-                    <ItemsControl x:Name="HeroTrackList">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <Border x:Name="RowBg" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="10,7" Background="Transparent">
-                            <Grid>
-                              <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="26"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="44"/>
-                                <ColumnDefinition Width="28"/>
-                              </Grid.ColumnDefinitions>
-                              <TextBlock x:Name="NoText" Text="{Binding TrackNumber}" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
-                              <Button Grid.Column="1" Style="{StaticResource BareButton}" Click="TrackRowClick" HorizontalContentAlignment="Left"
-                                      AutomationProperties.AutomationId="AtelierBgmTrackRow" AutomationProperties.Name="{Binding Title}">
-                                <StackPanel Margin="0,0,6,0">
-                                  <TextBlock x:Name="TitleText" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
-                                  <TextBlock Text="{Binding Subtitle}" FontSize="10.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis"/>
-                                </StackPanel>
-                              </Button>
-                              <TextBlock Grid.Column="2" Text="{Binding DurationLabel}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource InkSecondary}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                              <Button Grid.Column="3" Style="{StaticResource BareButton}" Click="TrackFavoriteClick" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="收藏 / 取消收藏">
-                                <Path x:Name="HeartIcon" Data="M 12,20.2 C 12,20.2 3.8,14.8 3.8,8.7 C 3.8,6.0 5.9,4.0 8.4,4.0 C 10.0,4.0 11.4,4.9 12,6.2 C 12.6,4.9 14.0,4.0 15.6,4.0 C 18.1,4.0 20.2,6.0 20.2,8.7 C 20.2,14.8 12,20.2 12,20.2 Z"
-                                      Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.8" Fill="Transparent"/>
-                              </Button>
-                            </Grid>
-                          </Border>
-                          <DataTemplate.Triggers>
-                            <DataTrigger Binding="{Binding IsPlayingTrack}" Value="True">
-                              <Setter TargetName="RowBg" Property="Background" Value="{DynamicResource BrandTint}"/>
-                              <Setter TargetName="NoText" Property="Foreground" Value="{DynamicResource BrandBlue}"/>
-                              <Setter TargetName="TitleText" Property="FontWeight" Value="Bold"/>
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
-                              <Setter TargetName="HeartIcon" Property="Stroke" Value="{DynamicResource SakuraPink}"/>
-                              <Setter TargetName="HeartIcon" Property="Fill" Value="{DynamicResource SakuraPink}"/>
-                            </DataTrigger>
-                          </DataTemplate.Triggers>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </Border>
-              </Grid>
+                        <DataTemplate.Triggers>
+                          <DataTrigger Binding="{Binding IsPlayingTrack}" Value="True">
+                            <Setter TargetName="RowBg" Property="Background" Value="{DynamicResource BrandTint}"/>
+                            <Setter TargetName="NoText" Property="Foreground" Value="{DynamicResource BrandBlue}"/>
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource BrandBlue}"/>
+                            <Setter TargetName="TitleText" Property="FontWeight" Value="SemiBold"/>
+                          </DataTrigger>
+                          <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                            <Setter TargetName="HeartIcon" Property="Stroke" Value="{DynamicResource SakuraPink}"/>
+                            <Setter TargetName="HeartIcon" Property="Fill" Value="{DynamicResource SakuraPink}"/>
+                          </DataTrigger>
+                        </DataTemplate.Triggers>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
 
               <!-- 氛围白噪音快捷叠层卡 -->
-              <Grid>
-                <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="4,4,0,0"/>
-                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Margin="0,0,4,4" ClipToBounds="True">
-                  <StackPanel>
-                    <Border Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,0,0,2" Padding="12,8">
-                      <DockPanel>
-                        <Button DockPanel.Dock="Right" x:Name="QuickMixerBtn" Style="{StaticResource SegmentChipButton}" Padding="9,3" FontSize="11" Content="打开 6 路调音 (0)" Click="OpenMixerClick"/>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                          <Path x:Name="QuickMixerIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource InkPrimary}" StrokeThickness="1.8" Margin="0,0,6,0"/>
-                          <TextBlock Text="氛围白噪音叠层" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
-                        </StackPanel>
-                      </DockPanel>
-                    </Border>
-                    <WrapPanel x:Name="QuickAmbientPills" Margin="10,10,6,6"/>
-                  </StackPanel>
-                </Border>
-              </Grid>
+              <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="14" ClipToBounds="True">
+                <StackPanel>
+                  <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="14,10">
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" x:Name="QuickMixerBtn" Style="{StaticResource SegmentChipButton}" Padding="10,3" FontSize="11" Content="6 路调音 (0)" Click="OpenMixerClick"/>
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Path x:Name="QuickMixerIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource InkSecondary}" StrokeThickness="1.7" Margin="0,0,7,0"/>
+                        <TextBlock Text="氛围白噪音" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}"/>
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                  <WrapPanel x:Name="QuickAmbientPills" Margin="12,11,8,7"/>
+                </StackPanel>
+              </Border>
             </StackPanel>
           </Grid>
         </StackPanel>
 
         <!-- 子路由 2：全部专辑库 -->
         <StackPanel x:Name="AlbumsRoutePanel" Visibility="Collapsed">
-          <DockPanel Margin="0,0,0,12">
+          <DockPanel Margin="0,0,0,14">
             <WrapPanel x:Name="AlbumsMoodFilter" DockPanel.Dock="Right" VerticalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <Border Width="4" Height="18" Background="{DynamicResource BrandBlue}" Margin="0,0,9,0"/>
-              <TextBlock Text="全部原声专辑库" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
-              <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5" CornerRadius="3" Padding="7,1" Margin="10,0,0,0" VerticalAlignment="Center">
-                <TextBlock x:Name="AlbumsCountBadge" Text="0 辑" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}"/>
+              <TextBlock Text="全部原声专辑" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}"/>
+              <Border Background="{DynamicResource CardSoftBg}" CornerRadius="9" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="AlbumsCountBadge" Text="0 辑" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkSecondary}"/>
               </Border>
             </StackPanel>
           </DockPanel>
@@ -402,66 +482,61 @@
 
         <!-- 子路由 3：我的珍藏歌单 -->
         <StackPanel x:Name="FavoritesRoutePanel" Visibility="Collapsed">
-          <DockPanel Margin="0,0,0,12">
-            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryActionButton}" Padding="12,6" Content="全部播放" Click="PlayAllFavoritesClick"/>
+          <DockPanel Margin="0,0,0,14">
+            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryActionButton}" Padding="14,6" Content="全部播放" Click="PlayAllFavoritesClick"/>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <Border Width="4" Height="18" Background="{DynamicResource SakuraPink}" Margin="0,0,9,0"/>
-              <TextBlock Text="我的珍藏歌单" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
-              <Border Background="{DynamicResource SakuraPink}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5" CornerRadius="3" Padding="7,1" Margin="10,0,0,0" VerticalAlignment="Center">
-                <TextBlock x:Name="FavoritesCountBadge" Text="0 首" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF"/>
+              <TextBlock Text="我的珍藏歌单" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}"/>
+              <Border Background="{DynamicResource SakuraSoft}" CornerRadius="9" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="FavoritesCountBadge" Text="0 首" FontFamily="Consolas" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SakuraPink}"/>
               </Border>
             </StackPanel>
           </DockPanel>
-          <Grid>
-            <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="4,4,0,0"/>
-            <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Margin="0,0,4,4" ClipToBounds="True">
-              <StackPanel>
-                <ItemsControl x:Name="FavoritesTrackList">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="12,8">
-                        <Grid>
-                          <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="32"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="160"/>
-                            <ColumnDefinition Width="52"/>
-                            <ColumnDefinition Width="34"/>
-                          </Grid.ColumnDefinitions>
-                          <TextBlock Text="{Binding TrackNumber}" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
-                          <Button Grid.Column="1" Style="{StaticResource BareButton}" Click="TrackRowClick" HorizontalContentAlignment="Left">
-                            <StackPanel>
-                              <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
-                              <TextBlock Text="{Binding Subtitle}" FontSize="10.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-                          </Button>
-                          <TextBlock Grid.Column="2" Text="{Binding Composer}" FontSize="11.5" Foreground="{DynamicResource InkSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                          <TextBlock Grid.Column="3" Text="{Binding DurationLabel}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource InkSecondary}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                          <Button Grid.Column="4" Style="{StaticResource BareButton}" Click="TrackFavoriteClick" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Path Data="M 12,20.2 C 12,20.2 3.8,14.8 3.8,8.7 C 3.8,6.0 5.9,4.0 8.4,4.0 C 10.0,4.0 11.4,4.9 12,6.2 C 12.6,4.9 14.0,4.0 15.6,4.0 C 18.1,4.0 20.2,6.0 20.2,8.7 C 20.2,14.8 12,20.2 12,20.2 Z"
-                                  Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource SakuraPink}" Fill="{DynamicResource SakuraPink}" StrokeThickness="1.6"/>
-                          </Button>
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock x:Name="FavoritesEmptyHint" Text="还没有红心曲目，去唱片架点亮喜欢的原声吧。" FontSize="12.5" Foreground="{DynamicResource InkMuted}"
-                           HorizontalAlignment="Center" Margin="0,28" Visibility="Collapsed"/>
-              </StackPanel>
-            </Border>
-          </Grid>
+          <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="14" ClipToBounds="True">
+            <StackPanel>
+              <ItemsControl x:Name="FavoritesTrackList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="14,9">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="32"/>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="160"/>
+                          <ColumnDefinition Width="52"/>
+                          <ColumnDefinition Width="34"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding TrackNumber}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Style="{StaticResource BareButton}" Click="TrackRowClick" HorizontalContentAlignment="Left">
+                          <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Subtitle}" FontSize="10.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                        </Button>
+                        <TextBlock Grid.Column="2" Text="{Binding Composer}" FontSize="11.5" Foreground="{DynamicResource InkSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="3" Text="{Binding DurationLabel}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource InkMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <Button Grid.Column="4" Style="{StaticResource BareButton}" Click="TrackFavoriteClick" HorizontalAlignment="Center" VerticalAlignment="Center">
+                          <Path Data="M 12,20.2 C 12,20.2 3.8,14.8 3.8,8.7 C 3.8,6.0 5.9,4.0 8.4,4.0 C 10.0,4.0 11.4,4.9 12,6.2 C 12.6,4.9 14.0,4.0 15.6,4.0 C 18.1,4.0 20.2,6.0 20.2,8.7 C 20.2,14.8 12,20.2 12,20.2 Z"
+                                Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource SakuraPink}" Fill="{DynamicResource SakuraPink}" StrokeThickness="1.6"/>
+                        </Button>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="FavoritesEmptyHint" Text="还没有红心曲目，去唱片架点亮喜欢的原声吧。" FontSize="12.5" Foreground="{DynamicResource InkMuted}"
+                         HorizontalAlignment="Center" Margin="0,32" Visibility="Collapsed"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
 
         <!-- 子路由 4：作曲家索引 -->
         <StackPanel x:Name="ComposersRoutePanel" Visibility="Collapsed">
-          <DockPanel Margin="0,0,0,12">
-            <TextBlock DockPanel.Dock="Right" Text="参考 VGMdb 人物关系索引 · 点击试听代表作" FontSize="11.5" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+          <DockPanel Margin="0,0,0,14">
+            <TextBlock DockPanel.Dock="Right" Text="点击试听代表作" FontSize="11.5" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <Border Width="4" Height="18" Background="{DynamicResource BrandBlue}" Margin="0,0,9,0"/>
-              <TextBlock Text="作曲家索引" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
-              <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5" CornerRadius="3" Padding="7,1" Margin="10,0,0,0" VerticalAlignment="Center">
-                <TextBlock x:Name="ComposersCountBadge" Text="0 位" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}"/>
+              <TextBlock Text="作曲家索引" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}"/>
+              <Border Background="{DynamicResource CardSoftBg}" CornerRadius="9" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="ComposersCountBadge" Text="0 位" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkSecondary}"/>
               </Border>
             </StackPanel>
           </DockPanel>
@@ -471,26 +546,23 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Grid Margin="0,0,12,12">
-                  <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="4,4,0,0"/>
-                  <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Padding="14" Margin="0,0,4,4">
-                    <DockPanel>
-                      <Border DockPanel.Dock="Left" Width="48" Height="48" CornerRadius="4" Background="{DynamicResource BrandTint}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Margin="0,0,12,0">
-                        <TextBlock Text="{Binding Initial}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrandBlue}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                      </Border>
-                      <StackPanel>
-                        <TextBlock Text="{Binding Name}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,8"/>
-                        <StackPanel Orientation="Horizontal">
-                          <Button Style="{StaticResource PrimaryActionButton}" Padding="10,4" FontSize="11" Content="试听代表作" Click="ComposerPlayClick" Margin="0,0,6,0"/>
-                          <Border Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5" CornerRadius="3" Padding="6,2" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding LabelBadge}" FontFamily="Consolas" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource InkSecondary}"/>
-                          </Border>
-                        </StackPanel>
+                <Border Margin="0,0,12,12" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="14" Padding="15">
+                  <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="48" Height="48" CornerRadius="24" Background="{DynamicResource BrandTint}" Margin="0,0,13,0">
+                      <TextBlock Text="{Binding Initial}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrandBlue}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                      <TextBlock Text="{Binding Name}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Summary}" FontSize="11.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,9"/>
+                      <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource PrimaryActionButton}" Padding="11,4" FontSize="11" Content="试听代表作" Click="ComposerPlayClick" Margin="0,0,7,0"/>
+                        <Border Background="{DynamicResource CardSoftBg}" CornerRadius="8" Padding="7,2" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding LabelBadge}" FontFamily="Consolas" FontSize="9.5" Foreground="{DynamicResource InkSecondary}"/>
+                        </Border>
                       </StackPanel>
-                    </DockPanel>
-                  </Border>
-                </Grid>
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -498,147 +570,358 @@
       </StackPanel>
     </ScrollViewer>
 
-    <!-- 底部 68px 硬边控制台播放条 -->
-    <Border x:Name="BgmPlayerBar" Grid.Row="1" Height="68" Background="{DynamicResource HeaderBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,2,0,0" Padding="14,0">
-      <Grid VerticalAlignment="Center">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="264"/>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="264"/>
-        </Grid.ColumnDefinitions>
+    <!-- QQ音乐 / 酷狗风格：通栏顶边进度条 + 底部 70px 柔润播控坞 -->
+    <Grid x:Name="BgmPlayerBar" Grid.Row="1" Height="70">
+      <Border Background="{DynamicResource HeaderBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0" Padding="16,2,16,0">
+        <Grid VerticalAlignment="Center">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="246"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="348"/>
+          </Grid.ColumnDefinitions>
 
-        <!-- 左：封面 + 曲名 + 红心 -->
-        <DockPanel Grid.Column="0" VerticalAlignment="Center">
-          <Button DockPanel.Dock="Left" Style="{StaticResource BareButton}" Click="OpenLyricsClick" Margin="0,0,10,0" ToolTip="查看同步歌词与小册子">
-            <Border Width="44" Height="44" CornerRadius="4" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Background="#141926" ClipToBounds="True">
-              <ContentControl x:Name="BarCoverHost" ContentTemplate="{StaticResource BgmCoverTemplate}"/>
-            </Border>
-          </Button>
-          <Button DockPanel.Dock="Right" x:Name="BarFavBtn" Style="{StaticResource PlayerIconBtn}" Click="CurrentFavoriteClick" ToolTip="红心收藏" Margin="6,0,0,0">
-            <Path x:Name="BarFavIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{DynamicResource InkSecondary}" StrokeThickness="1.8" Fill="Transparent"/>
-          </Button>
-          <StackPanel VerticalAlignment="Center">
-            <TextBlock x:Name="BarTitleText" Text="选择一张原声专辑" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
-            <TextBlock x:Name="BarArtistText" Text="FLAC / WAV / MP3 · 只读本地曲库" FontSize="10.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
-          </StackPanel>
-        </DockPanel>
-
-        <!-- 中：播控 + 进度条 + A-B -->
-        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0">
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,4">
-            <Button x:Name="BarShuffleBtn" Style="{StaticResource PlayerIconBtn}" Click="ShuffleTrackClick" ToolTip="随机漫游" Margin="0,0,4,0">
-              <Path x:Name="BarShuffleIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"/>
-            </Button>
-            <Button x:Name="BarPrevBtn" AutomationProperties.AutomationId="AtelierBgmPrevBtn" Style="{StaticResource PlayerIconBtn}" Click="PrevTrackClick" ToolTip="上一首" Margin="0,0,4,0">
-              <Path x:Name="BarPrevIcon" Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"/>
-            </Button>
-            <Button x:Name="BarPlayBtn" AutomationProperties.AutomationId="AtelierBgmPlayBtn" Style="{StaticResource BareButton}" Width="36" Height="36" Margin="2,0,6,0" Click="TogglePlayClick" ToolTip="播放 / 暂停 (Space)">
-              <Grid>
-                <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="18" Margin="2,2,0,0"/>
-                <Border Background="{DynamicResource BrandBlue}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="18" Margin="0,0,2,2">
-                  <Path x:Name="BarPlayIcon" Width="13" Height="13" Stretch="Uniform" Fill="{DynamicResource BrandInk}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <!-- 左：可点击弹出歌词页的封面 + 曲名 + 红心 -->
+          <DockPanel Grid.Column="0" VerticalAlignment="Center">
+            <Button DockPanel.Dock="Left" Style="{StaticResource BareButton}" Click="OpenLyricsClick" Margin="0,0,11,0" ToolTip="点击展开沉浸歌词页">
+              <Grid Width="46" Height="46">
+                <Border CornerRadius="8" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Background="#161B26" ClipToBounds="True">
+                  <ContentControl x:Name="BarCoverHost" ContentTemplate="{StaticResource BgmCoverTemplate}"/>
+                </Border>
+                <Border x:Name="BarCoverHoverCue" CornerRadius="8" Background="#55000000" Opacity="0">
+                  <Path Data="M 6,15 L 12,9 L 18,15" Width="16" Height="16" Stretch="Uniform" Stroke="#FFFFFF" StrokeThickness="2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
               </Grid>
             </Button>
-            <Button x:Name="BarNextBtn" AutomationProperties.AutomationId="AtelierBgmNextBtn" Style="{StaticResource PlayerIconBtn}" Click="NextTrackClick" ToolTip="下一首" Margin="0,0,4,0">
-              <Path x:Name="BarNextIcon" Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"/>
+            <Button DockPanel.Dock="Right" x:Name="BarFavBtn" Style="{StaticResource PlayerIconBtn}" Click="CurrentFavoriteClick" ToolTip="红心收藏" Margin="6,0,0,0">
+              <Path x:Name="BarFavIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{DynamicResource InkSecondary}" StrokeThickness="1.7" Fill="Transparent"/>
             </Button>
-            <Button x:Name="BarRepeatBtn" Style="{StaticResource PlayerIconBtn}" Click="CyclePlayModeClick" ToolTip="切换循环模式" Margin="0,0,6,0">
-              <Path x:Name="BarRepeatIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"/>
+            <Button Style="{StaticResource BareButton}" Click="OpenLyricsClick" HorizontalContentAlignment="Left" ToolTip="点击展开沉浸歌词页">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="BarTitleText" Text="选择一张原声专辑" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="BarArtistText" Text="FLAC / WAV / MP3 · 点击展开歌词" FontSize="10.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+              </StackPanel>
             </Button>
-            <Button x:Name="BarAbBtn" AutomationProperties.AutomationId="AtelierBgmAbBtn" Style="{StaticResource SegmentChipButton}" Padding="7,2" FontSize="10" FontFamily="Consolas" Content="A-B" Click="CycleAbLoopClick" ToolTip="A-B 区间循环打点"/>
+          </DockPanel>
+
+          <!-- 中：QQ/酷狗式居中播控 -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Button x:Name="BarShuffleBtn" Style="{StaticResource PlayerIconBtn}" Click="ShuffleTrackClick" ToolTip="随机漫游" Margin="0,0,6,0">
+              <Path x:Name="BarShuffleIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+            </Button>
+            <Button x:Name="BarPrevBtn" AutomationProperties.AutomationId="AtelierBgmPrevBtn" Style="{StaticResource PlayerIconBtn}" Click="PrevTrackClick" ToolTip="上一首" Margin="0,0,6,0">
+              <Path x:Name="BarPrevIcon" Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
+            </Button>
+            <Button x:Name="BarPlayBtn" AutomationProperties.AutomationId="AtelierBgmPlayBtn" Style="{StaticResource BareButton}" Width="40" Height="40" Margin="4,0,10,0" Click="TogglePlayClick" ToolTip="播放 / 暂停 (Space)">
+              <Border Background="{DynamicResource BrandBlue}" CornerRadius="20">
+                <Path x:Name="BarPlayIcon" Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource BrandInk}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+            </Button>
+            <Button x:Name="BarNextBtn" AutomationProperties.AutomationId="AtelierBgmNextBtn" Style="{StaticResource PlayerIconBtn}" Click="NextTrackClick" ToolTip="下一首" Margin="0,0,6,0">
+              <Path x:Name="BarNextIcon" Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
+            </Button>
+            <Button x:Name="BarRepeatBtn" Style="{StaticResource PlayerIconBtn}" Click="CyclePlayModeClick" ToolTip="切换循环模式" Margin="0,0,8,0">
+              <Path x:Name="BarRepeatIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+            </Button>
+            <Button x:Name="BarAbBtn" AutomationProperties.AutomationId="AtelierBgmAbBtn" Style="{StaticResource AbPillBtn}" Content="A-B" Click="CycleAbLoopClick" ToolTip="A-B 区间循环打点"/>
           </StackPanel>
 
-          <Grid MaxWidth="520">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="38"/>
-              <ColumnDefinition Width="*"/>
-              <ColumnDefinition Width="38"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Name="BarCurrentTime" Text="0:00" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,7,0"/>
-            <Border x:Name="ProgressTrack" Grid.Column="1" Height="10" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5" CornerRadius="3" Cursor="Hand" ClipToBounds="True" MouseLeftButtonDown="ProgressTrackClick">
-              <Canvas>
-                <Border x:Name="AbHighlightBar" Height="8" Background="#77FFC72C" Visibility="Collapsed"/>
-                <Border x:Name="ProgressFillBar" Height="8" Background="{DynamicResource BrandBlue}" Width="0"/>
-              </Canvas>
+          <!-- 右：时长 / 词 / 混音 / 队列 / 休眠 / 音量 / 展开 -->
+          <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+              <TextBlock x:Name="BarCurrentTime" Text="0:00" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkSecondary}"/>
+              <TextBlock Text=" / " FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkMuted}"/>
+              <TextBlock x:Name="BarTotalTime" Text="0:00" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkMuted}"/>
+            </StackPanel>
+            <Button x:Name="BarLyricsBtn" AutomationProperties.AutomationId="AtelierBgmLyricsBtn" Style="{StaticResource PlayerIconBtn}" Click="OpenLyricsClick" ToolTip="弹出沉浸歌词页" Margin="0,0,2,0">
+              <TextBlock Text="词" FontSize="12.5" FontWeight="SemiBold" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Button>
+            <Button x:Name="BarMixerBtn" AutomationProperties.AutomationId="AtelierBgmMixerBtn" Style="{StaticResource PlayerIconBtn}" Click="OpenMixerClick" ToolTip="6 路氛围白噪音混音" Margin="0,0,2,0">
+              <Path x:Name="BarMixerIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+            </Button>
+            <Button x:Name="BarQueueBtn" AutomationProperties.AutomationId="AtelierBgmQueueBtn" Style="{StaticResource PlayerIconBtn}" Click="OpenQueueClick" ToolTip="播放队列" Margin="0,0,2,0">
+              <Path x:Name="BarQueueIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+            </Button>
+            <Button x:Name="BarSleepBtn" AutomationProperties.AutomationId="AtelierBgmSleepBtn" Style="{StaticResource PlayerIconBtn}" Click="OpenSleepClick" ToolTip="定时休眠" Margin="0,0,2,0">
+              <Path x:Name="BarSleepIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+            </Button>
+            <Button x:Name="BarMuteBtn" Style="{StaticResource PlayerIconBtn}" Click="ToggleMuteClick" ToolTip="静音" Margin="0,0,2,0">
+              <Path x:Name="BarMuteIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+            </Button>
+            <Slider x:Name="BarVolumeSlider" Width="54" Minimum="0" Maximum="100" Value="76" VerticalAlignment="Center" ValueChanged="VolumeSliderChanged"/>
+            <Button Style="{StaticResource PlayerIconBtn}" Width="24" Height="24" Margin="4,0,0,0" Click="OpenLyricsClick" ToolTip="向上展开歌词页">
+              <Path Data="M 6,15 L 12,9 L 18,15" Width="12" Height="12" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"/>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- 通栏顶边进度条（12px 命中区，视觉 3px，悬停易拖动） -->
+      <Grid x:Name="ProgressTrack" VerticalAlignment="Top" Height="12" Margin="0,-4,0,0" Background="Transparent" Cursor="Hand" MouseLeftButtonDown="ProgressTrackClick">
+        <Border Height="3" VerticalAlignment="Center" Background="{DynamicResource CardSoftBg}"/>
+        <Canvas Height="3" VerticalAlignment="Center" ClipToBounds="True">
+          <Border x:Name="AbHighlightBar" Height="3" Background="#88EAB308" Visibility="Collapsed"/>
+          <Border x:Name="ProgressFillBar" Height="3" Background="{DynamicResource BrandBlue}" Width="0"/>
+        </Canvas>
+      </Grid>
+    </Grid>
+
+    <!-- 向上滑出全屏沉浸歌词页（QQ音乐 / 酷狗音乐式） -->
+    <Grid x:Name="BgmLyricsSheet" Grid.RowSpan="2" Panel.ZIndex="48" Visibility="Collapsed" Opacity="0" ClipToBounds="True"
+          AutomationProperties.AutomationId="AtelierBgmLyricsSheet">
+      <Grid.RenderTransform>
+        <TranslateTransform x:Name="LyricsSheetTransform" Y="0"/>
+      </Grid.RenderTransform>
+
+      <!-- 柔焦专辑封面氛围底 -->
+      <Grid>
+        <Rectangle Fill="#0D1017"/>
+        <Image x:Name="LyricsBackdropImage" Stretch="UniformToFill" Opacity="0.46" RenderOptions.BitmapScalingMode="LowQuality">
+          <Image.Effect>
+            <BlurEffect Radius="58"/>
+          </Image.Effect>
+        </Image>
+        <Rectangle>
+          <Rectangle.Fill>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+              <GradientStop Color="#B80E121B" Offset="0"/>
+              <GradientStop Color="#CC0B0F17" Offset="0.55"/>
+              <GradientStop Color="#EB080B12" Offset="1"/>
+            </LinearGradientBrush>
+          </Rectangle.Fill>
+        </Rectangle>
+      </Grid>
+
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="64"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="88"/>
+        </Grid.RowDefinitions>
+
+        <!-- 顶栏：收起按钮 + 专辑元数据与无损角标 + 快捷氛围 & 双语 -->
+        <Grid Grid.Row="0" Margin="26,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+
+          <Button Grid.Column="0" AutomationProperties.AutomationId="AtelierBgmDrawerClose" Style="{StaticResource LyricsGlassBtn}"
+                  Click="CloseOverlayClick" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <Path Data="M 6,9 L 12,15 L 18,9" Width="12" Height="12" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" Margin="0,0,6,0" VerticalAlignment="Center"/>
+              <TextBlock Text="收起歌词" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock x:Name="LyricsSheetAlbumMeta" Text="OST" FontSize="12" Foreground="#B8C2D8" VerticalAlignment="Center"/>
+            <Border Background="#22FFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="10" Padding="9,3" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="LyricsSheetFormatBadge" Text="FLAC" FontFamily="Consolas" FontSize="10" FontWeight="SemiBold" Foreground="#F4F6FB" VerticalAlignment="Center"/>
             </Border>
-            <TextBlock x:Name="BarTotalTime" Grid.Column="2" Text="0:00" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center" Margin="7,0,0,0"/>
+          </StackPanel>
+
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel x:Name="LyricsAmbientChips" Orientation="Horizontal" Margin="0,0,8,0"/>
+            <Button x:Name="LyricsBilingualBtn" Style="{StaticResource LyricsGlassBtn}" Tag="active" Content="双语" Click="ToggleBilingualClick"/>
+          </StackPanel>
+        </Grid>
+
+        <!-- 中央双栏：左黑胶封套 / 右滚动同步歌词 -->
+        <Grid Grid.Row="1" Margin="44,8,44,10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="0.92*"/>
+            <ColumnDefinition Width="1.18*"/>
+          </Grid.ColumnDefinitions>
+
+          <!-- 左：实体封套 + 侧滑旋转黑胶 + 曲目信息 -->
+          <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <Grid Width="346" Height="232" HorizontalAlignment="Center">
+              <!-- 侧滑黑胶唱片盘 -->
+              <Grid x:Name="LyricsDisc" Width="212" Height="212" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="34,0,0,0" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                  <TransformGroup>
+                    <RotateTransform x:Name="LyricsDiscRotate" Angle="0"/>
+                    <TranslateTransform x:Name="LyricsDiscSlide" X="42"/>
+                  </TransformGroup>
+                </Grid.RenderTransform>
+                <Border Background="#11141B" BorderBrush="#30FFFFFF" BorderThickness="1" CornerRadius="106">
+                  <Grid>
+                    <Border Margin="18" CornerRadius="88" BorderBrush="#26FFFFFF" BorderThickness="1"/>
+                    <Border Margin="34" CornerRadius="72" BorderBrush="#1AFFFFFF" BorderThickness="1"/>
+                    <Border Margin="50" CornerRadius="56" BorderBrush="#1FFFFFFF" BorderThickness="1"/>
+                    <Border Width="76" Height="76" CornerRadius="38" Background="{DynamicResource SakuraPink}">
+                      <DockPanel Margin="0,9">
+                        <TextBlock x:Name="LyricsDiscCat" DockPanel.Dock="Top" Text="OST" FontFamily="Consolas" FontSize="8" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="LyricsDiscYear" DockPanel.Dock="Bottom" Text="2024" FontFamily="Consolas" FontSize="8" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                        <Border Width="14" Height="14" CornerRadius="7" Background="#11141B" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </DockPanel>
+                    </Border>
+                  </Grid>
+                </Border>
+              </Grid>
+
+              <!-- 实体 CD 封套 + 日式侧标 -->
+              <Border x:Name="LyricsSleeveFrame" Width="226" Height="226" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="12"
+                      BorderBrush="#2EFFFFFF" BorderThickness="1" Background="#161B26" ClipToBounds="True">
+                <Border.Effect>
+                  <DropShadowEffect Color="#000000" BlurRadius="32" ShadowDepth="10" Opacity="0.48"/>
+                </Border.Effect>
+                <Grid>
+                  <ContentControl x:Name="LyricsCoverHost" ContentTemplate="{StaticResource BgmCoverTemplate}"/>
+                  <Border Width="34" HorizontalAlignment="Left" Background="#EBF4F0E6" BorderBrush="#22000000" BorderThickness="0,0,1,0" Padding="2,12">
+                    <DockPanel>
+                      <TextBlock x:Name="LyricsObiCat" DockPanel.Dock="Bottom" Text="OST" FontFamily="Consolas" FontSize="7" FontWeight="SemiBold" Foreground="#2B2622" HorizontalAlignment="Center"/>
+                      <TextBlock x:Name="LyricsObiText" Text="蒼き原声" FontSize="11" FontWeight="SemiBold" Foreground="#2B2622" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="14" LineHeight="15" TextAlignment="Center"/>
+                    </DockPanel>
+                  </Border>
+                </Grid>
+              </Border>
+            </Grid>
+
+            <TextBlock x:Name="LyricsTrackTitle" Text="原声曲目" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"
+                       FontSize="22" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" TextAlignment="Center"
+                       MaxWidth="380" TextTrimming="CharacterEllipsis" Margin="0,24,0,0"/>
+            <TextBlock x:Name="LyricsTrackArtist" Text="" FontSize="13" Foreground="#B4BFCF" HorizontalAlignment="Center"
+                       TextAlignment="Center" MaxWidth="380" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"/>
+            <TextBlock x:Name="LyricsTrackCatalog" Text="" FontFamily="Consolas" FontSize="10.5" Foreground="#7A869E"
+                       HorizontalAlignment="Center" Margin="0,5,0,0"/>
+          </StackPanel>
+
+          <!-- 右：滚动同步双语歌词（点击任意行即跳转进度） -->
+          <Grid Grid.Column="1" Margin="20,0,0,0">
+            <ScrollViewer x:Name="LyricsScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="LyricsLinesHost" Margin="6,28,16,80"/>
+            </ScrollViewer>
           </Grid>
-        </StackPanel>
+        </Grid>
 
-        <!-- 右：歌词 / 混音 / 队列 / 休眠 / 音量 -->
-        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-          <Button x:Name="BarLyricsBtn" AutomationProperties.AutomationId="AtelierBgmLyricsBtn" Style="{StaticResource PlayerIconBtn}" Click="OpenLyricsClick" ToolTip="同步歌词与碟片小册子" Margin="0,0,2,0">
-            <Path x:Name="BarLyricsIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"/>
-          </Button>
-          <Button x:Name="BarMixerBtn" AutomationProperties.AutomationId="AtelierBgmMixerBtn" Style="{StaticResource PlayerIconBtn}" Click="OpenMixerClick" ToolTip="6 路氛围白噪音混音" Margin="0,0,2,0">
-            <Path x:Name="BarMixerIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"/>
-          </Button>
-          <Button x:Name="BarQueueBtn" AutomationProperties.AutomationId="AtelierBgmQueueBtn" Style="{StaticResource PlayerIconBtn}" Click="OpenQueueClick" ToolTip="播放队列" Margin="0,0,2,0">
-            <Path x:Name="BarQueueIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"/>
-          </Button>
-          <Button x:Name="BarSleepBtn" AutomationProperties.AutomationId="AtelierBgmSleepBtn" Style="{StaticResource PlayerIconBtn}" Click="OpenSleepClick" ToolTip="定时休眠" Margin="0,0,2,0">
-            <Path x:Name="BarSleepIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"/>
-          </Button>
-          <Button x:Name="BarMuteBtn" Style="{StaticResource PlayerIconBtn}" Click="ToggleMuteClick" ToolTip="静音" Margin="0,0,4,0">
-            <Path x:Name="BarMuteIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"/>
-          </Button>
-          <Slider x:Name="BarVolumeSlider" Width="68" Minimum="0" Maximum="100" Value="76" VerticalAlignment="Center" ValueChanged="VolumeSliderChanged"/>
-        </StackPanel>
+        <!-- 底部沉浸播控栏 -->
+        <Grid Grid.Row="2" Margin="34,0,34,14" VerticalAlignment="Bottom">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+
+          <!-- 进度条 -->
+          <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="46"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="46"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="LyricsCurTime" Text="0:00" FontFamily="Consolas" FontSize="11" Foreground="#B4BFCF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <Grid x:Name="LyricsProgressTrack" Grid.Column="1" Height="16" Background="Transparent" Cursor="Hand" MouseLeftButtonDown="LyricsProgressClick">
+              <Border Height="3" CornerRadius="1.5" Background="#32FFFFFF" VerticalAlignment="Center"/>
+              <Canvas Height="3" VerticalAlignment="Center" ClipToBounds="True">
+                <Border x:Name="LyricsAbHighlight" Height="3" Background="#88EAB308" Visibility="Collapsed"/>
+                <Border x:Name="LyricsProgressFill" Height="3" CornerRadius="1.5" Background="#FFFFFF" Width="0"/>
+              </Canvas>
+            </Grid>
+            <TextBlock x:Name="LyricsTotTime" Grid.Column="2" Text="0:00" FontFamily="Consolas" FontSize="11" Foreground="#8895AD" VerticalAlignment="Center" Margin="10,0,0,0"/>
+          </Grid>
+
+          <!-- 控件行 -->
+          <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="LyricsFavBtn" Style="{StaticResource LyricsIconBtn}" Click="CurrentFavoriteClick" ToolTip="红心收藏" Margin="0,0,6,0">
+                <Path x:Name="LyricsFavIcon" Width="16" Height="16" Stretch="Uniform" Stroke="#DDE3F0" StrokeThickness="1.7" Fill="Transparent"/>
+              </Button>
+              <Button x:Name="LyricsAbBtn" Style="{StaticResource LyricsGlassBtn}" FontFamily="Consolas" FontSize="10.5" Padding="10,4" Content="A-B" Click="CycleAbLoopClick"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="LyricsShuffleBtn" Style="{StaticResource LyricsIconBtn}" Click="ShuffleTrackClick" ToolTip="随机漫游" Margin="0,0,10,0">
+                <Path x:Name="LyricsShuffleIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+              </Button>
+              <Button Style="{StaticResource LyricsIconBtn}" Click="PrevTrackClick" ToolTip="上一首" Margin="0,0,10,0">
+                <Path x:Name="LyricsPrevIcon" Width="15" Height="15" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
+              </Button>
+              <Button Style="{StaticResource BareButton}" Width="46" Height="46" Margin="4,0,14,0" Click="TogglePlayClick" ToolTip="播放 / 暂停">
+                <Border Background="#FFFFFF" CornerRadius="23">
+                  <Path x:Name="LyricsPlayIcon" Width="15" Height="15" Stretch="Uniform" Fill="#11141B" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+              </Button>
+              <Button Style="{StaticResource LyricsIconBtn}" Click="NextTrackClick" ToolTip="下一首" Margin="0,0,10,0">
+                <Path x:Name="LyricsNextIcon" Width="15" Height="15" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
+              </Button>
+              <Button x:Name="LyricsRepeatBtn" Style="{StaticResource LyricsIconBtn}" Click="CyclePlayModeClick" ToolTip="切换循环模式">
+                <Path x:Name="LyricsRepeatIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+              </Button>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <Button Style="{StaticResource LyricsIconBtn}" Click="OpenMixerClick" ToolTip="6 路氛围混音" Margin="0,0,4,0">
+                <Path x:Name="LyricsMixerIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+              </Button>
+              <Button Style="{StaticResource LyricsIconBtn}" Click="OpenQueueClick" ToolTip="播放队列" Margin="0,0,6,0">
+                <Path x:Name="LyricsQueueIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+              </Button>
+              <Button Style="{StaticResource LyricsIconBtn}" Click="ToggleMuteClick" ToolTip="静音" Margin="0,0,2,0">
+                <Path x:Name="LyricsMuteIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+              </Button>
+              <Slider x:Name="LyricsVolumeSlider" Width="76" Minimum="0" Maximum="100" Value="76" VerticalAlignment="Center" ValueChanged="LyricsVolumeSliderChanged"/>
+            </StackPanel>
+          </Grid>
+        </Grid>
       </Grid>
-    </Border>
+    </Grid>
 
-    <!-- 单一居中硬边空态引导卡 -->
+    <!-- 居中柔润空态引导卡 -->
     <Grid x:Name="BgmEmptyState" Grid.RowSpan="2" Visibility="Collapsed" AutomationProperties.AutomationId="AtelierBgmEmpty" Background="{DynamicResource CanvasDotBrush}">
-      <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
-        <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="6,6,0,0"/>
-        <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Padding="38,30" Margin="0,0,6,6" MaxWidth="470">
-          <StackPanel HorizontalAlignment="Center">
-            <Border Width="54" Height="54" CornerRadius="6" Background="{DynamicResource BrandTint}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" HorizontalAlignment="Center" Margin="0,0,0,14">
-              <Path x:Name="EmptyDiscIcon" Width="26" Height="26" Stretch="Uniform" Stroke="{DynamicResource BrandBlue}" StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <TextBlock Text="原声唱片架还是空的" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" HorizontalAlignment="Center"/>
-            <TextBlock x:Name="EmptyHintText" Text="选择本地只读音乐目录（支持 FLAC / WAV / MP3 / M4A、内嵌封面与同名 .lrc 歌词），映集不会改写你的原文件。"
-                       FontSize="12.5" LineHeight="21" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,18"/>
-            <Button AutomationProperties.AutomationId="AtelierBgmPickFolder" Style="{StaticResource PrimaryActionButton}" Content="选择原声目录" HorizontalAlignment="Center" Click="PickFolderClick"/>
-          </StackPanel>
-        </Border>
-      </Grid>
+      <Border HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" MaxWidth="460"
+              Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="16" Padding="40,34">
+        <StackPanel HorizontalAlignment="Center">
+          <Border Width="54" Height="54" CornerRadius="27" Background="{DynamicResource BrandTint}" HorizontalAlignment="Center" Margin="0,0,0,16">
+            <Path x:Name="EmptyDiscIcon" Width="26" Height="26" Stretch="Uniform" Stroke="{DynamicResource BrandBlue}" StrokeThickness="1.7" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <TextBlock Text="原声唱片架还是空的" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" HorizontalAlignment="Center"/>
+          <TextBlock x:Name="EmptyHintText" Text="选择本地只读音乐目录（支持 FLAC / WAV / MP3 / M4A、内嵌封面与同名 .lrc 歌词），映集不会改写你的原文件。"
+                     FontSize="12.5" LineHeight="21" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,20"/>
+          <Button AutomationProperties.AutomationId="AtelierBgmPickFolder" Style="{StaticResource PrimaryActionButton}" Content="选择原声目录" Padding="18,8" HorizontalAlignment="Center" Click="PickFolderClick"/>
+        </StackPanel>
+      </Border>
     </Grid>
 
     <!-- 非阻塞顶部灵动状态胶囊 -->
     <Border x:Name="BgmProgressCapsule" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="40"
-            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0" MinWidth="320" MaxWidth="480"
-            Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}" BorderThickness="2" CornerRadius="8" Padding="14,10,12,12">
+            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0" MinWidth="300" MaxWidth="460"
+            Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}" BorderThickness="1" CornerRadius="18" Padding="14,9,12,10">
       <Grid>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto"/>
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
-        <Border Width="26" Height="26" CornerRadius="13" Background="{DynamicResource BrandBlue}" VerticalAlignment="Center">
-          <Path Data="M 12,2.5 L 14.2,9.8 L 21.5,12 L 14.2,14.2 L 12,21.5 L 9.8,14.2 L 2.5,12 L 9.8,9.8 Z" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource BrandInk}" StrokeThickness="1.6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource BrandBlue}" VerticalAlignment="Center">
+          <Path Data="M 12,2.5 L 14.2,9.8 L 21.5,12 L 14.2,14.2 L 12,21.5 L 9.8,14.2 L 2.5,12 L 9.8,9.8 Z" Width="12" Height="12" Stretch="Uniform" Stroke="{DynamicResource BrandInk}" StrokeThickness="1.6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
         <TextBlock x:Name="BgmProgressText" Grid.Column="1" Margin="10,0,12,0" FontSize="12.5" FontWeight="SemiBold" Foreground="#F3F7FF" TextWrapping="Wrap" VerticalAlignment="Center"
                    AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="AtelierBgmProgress"/>
         <Button x:Name="BgmCancelBtn" Grid.Column="2" AutomationProperties.AutomationId="AtelierBgmCancel" Content="取消" Click="CancelScanClick" Visibility="Collapsed"
                 Style="{StaticResource GhostTagChip}" Padding="10,3" FontSize="11.5"/>
-        <ProgressBar x:Name="BgmProgressBar" Grid.ColumnSpan="3" Height="3" Margin="0,8,0,-4" VerticalAlignment="Bottom" IsIndeterminate="True"
+        <ProgressBar x:Name="BgmProgressBar" Grid.ColumnSpan="3" Height="2.5" Margin="0,8,0,-4" VerticalAlignment="Bottom" IsIndeterminate="True"
                      Style="{StaticResource IslandProgress}" Visibility="Collapsed"/>
       </Grid>
     </Border>
 
-    <!-- 右侧抽屉（歌词与小册子 / 6 路氛围混音 / 播放队列） -->
-    <Grid x:Name="BgmDrawerOverlay" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="45" Background="#7A070A14" MouseLeftButtonDown="DrawerBackdropClick">
-      <Border Width="404" HorizontalAlignment="Right" Background="{DynamicResource DrawerBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2,0,0,0" MouseLeftButtonDown="StopBubble">
+    <!-- 右侧抽屉（6 路氛围混音 / 播放队列） -->
+    <Grid x:Name="BgmDrawerOverlay" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="52" Background="#66070A14" MouseLeftButtonDown="SubDrawerBackdropClick">
+      <Border Width="396" HorizontalAlignment="Right" Background="{DynamicResource DrawerBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1,0,0,0" MouseLeftButtonDown="StopBubble">
         <DockPanel>
-          <Border DockPanel.Dock="Top" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,0,0,2" Padding="16,12">
+          <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="18,14">
             <DockPanel>
-              <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierBgmDrawerClose" Style="{StaticResource SegmentChipButton}" Padding="10,4" FontSize="11.5" Content="关闭 Esc" Click="CloseOverlayClick"/>
-              <TextBlock x:Name="BgmDrawerTitle" Text="歌词与小册子" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
+              <Button DockPanel.Dock="Right" Style="{StaticResource SegmentChipButton}" Padding="11,4" FontSize="11.5" Content="关闭 Esc" Click="CloseSubDrawerClick"/>
+              <TextBlock x:Name="BgmDrawerTitle" Text="6 路氛围白噪音" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
             </DockPanel>
           </Border>
-          <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,14">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,14">
             <ContentControl x:Name="BgmDrawerContent"/>
           </ScrollViewer>
         </DockPanel>
@@ -646,30 +929,28 @@
     </Grid>
 
     <!-- 定时休眠弹窗 -->
-    <Grid x:Name="BgmSleepOverlay" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="50" Background="#7A070A14" MouseLeftButtonDown="DrawerBackdropClick">
-      <Grid HorizontalAlignment="Center" VerticalAlignment="Center" MouseLeftButtonDown="StopBubble">
-        <Border Background="{DynamicResource BrandBlue}" CornerRadius="6" Margin="6,6,0,0"/>
-        <Border Width="420" Background="{DynamicResource DrawerBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Margin="0,0,6,6" ClipToBounds="True">
-          <StackPanel>
-            <Border Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,0,0,2" Padding="16,12">
-              <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource SegmentChipButton}" Padding="10,3" FontSize="11.5" Content="关闭" Click="CloseOverlayClick"/>
-                <TextBlock Text="定时休眠（平滑淡出）" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
-              </DockPanel>
-            </Border>
-            <StackPanel Margin="18,16">
-              <TextBlock Text="倒计时结束前 10 秒平滑淡出原声与白噪音，避免惊醒深夜阅读。" FontSize="12" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" Margin="0,0,0,14"/>
-              <UniformGrid Columns="3">
-                <Button Margin="0,0,8,8" Padding="8,7" Content="15 分钟" Tag="15" Click="SleepOptionClick"/>
-                <Button Margin="0,0,8,8" Padding="8,7" Content="30 分钟" Tag="30" Click="SleepOptionClick"/>
-                <Button Margin="0,0,0,8" Padding="8,7" Content="60 分钟" Tag="60" Click="SleepOptionClick"/>
-                <Button Margin="0,0,8,0" Padding="8,7" Content="本曲结束" Tag="track" Click="SleepOptionClick"/>
-                <Button Margin="0,0,8,0" Padding="8,7" Content="关闭定时" Tag="off" Click="SleepOptionClick"/>
-              </UniformGrid>
-            </StackPanel>
+    <Grid x:Name="BgmSleepOverlay" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="54" Background="#66070A14" MouseLeftButtonDown="DrawerBackdropClick">
+      <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="400" Background="{DynamicResource DrawerBg}"
+              BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="16" ClipToBounds="True" MouseLeftButtonDown="StopBubble">
+        <StackPanel>
+          <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="18,13">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Style="{StaticResource SegmentChipButton}" Padding="10,3" FontSize="11.5" Content="关闭" Click="CloseSleepClick"/>
+              <TextBlock Text="定时休眠（平滑淡出）" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
+          <StackPanel Margin="18,16,18,18">
+            <TextBlock Text="倒计时结束前 10 秒平滑淡出原声与白噪音，避免惊醒深夜阅读。" FontSize="12" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+            <UniformGrid Columns="3">
+              <Button Margin="0,0,8,8" Padding="8,8" Content="15 分钟" Tag="15" Click="SleepOptionClick"/>
+              <Button Margin="0,0,8,8" Padding="8,8" Content="30 分钟" Tag="30" Click="SleepOptionClick"/>
+              <Button Margin="0,0,0,8" Padding="8,8" Content="60 分钟" Tag="60" Click="SleepOptionClick"/>
+              <Button Margin="0,0,8,0" Padding="8,8" Content="本曲结束" Tag="track" Click="SleepOptionClick"/>
+              <Button Margin="0,0,8,0" Padding="8,8" Content="关闭定时" Tag="off" Click="SleepOptionClick"/>
+            </UniformGrid>
           </StackPanel>
-        </Border>
-      </Grid>
+        </StackPanel>
+      </Border>
     </Grid>
   </Grid>
 </UserControl>

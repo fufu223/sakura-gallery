@@ -8,37 +8,33 @@
     <!-- 方案 E 硬边按钮：2px 墨线 + 2px 硬阴影，Hover 阴影切电光蓝。 -->
     <Style x:Key="GlassButton" TargetType="Button">
       <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-      <Setter Property="BorderThickness" Value="2"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-      <Setter Property="Padding" Value="10,5"/>
+      <Setter Property="Padding" Value="12,5"/>
       <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Grid Background="Transparent">
-              <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
-              <Border x:Name="Plate" CornerRadius="4" Margin="0,0,2,2" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
-                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-              </Border>
-            </Grid>
+            <Border x:Name="Plate" CornerRadius="16" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+              BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Plate" Property="Background" Value="{DynamicResource CardSoftBg}"/>
-                <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
-              </Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
               </Trigger>
               <Trigger Property="Tag" Value="active">
                 <Setter TargetName="Plate" Property="Background" Value="{DynamicResource BrandBlue}"/>
+                <Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
                 <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
               </Trigger>
               <Trigger Property="Tag" Value="selected-shelf">
                 <Setter TargetName="Plate" Property="Background" Value="{DynamicResource BrandBlue}"/>
+                <Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
                 <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
@@ -153,8 +149,7 @@
         <RowDefinition x:Name="CompactCardRow" Height="0"/>
       </Grid.RowDefinitions>
       <Grid>
-        <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="5" Margin="4,4,0,0"/>
-        <Border CornerRadius="5" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Margin="0,0,4,4" ClipToBounds="True">
+        <Border CornerRadius="14" Background="#101218" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" ClipToBounds="True">
           <Grid x:Name="Viewport" SizeChanged="ViewportSizeChanged">
             <ScrollViewer x:Name="PanScroller" Focusable="False"
               HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
@@ -197,9 +192,8 @@
       </Grid>
 
       <Grid x:Name="InfoPanel" AutomationProperties.AutomationId="AtelierLightboxPanel" Grid.Column="1" Margin="14,0,0,0">
-        <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="5" Margin="4,4,0,0"/>
-        <Border x:Name="InfoCard" CornerRadius="5" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}"
-          BorderThickness="2" Padding="16" Margin="0,0,4,4">
+        <Border x:Name="InfoCard" CornerRadius="14" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}"
+          BorderThickness="1" Padding="18">
           <DockPanel>
             <Button x:Name="NovelWallpaperButton" DockPanel.Dock="Bottom" Margin="0,6,0,0" Content="设为文库壁纸"
               AutomationProperties.AutomationId="AtelierLightboxSetNovelWallpaper" Style="{StaticResource GlassButton}" Click="SetNovelWallpaperClick"/>

@@ -29,8 +29,8 @@ public sealed class NovelReaderItems : ItemsControl
     }
 }
 
-/// <summary>阅读样式、目录默认显示方式与独立于艺术室的纸页 / 星夜外观。</summary>
-internal sealed record NovelReaderSettings(double FontSize = 18, double LineHeight = 34, bool FocusMode = false, bool NightMode = false);
+/// <summary>阅读样式、目录默认显示方式与独立于艺术室的三套统一纸感外观（paper / sage / night）。</summary>
+internal sealed record NovelReaderSettings(double FontSize = 18, double LineHeight = 34, bool FocusMode = false, bool NightMode = false, string? PaperTheme = null);
 
 /// <summary>零基章节索引及章内滚动比例。</summary>
 internal sealed record NovelReadingPosition(int Chapter, double ScrollFraction, int? AnchorRow = null, double RowFraction = 0);
@@ -58,7 +58,7 @@ public partial class NovelReaderView : UserControl
     private NovelReadingPosition? resume;
     private bool ready;
     private bool focusMode;
-    private bool nightMode;
+    private string paperTheme = "paper";
     private int displayedChapter = -1;
     private double displayedFraction;
     private int? anchorRow;
@@ -89,7 +89,9 @@ public partial class NovelReaderView : UserControl
         BookMeta.Text = entry.Meta;
         FontSizeSlider.Value = Clamp(settings.FontSize, 15, 24, 18);
         LineSpacingSlider.Value = Clamp(settings.LineHeight, 28, 46, 34);
-        nightMode = settings.NightMode;
+        paperTheme = settings.PaperTheme is "paper" or "sage" or "night"
+            ? settings.PaperTheme
+            : (settings.NightMode ? "night" : "paper");
         ApplyReaderTheme();
         ApplyTypography();
         ApplyFocusMode(settings.FocusMode);
@@ -115,6 +117,7 @@ public partial class NovelReaderView : UserControl
             token.ThrowIfCancellationRequested();
             book = opened;
             BookTitle.Text = opened.Title;
+            RunningBook.Text = $"{opened.Title} · {(opened.Author.Length == 0 ? "佚名" : opened.Author)}";
             BookMeta.Text = $"{(opened.Author.Length == 0 ? "佚名" : opened.Author)} · {opened.Chapters.Count} 章";
             ChapterTotal.Text = $"{opened.Chapters.Count} 章";
             Chapters.ItemsSource = opened.Chapters;
@@ -152,6 +155,7 @@ public partial class NovelReaderView : UserControl
         ChapterPercent.Text = "";
         ChapterCount.Text = $"第 {index + 1} / {opened.Chapters.Count} 章";
         ChapterTitle.Text = opened.Chapters[index].Title;
+        RunningChapter.Text = opened.Chapters[index].Title;
         ClearRows();
         ReadingStatus.Text = "正在载入章节…";
         var scroll = readingScroll!;
@@ -228,6 +232,7 @@ public partial class NovelReaderView : UserControl
         displayedRows?.Dispose();
         displayedRows = chapter;
         ChapterTitle.Text = chapter.Title;
+        RunningChapter.Text = chapter.Title;
         ReadingBody.ItemsSource = chapter.Rows;
         ReadingStatus.Text = chapter.Rows.Count == 0 ? "本章没有可显示的正文或插画。" : "";
     }
@@ -358,8 +363,9 @@ public partial class NovelReaderView : UserControl
     {
         focusMode = enabled;
         ChapterPaneHost.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
-        ChapterColumn.Width = new GridLength(enabled ? 0 : 256);
-        FocusButton.Content = enabled ? "退出专注" : "专注模式";
+        ChapterColumn.Width = new GridLength(enabled ? 0 : 236);
+        FocusButton.Content = enabled ? "退出专注" : "专注";
+        FocusButton.Tag = enabled ? "active" : null;
         if (!enabled)
         {
             Chapters.ScrollIntoView(Chapters.SelectedItem);
@@ -377,28 +383,59 @@ public partial class NovelReaderView : UserControl
 
     private void SaveSettings()
     {
-        SettingsStatus.Text = saveSettings(new(ReaderFontSize, LineSpacingSlider.Value, focusMode, nightMode))
+        SettingsStatus.Text = saveSettings(new(ReaderFontSize, LineSpacingSlider.Value, focusMode, paperTheme == "night", paperTheme))
             ? "" : "设置已暂存，未能写入磁盘。";
     }
 
-    /// <summary>切换阅读器独立外观：晴空纸页与星夜深读只改纸页配色，不影响艺术室全局主题。</summary>
+    /// <summary>切换阅读器三套表里统一的纸感外观（素笺 / 松烟 / 星夜），外框、目录、纸页与底栏同步着色。</summary>
     private void ApplyReaderTheme()
     {
-        Resources["PaperBg"] = Frozen(nightMode ? Color.FromRgb(0x14, 0x1A, 0x29) : Color.FromRgb(0xF9, 0xF4, 0xE8));
-        Resources["PaperInk"] = Frozen(nightMode ? Color.FromRgb(0xE8, 0xE2, 0xD7) : Color.FromRgb(0x2A, 0x24, 0x1E));
-        Resources["PaperMuted"] = Frozen(nightMode ? Color.FromRgb(0x94, 0xA0, 0xB8) : Color.FromRgb(0x85, 0x79, 0x66));
-        Resources["PaperRule"] = Frozen(nightMode ? Color.FromRgb(0x28, 0x34, 0x4E) : Color.FromRgb(0xDD, 0xD2, 0xBE));
-        Resources["PaperBorder"] = Frozen(nightMode ? Color.FromRgb(0xC8, 0xD8, 0xFA) : Color.FromRgb(0x14, 0x19, 0x26));
-        Resources["PaperShadow"] = Frozen(nightMode ? Color.FromRgb(0x25, 0x37, 0x5F) : Color.FromRgb(0x14, 0x19, 0x26));
-        Resources["PaperSoftBg"] = Frozen(nightMode ? Color.FromRgb(0x1B, 0x24, 0x3D) : Color.FromRgb(0xEF, 0xE9, 0xDC));
-        Resources["PaperScrollThumb"] = Frozen(nightMode ? Color.FromArgb(0x66, 0x8D, 0xA0, 0xC7) : Color.FromArgb(0x2E, 0x6B, 0x5E, 0x42));
-        PaperThemeBtn.Tag = nightMode ? null : "active";
-        NightThemeBtn.Tag = nightMode ? "active" : null;
+        (Color outer, Color chrome, Color paper, Color ink, Color muted, Color rule, Color accent, Color accentSoft, Color soft, Color thumb) = paperTheme switch
+        {
+            "sage" => (
+                Color.FromRgb(0xDC, 0xE5, 0xDC), Color.FromRgb(0xE4, 0xEC, 0xE4), Color.FromRgb(0xEC, 0xF2, 0xEC),
+                Color.FromRgb(0x1E, 0x2B, 0x23), Color.FromRgb(0x67, 0x7A, 0x6D), Color.FromRgb(0xCB, 0xD7, 0xCC),
+                Color.FromRgb(0x2D, 0x6F, 0x57), Color.FromRgb(0xD5, 0xE5, 0xDC), Color.FromRgb(0xD8, 0xE3, 0xD9),
+                Color.FromArgb(0x3A, 0x3D, 0x59, 0x48)),
+            "night" => (
+                Color.FromRgb(0x10, 0x14, 0x1E), Color.FromRgb(0x15, 0x1B, 0x28), Color.FromRgb(0x1A, 0x21, 0x30),
+                Color.FromRgb(0xDD, 0xD8, 0xCE), Color.FromRgb(0x83, 0x8B, 0x9B), Color.FromRgb(0x27, 0x30, 0x44),
+                Color.FromRgb(0x7A, 0xA7, 0xFF), Color.FromRgb(0x22, 0x2F, 0x48), Color.FromRgb(0x1E, 0x26, 0x38),
+                Color.FromArgb(0x50, 0x83, 0x8B, 0x9B)),
+            _ => (
+                Color.FromRgb(0xEF, 0xEC, 0xE4), Color.FromRgb(0xF5, 0xF2, 0xEA), Color.FromRgb(0xFA, 0xF7, 0xF0),
+                Color.FromRgb(0x26, 0x21, 0x1C), Color.FromRgb(0x85, 0x7A, 0x6D), Color.FromRgb(0xE2, 0xDB, 0xD0),
+                Color.FromRgb(0x2F, 0x5C, 0xE0), Color.FromRgb(0xE7, 0xED, 0xFB), Color.FromRgb(0xEB, 0xE6, 0xDC),
+                Color.FromArgb(0x33, 0x6B, 0x5E, 0x42)),
+        };
+
+        Resources["RdOuterBg"] = Frozen(outer);
+        Resources["RdChromeBg"] = Frozen(chrome);
+        Resources["PaperBg"] = Frozen(paper);
+        Resources["PaperInk"] = Frozen(ink);
+        Resources["PaperMuted"] = Frozen(muted);
+        Resources["PaperRule"] = Frozen(rule);
+        Resources["PaperBorder"] = Frozen(rule);
+        Resources["RdAccent"] = Frozen(accent);
+        Resources["RdAccentSoft"] = Frozen(accentSoft);
+        Resources["PaperSoftBg"] = Frozen(soft);
+        Resources["PaperScrollThumb"] = Frozen(thumb);
+
+        PaperThemeBtn.Tag = paperTheme == "paper" ? "active" : null;
+        SageThemeBtn.Tag = paperTheme == "sage" ? "active" : null;
+        NightThemeBtn.Tag = paperTheme == "night" ? "active" : null;
+        QuickPaperDot.Tag = paperTheme == "paper" ? "active" : null;
+        QuickSageDot.Tag = paperTheme == "sage" ? "active" : null;
+        QuickNightDot.Tag = paperTheme == "night" ? "active" : null;
     }
 
     private void ReaderThemeClick(object sender, RoutedEventArgs e)
     {
-        nightMode = ReferenceEquals(sender, NightThemeBtn);
+        paperTheme = ReferenceEquals(sender, NightThemeBtn) || ReferenceEquals(sender, QuickNightDot)
+            ? "night"
+            : ReferenceEquals(sender, SageThemeBtn) || ReferenceEquals(sender, QuickSageDot)
+                ? "sage"
+                : "paper";
         ApplyReaderTheme();
         SaveSettings();
     }

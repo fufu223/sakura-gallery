@@ -66,7 +66,7 @@ public sealed class AtelierHero : Border
         RenderOptions.SetBitmapScalingMode(backImage, BitmapScalingMode.HighQuality);
         RenderOptions.SetBitmapScalingMode(frontImage, BitmapScalingMode.HighQuality);
 
-        // 右侧斜切原画视窗：左上 / 右下切角，2px 墨线沿切角描边。
+        // 右侧纯净圆角原画视窗：无斜切角、无贴纸、无粗墨线。
         var sticker = new Border
         {
             HorizontalAlignment = HorizontalAlignment.Right,
@@ -74,15 +74,14 @@ public sealed class AtelierHero : Border
             Margin = new Thickness(0, 12, 14, 0),
             Padding = new Thickness(8, 4, 8, 4),
             Background = StageBlack,
-            BorderBrush = Brushes.White,
-            BorderThickness = new Thickness(1.5),
+            Visibility = Visibility.Collapsed,
             Child = stickerText,
         };
+        stageClip.CornerRadius = new CornerRadius(12);
+        stageClip.SizeChanged += (_, e) => stageClip.Clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
         stageClip.Child = new Grid { Children = { backImage, frontImage, sticker } };
         stageHost.Children.Add(stageClip);
-        stageHost.Children.Add(stageRim);
-        stageHost.MinHeight = 260;
-        stageHost.SizeChanged += (_, e) => UpdateStageGeometry(e.NewSize);
+        stageHost.MinHeight = 250;
 
         prevButton = CreateChevronButton(AtelierIcons.ChevronLeft, "AtelierHeroPrev", "上一幅推荐", HorizontalAlignment.Left);
         prevButton.Click += (_, _) => Step(-1);
@@ -91,74 +90,54 @@ public sealed class AtelierHero : Border
         stageHost.Children.Add(prevButton);
         stageHost.Children.Add(nextButton);
 
-        // 左侧设定集文案。
-        var badgeRow = new StackPanel { Orientation = Orientation.Horizontal };
-        badgeRow.Children.Add(CreateStamp("KEY VISUAL", pink: false));
-        badgeRow.Children.Add(CreateStamp(kindStampText, pink: true, margin: new Thickness(8, 0, 0, 0)));
+        // 左侧雅致留白编排扉页：轻 eyebrow + 衬线标题 + 简述 + 主/软双胶囊 + 切幕小钮。
+        cutNoText.FontSize = 11;
+        cutNoText.LineHeight = 16;
         cutNoText.SetResourceReference(TextBlock.ForegroundProperty, "BrandBlue");
-        cutNoText.Margin = new Thickness(0, 6, 0, 2);
+        cutNoText.Margin = new Thickness(0, 0, 0, 8);
+        titleText.FontSize = 26;
+        titleText.LineHeight = 33;
+        titleText.MaxHeight = 68;
         titleText.SetResourceReference(TextBlock.ForegroundProperty, "InkPrimary");
-        titleText.Margin = new Thickness(0, 0, 0, 4);
-        descText.SetResourceReference(TextBlock.ForegroundProperty, "InkSecondary");
-        descText.Margin = new Thickness(0, 0, 0, 6);
+        titleText.Margin = new Thickness(0, 0, 0, 8);
+        descText.FontSize = 12.5;
+        descText.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
+        descText.Margin = new Thickness(0, 0, 0, 4);
 
         openButton = CreateOpenButton();
         openButton.Click += (_, _) => OpenCurrent();
         favIcon = AtelierIcons.CreateIcon(AtelierIcons.HeartFilled, 14, null, Brushes.Transparent, 1.7);
         favButton = CreateFavButton();
         favButton.Click += (_, _) => ToggleCurrentFavorite();
-        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
         actions.Children.Add(openButton);
         actions.Children.Add(favButton);
 
-        var specs = new Border
+        cutBar.Margin = new Thickness(0, 16, 0, 0);
+        var left = new StackPanel
         {
-            BorderThickness = new Thickness(2),
-            Margin = new Thickness(0, 10, 0, 0),
-            Child = BuildSpecs(),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(6, 4, 4, 4),
+            Children = { cutNoText, titleText, descText, actions, cutBar },
         };
-        specs.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
-        specs.SetResourceReference(Border.BackgroundProperty, "CardSoftBg");
-
-        // 顶部信息区与底部操作/切幕区分行布局，确保任意长标题都不会挤压或裁切参数表与切幕按钮。
-        var infoGroup = new StackPanel
-        {
-            VerticalAlignment = VerticalAlignment.Top,
-            Children = { badgeRow, cutNoText, titleText, descText },
-        };
-        var footerGroup = new StackPanel
-        {
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 8, 0, 0),
-            Children = { actions, specs, cutBar },
-        };
-        var left = new Grid();
-        left.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        left.Children.Add(infoGroup);
-        Grid.SetRow(footerGroup, 1);
-        left.Children.Add(footerGroup);
 
         var split = new Grid();
-        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.9, GridUnitType.Star), MinWidth = 300 });
-        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
-        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
-        split.Children.Add(left);
-        Grid.SetColumn(stageHost, 2);
+        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.45, GridUnitType.Star) });
+        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star), MinWidth = 280 });
+        Grid.SetColumn(stageHost, 0);
         split.Children.Add(stageHost);
+        Grid.SetColumn(left, 2);
+        split.Children.Add(left);
 
-        card.Padding = new Thickness(18);
-        card.CornerRadius = new CornerRadius(6);
-        card.BorderThickness = new Thickness(2);
-        card.Margin = new Thickness(0, 0, 6, 6);
+        card.Padding = new Thickness(12, 12, 20, 12);
+        card.CornerRadius = new CornerRadius(16);
+        card.BorderThickness = new Thickness(1);
         card.SetResourceReference(Border.BackgroundProperty, "CardBg");
-        card.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "Hairline");
         card.Child = split;
 
-        var shadow = new Border { CornerRadius = new CornerRadius(6), Margin = new Thickness(6, 6, 0, 0) };
-        shadow.SetResourceReference(Border.BackgroundProperty, "CelShadowBrush");
-
-        Child = new Grid { Children = { shadow, card } };
+        Child = card;
 
         timer.Tick += (_, _) => Step(1);
         MouseEnter += (_, _) => timer.Stop();
@@ -236,9 +215,9 @@ public sealed class AtelierHero : Border
             var label = new TextBlock { Text = $"{i + 1:00}", FontFamily = MonoFont, FontSize = 11.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var button = new Button
             {
-                Width = 42,
-                Height = 30,
-                Margin = new Thickness(0, 0, 8, 0),
+                Width = 34,
+                Height = 24,
+                Margin = new Thickness(0, 0, 6, 0),
                 Padding = new Thickness(0),
                 Content = label,
                 Cursor = Cursors.Hand,
@@ -273,10 +252,10 @@ public sealed class AtelierHero : Border
         var chapter = current.Chapter;
 
         kindStampText.Text = chapter.Kind;
-        cutNoText.Text = $"CUT {slideIndex + 1:00}";
+        cutNoText.Text = $"CURATED · {slideIndex + 1:00}";
         titleText.Text = chapter.Title;
         titleText.ToolTip = chapter.Title;
-        descText.Text = $"{chapter.Byline} · {chapter.Kind}";
+        descText.Text = $"{(piece.Author.Length > 0 ? piece.Author : chapter.Byline)} · {piece.Width} × {piece.Height} · {chapter.Kind}";
         descText.ToolTip = descText.Text;
         artistValue.Text = piece.Author.Length > 0 ? piece.Author : "个人典藏";
         artistValue.ToolTip = artistValue.Text;
@@ -324,7 +303,7 @@ public sealed class AtelierHero : Border
         {
             bool active = i == slideIndex;
             cutButtons[i].Button.Tag = active ? "active" : null;
-            cutButtons[i].Label.SetResourceReference(TextBlock.ForegroundProperty, active ? "BrandInk" : "InkPrimary");
+            cutButtons[i].Label.SetResourceReference(TextBlock.ForegroundProperty, active ? "CanvasBg" : "InkMuted");
         }
     }
 

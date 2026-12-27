@@ -48,30 +48,16 @@ public partial class AtelierWindow
         }
     }
 
-    // 方案 B：书架壁纸在窗景档案横幅内清晰呈现，阅读器打开时才显现低饱和模糊底衬避免白闪。
+    // V009：阅读器采用表里完全统一的纸感色系（素笺 / 松烟 / 星夜），不再铺设模糊暗底壁纸；壁纸仅在书架横幅内清晰呈现。
     private void SetReadingScrim(bool reading)
     {
         if (NovelWallpaperLayer is null || NovelReadingScrim is null)
         {
             return;
         }
-        if (reading)
-        {
-            NovelWallpaperLayer.Visibility = Visibility.Visible;
-            NovelReadingScrim.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(
-                1, TimeSpan.FromMilliseconds(220))
-            {
-                FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop,
-                EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
-            });
-            NovelReadingScrim.Opacity = 1;
-        }
-        else
-        {
-            NovelReadingScrim.BeginAnimation(UIElement.OpacityProperty, null);
-            NovelReadingScrim.Opacity = 0;
-            NovelWallpaperLayer.Visibility = Visibility.Collapsed;
-        }
+        NovelReadingScrim.BeginAnimation(UIElement.OpacityProperty, null);
+        NovelReadingScrim.Opacity = 0;
+        NovelWallpaperLayer.Visibility = Visibility.Collapsed;
     }
 
     private void HideNovelWallpaper()

@@ -1,67 +1,59 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="clr-namespace:PrismShelf.Atelier">
-  <!-- 方案 E · 赛璐璐影棚（Cel Studio）默认主题：晴空 · 原画白。运行时由 AtelierWindow.ApplyTheme 切换至星夜 · 暗房蓝黑。 -->
-  <SolidColorBrush x:Key="CanvasBg" Color="#F7F8FC"/>
-  <DrawingBrush x:Key="CanvasDotBrush" TileMode="Tile" Viewport="0,0,18,18" ViewportUnits="Absolute" Stretch="None">
-    <DrawingBrush.Drawing>
-      <GeometryDrawing Brush="#14141926">
-        <GeometryDrawing.Geometry>
-          <EllipseGeometry Center="1,1" RadiusX="1" RadiusY="1"/>
-        </GeometryDrawing.Geometry>
-      </GeometryDrawing>
-    </DrawingBrush.Drawing>
-  </DrawingBrush>
+  <!-- V009 · 雅集流光（Atelier Flow）默认主题：晴空素笺（温润宣纸底 + 1px 发丝线 + 柔和圆角）。运行时由 AtelierWindow.ApplyTheme 切换至星夜暗房。 -->
+  <SolidColorBrush x:Key="CanvasBg" Color="#F6F4EF"/>
+  <SolidColorBrush x:Key="CanvasDotBrush" Color="#F6F4EF"/>
   <SolidColorBrush x:Key="RailBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="RailBorderBrush" Color="#141926"/>
-  <SolidColorBrush x:Key="WindowRimBrush" Color="#141926"/>
+  <SolidColorBrush x:Key="RailBorderBrush" Color="#E5E0D6"/>
+  <SolidColorBrush x:Key="WindowRimBrush" Color="#E0DAD0"/>
   <SolidColorBrush x:Key="CardBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="CardSoftBg" Color="#EEF2FA"/>
-  <SolidColorBrush x:Key="CardGlassBorder" Color="#141926"/>
-  <SolidColorBrush x:Key="Hairline" Color="#D9DFEC"/>
-  <SolidColorBrush x:Key="CelBorderBrush" Color="#141926"/>
-  <SolidColorBrush x:Key="CelShadowBrush" Color="#141926"/>
-  <SolidColorBrush x:Key="InkPrimary" Color="#141926"/>
-  <SolidColorBrush x:Key="InkSecondary" Color="#364158"/>
-  <SolidColorBrush x:Key="InkMuted" Color="#5B6780"/>
-  <SolidColorBrush x:Key="HoverSurface" Color="#0F141926"/>
-  <SolidColorBrush x:Key="PillStripBg" Color="#EEF2FA"/>
+  <SolidColorBrush x:Key="CardSoftBg" Color="#EFECE4"/>
+  <SolidColorBrush x:Key="CardGlassBorder" Color="#E5E0D6"/>
+  <SolidColorBrush x:Key="Hairline" Color="#E5E0D6"/>
+  <SolidColorBrush x:Key="CelBorderBrush" Color="#E5E0D6"/>
+  <SolidColorBrush x:Key="CelShadowBrush" Color="#00000000"/>
+  <SolidColorBrush x:Key="InkPrimary" Color="#1C1917"/>
+  <SolidColorBrush x:Key="InkSecondary" Color="#524B43"/>
+  <SolidColorBrush x:Key="InkMuted" Color="#8A8177"/>
+  <SolidColorBrush x:Key="HoverSurface" Color="#0D1C1917"/>
+  <SolidColorBrush x:Key="PillStripBg" Color="#EFECE4"/>
   <SolidColorBrush x:Key="InputBg" Color="#FFFFFF"/>
   <SolidColorBrush x:Key="DrawerBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="HeaderBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="HeaderScrolledBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="HeaderBorderBrush" Color="#141926"/>
-  <SolidColorBrush x:Key="NavDockBg" Color="#EEF2FA"/>
-  <SolidColorBrush x:Key="NavActiveBg" Color="#1C6BFF"/>
-  <SolidColorBrush x:Key="NavActiveBorder" Color="#141926"/>
+  <SolidColorBrush x:Key="HeaderBg" Color="#F6F4EF"/>
+  <SolidColorBrush x:Key="HeaderScrolledBg" Color="#F6F4EF"/>
+  <SolidColorBrush x:Key="HeaderBorderBrush" Color="#E5E0D6"/>
+  <SolidColorBrush x:Key="NavDockBg" Color="#EFECE4"/>
+  <SolidColorBrush x:Key="NavActiveBg" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="NavActiveBorder" Color="#E5E0D6"/>
   <SolidColorBrush x:Key="SearchBg" Color="#FFFFFF"/>
   <SolidColorBrush x:Key="SearchFocusBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="KeycapBg" Color="#F0F3FA"/>
+  <SolidColorBrush x:Key="KeycapBg" Color="#EFECE4"/>
   <SolidColorBrush x:Key="DropdownBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="BrandBlue" Color="#1C6BFF"/>
-  <SolidColorBrush x:Key="BrandSky" Color="#1C6BFF"/>
-  <SolidColorBrush x:Key="BrandTint" Color="#E7F0FF"/>
+  <SolidColorBrush x:Key="BrandBlue" Color="#2F5CE0"/>
+  <SolidColorBrush x:Key="BrandSky" Color="#2F5CE0"/>
+  <SolidColorBrush x:Key="BrandTint" Color="#EBF0FC"/>
   <SolidColorBrush x:Key="BrandInk" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="SakuraPink" Color="#FF3B7F"/>
-  <SolidColorBrush x:Key="SakuraSoft" Color="#FFE6EF"/>
-  <SolidColorBrush x:Key="CelYellow" Color="#FFC72C"/>
-  <SolidColorBrush x:Key="CelYellowInk" Color="#141926"/>
-  <SolidColorBrush x:Key="IslandBg" Color="#E60C1426"/>
-  <SolidColorBrush x:Key="IslandBorder" Color="#66B8FF"/>
+  <SolidColorBrush x:Key="SakuraPink" Color="#D1496B"/>
+  <SolidColorBrush x:Key="SakuraSoft" Color="#FBEBF0"/>
+  <SolidColorBrush x:Key="CelYellow" Color="#EFECE4"/>
+  <SolidColorBrush x:Key="CelYellowInk" Color="#524B43"/>
+  <SolidColorBrush x:Key="IslandBg" Color="#E81C1917"/>
+  <SolidColorBrush x:Key="IslandBorder" Color="#30FFFFFF"/>
   <SolidColorBrush x:Key="IslandBarBg" Color="#33FFFFFF"/>
-  <SolidColorBrush x:Key="IslandBarFill" Color="#39B4FF"/>
-  <SolidColorBrush x:Key="PrimaryGradient" Color="#1C6BFF"/>
+  <SolidColorBrush x:Key="IslandBarFill" Color="#6B9BFF"/>
+  <SolidColorBrush x:Key="PrimaryGradient" Color="#2F5CE0"/>
   <SolidColorBrush x:Key="DetailCardBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="DetailVeil" Color="#F7F8FC"/>
-  <SolidColorBrush x:Key="AmbientVeilBrush" Color="#F7F8FC"/>
-  <Color x:Key="HeaderShadowStartColor">#00141926</Color>
-  <Color x:Key="HeaderShadowMidColor">#00141926</Color>
-  <Color x:Key="RailShadowStartColor">#00141926</Color>
-  <Color x:Key="RailShadowMidColor">#00141926</Color>
-  <Color x:Key="TopMistStartColor">#00F7F8FC</Color>
-  <Color x:Key="TopMistMidColor">#00F7F8FC</Color>
-  <Color x:Key="BottomMistStartColor">#00F7F8FC</Color>
-  <Color x:Key="BottomMistMidColor">#00F7F8FC</Color>
+  <SolidColorBrush x:Key="DetailVeil" Color="#F6F4EF"/>
+  <SolidColorBrush x:Key="AmbientVeilBrush" Color="#F6F4EF"/>
+  <Color x:Key="HeaderShadowStartColor">#001C1917</Color>
+  <Color x:Key="HeaderShadowMidColor">#001C1917</Color>
+  <Color x:Key="RailShadowStartColor">#001C1917</Color>
+  <Color x:Key="RailShadowMidColor">#001C1917</Color>
+  <Color x:Key="TopMistStartColor">#00F6F4EF</Color>
+  <Color x:Key="TopMistMidColor">#00F6F4EF</Color>
+  <Color x:Key="BottomMistStartColor">#00F6F4EF</Color>
+  <Color x:Key="BottomMistMidColor">#00F6F4EF</Color>
 
   <Style x:Key="BareButton" TargetType="Button">
     <Setter Property="Background" Value="Transparent"/>
@@ -78,40 +70,33 @@
     </Setter>
   </Style>
 
-  <!-- 赛璐璐硬边按钮：底层偏移纯色 Border 作硬阴影，Hover 上移 -2,-2 并把阴影切为电光蓝。 -->
+  <!-- 温润胶囊按钮：1px 发丝线 + 轻量 Hover 底色，彻底移除硬偏移黑阴影。 -->
   <Style TargetType="Button">
-    <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+    <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
     <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="2"/>
-    <Setter Property="Padding" Value="14,8"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="14,7"/>
     <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Grid Background="Transparent">
-            <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="3,3,0,0"/>
-            <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}" Margin="0,0,3,3" RenderTransformOrigin="0.5,0.5">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-          </Grid>
+          <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="16" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Box" Property="Background" Value="{DynamicResource CardSoftBg}"/>
-              <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
-              <Setter TargetName="Box" Property="UIElement.RenderTransform">
-                <Setter.Value>
-                  <TranslateTransform X="-2" Y="-2"/>
-                </Setter.Value>
-              </Setter>
+              <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
             </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
               <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter Property="Opacity" Value="0.45"/>
+              <Setter Property="Opacity" Value="0.42"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -122,53 +107,9 @@
   <Style x:Key="PrimaryActionButton" TargetType="Button">
     <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
     <Setter Property="Background" Value="{DynamicResource BrandBlue}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="2"/>
-    <Setter Property="Padding" Value="18,9"/>
-    <Setter Property="FontSize" Value="13"/>
-    <Setter Property="FontWeight" Value="SemiBold"/>
-    <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="Button">
-          <Grid Background="Transparent">
-            <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="3,3,0,0"/>
-            <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}" Margin="0,0,3,3">
-              <Border.RenderTransform>
-                <TranslateTransform x:Name="Lift"/>
-              </Border.RenderTransform>
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-          </Grid>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Box" Property="Opacity" Value="0.9"/>
-              <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource CelYellow}"/>
-              <Setter TargetName="Box" Property="UIElement.RenderTransform">
-                <Setter.Value>
-                  <TranslateTransform X="-2" Y="-2"/>
-                </Setter.Value>
-              </Setter>
-            </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True">
-              <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CelYellow}"/>
-            </Trigger>
-            <Trigger Property="IsEnabled" Value="False">
-              <Setter Property="Opacity" Value="0.45"/>
-            </Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
-
-  <Style x:Key="RouteTabButton" TargetType="Button">
-    <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
-    <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="2"/>
-    <Setter Property="Padding" Value="12,5"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="18,8"/>
     <Setter Property="FontSize" Value="12.5"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
@@ -176,21 +117,61 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Pill" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3" Padding="{TemplateBinding Padding}">
+          <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="18" Padding="{TemplateBinding Padding}">
+            <Border.RenderTransform>
+              <TranslateTransform x:Name="Lift"/>
+            </Border.RenderTransform>
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Pill" Property="Background" Value="{DynamicResource HoverSurface}"/>
+              <Setter TargetName="Box" Property="Opacity" Value="0.92"/>
+              <Setter TargetName="Box" Property="UIElement.RenderTransform">
+                <Setter.Value>
+                  <TranslateTransform Y="-1"/>
+                </Setter.Value>
+              </Setter>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Box" Property="Opacity" Value="0.85"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Opacity" Value="0.42"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- 顶栏单行轻分段槽内的子路由胶囊：选中态切纯白/深卡片底。 -->
+  <Style x:Key="RouteTabButton" TargetType="Button">
+    <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="13,5"/>
+    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Pill" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="15" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
               <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
             </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
               <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
             </Trigger>
             <Trigger Property="Tag" Value="active">
-              <Setter TargetName="Pill" Property="Background" Value="{DynamicResource BrandBlue}"/>
-              <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
-              <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
+              <Setter TargetName="Pill" Property="Background" Value="{DynamicResource CardBg}"/>
+              <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+              <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -199,11 +180,11 @@
   </Style>
 
   <Style x:Key="SegmentChipButton" TargetType="Button">
-    <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+    <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
     <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="2"/>
-    <Setter Property="Padding" Value="12,6"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="12,5"/>
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
@@ -211,35 +192,24 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Grid Background="Transparent">
-            <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
-            <Border x:Name="Chip" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}" Margin="0,0,2,2">
-              <Border.RenderTransform>
-                <TranslateTransform x:Name="Lift"/>
-              </Border.RenderTransform>
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-          </Grid>
+          <Border x:Name="Chip" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="15" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Chip" Property="Background" Value="{DynamicResource CardSoftBg}"/>
-              <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
-              <Setter TargetName="Chip" Property="UIElement.RenderTransform">
-                <Setter.Value>
-                  <TranslateTransform X="-1" Y="-1"/>
-                </Setter.Value>
-              </Setter>
+              <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
             </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
               <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
             </Trigger>
             <Trigger Property="Tag" Value="active">
-              <Setter TargetName="Chip" Property="Background" Value="{DynamicResource BrandBlue}"/>
-              <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-              <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
+              <Setter TargetName="Chip" Property="Background" Value="{DynamicResource InkPrimary}"/>
+              <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource InkPrimary}"/>
+              <Setter Property="Foreground" Value="{DynamicResource CanvasBg}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter Property="Opacity" Value="0.45"/>
+              <Setter Property="Opacity" Value="0.42"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -250,25 +220,22 @@
   <Style x:Key="GhostTagChip" TargetType="Button">
     <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
     <Setter Property="Background" Value="{DynamicResource CardSoftBg}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="2"/>
-    <Setter Property="Padding" Value="10,5"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="11,5"/>
     <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="Medium"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Grid Background="Transparent">
-            <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
-            <Border x:Name="Chip" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}" Margin="0,0,2,2">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-          </Grid>
+          <Border x:Name="Chip" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Chip" Property="Background" Value="{DynamicResource BrandTint}"/>
-              <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
               <Setter Property="Foreground" Value="{DynamicResource BrandBlue}"/>
             </Trigger>
             <Trigger Property="Tag" Value="active">
@@ -276,7 +243,7 @@
               <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter Property="Opacity" Value="0.45"/>
+              <Setter Property="Opacity" Value="0.42"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -284,47 +251,31 @@
     </Setter>
   </Style>
 
-  <!-- 右侧竖排折页索引：46px 宽、最小高 56px、2px 墨线 + 2px 硬阴影。 -->
+  <!-- 左侧浮岛精简导轨按钮：无边框无硬阴影，选中态由滑动指示块承托，统一清靛蓝语义色。 -->
   <Style x:Key="RailActionButton" TargetType="Button">
-    <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-    <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="2"/>
-    <Setter Property="Width" Value="46"/>
-    <Setter Property="MinHeight" Value="56"/>
-    <Setter Property="Padding" Value="0,6"/>
-    <Setter Property="FontSize" Value="11"/>
-    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Width" Value="54"/>
+    <Setter Property="Height" Value="54"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="FontSize" Value="10.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Grid Background="Transparent">
-            <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
-            <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}" Margin="0,0,2,2">
-              <Border.RenderTransform>
-                <TranslateTransform x:Name="Lift"/>
-              </Border.RenderTransform>
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-          </Grid>
+          <Border x:Name="Box" Background="{TemplateBinding Background}" CornerRadius="13" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Box" Property="Background" Value="{DynamicResource CardSoftBg}"/>
-              <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
-              <Setter TargetName="Box" Property="UIElement.RenderTransform">
-                <Setter.Value>
-                  <TranslateTransform X="-1" Y="-1"/>
-                </Setter.Value>
-              </Setter>
-            </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True">
-              <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+              <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
             </Trigger>
             <Trigger Property="Tag" Value="active">
-              <Setter TargetName="Box" Property="Background" Value="{DynamicResource BrandBlue}"/>
-              <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
+              <Setter Property="Foreground" Value="{DynamicResource BrandBlue}"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -332,73 +283,32 @@
     </Setter>
   </Style>
 
-  <Style x:Key="RailNovelButton" TargetType="Button" BasedOn="{StaticResource RailActionButton}">
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="Button">
-          <Grid Background="Transparent">
-            <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
-            <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}" Margin="0,0,2,2">
-              <Border.RenderTransform>
-                <TranslateTransform x:Name="Lift"/>
-              </Border.RenderTransform>
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-          </Grid>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Box" Property="Background" Value="{DynamicResource CardSoftBg}"/>
-              <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource SakuraPink}"/>
-              <Setter TargetName="Box" Property="UIElement.RenderTransform">
-                <Setter.Value>
-                  <TranslateTransform X="-1" Y="-1"/>
-                </Setter.Value>
-              </Setter>
-            </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True">
-              <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource SakuraPink}"/>
-            </Trigger>
-            <Trigger Property="Tag" Value="active">
-              <Setter TargetName="Box" Property="Background" Value="{DynamicResource SakuraPink}"/>
-              <Setter Property="Foreground" Value="#FFFFFF"/>
-            </Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
+  <Style x:Key="RailNovelButton" TargetType="Button" BasedOn="{StaticResource RailActionButton}"/>
 
   <Style x:Key="RailMiniButton" TargetType="Button">
-    <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-    <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="2"/>
-    <Setter Property="Width" Value="40"/>
-    <Setter Property="Height" Value="36"/>
+    <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Width" Value="38"/>
+    <Setter Property="Height" Value="38"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Grid Background="Transparent">
-            <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
-            <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}" Margin="0,0,2,2">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-          </Grid>
+          <Border x:Name="Box" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Box" Property="Background" Value="{DynamicResource CelYellow}"/>
-              <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource CelYellowInk}"/>
-              <Setter Property="Foreground" Value="{DynamicResource CelYellowInk}"/>
-            </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True">
-              <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+              <Setter TargetName="Box" Property="Background" Value="{DynamicResource CardSoftBg}"/>
+              <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
             </Trigger>
             <Trigger Property="Tag" Value="active">
-              <Setter TargetName="Box" Property="Background" Value="{DynamicResource BrandBlue}"/>
-              <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
+              <Setter TargetName="Box" Property="Background" Value="{DynamicResource BrandTint}"/>
+              <Setter Property="Foreground" Value="{DynamicResource BrandBlue}"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -407,23 +317,22 @@
   </Style>
 
   <Style x:Key="GhostIconButton" TargetType="Button">
-    <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
+    <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Padding" Value="9,7"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Hit" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+          <Border x:Name="Hit" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Hit" Property="Background" Value="{DynamicResource HoverSurface}"/>
-              <Setter TargetName="Hit" Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
               <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
             </Trigger>
           </ControlTemplate.Triggers>
@@ -433,22 +342,22 @@
   </Style>
 
   <Style x:Key="WindowCloseButton" TargetType="Button">
-    <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
+    <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Padding" Value="9,7"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Hit" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+          <Border x:Name="Hit" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Hit" Property="Background" Value="#E84C6E"/>
+              <Setter TargetName="Hit" Property="Background" Value="#D94C64"/>
               <Setter Property="Foreground" Value="#FFFFFF"/>
             </Trigger>
           </ControlTemplate.Triggers>
@@ -463,7 +372,7 @@
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="CaretBrush" Value="{DynamicResource BrandBlue}"/>
     <Setter Property="SelectionBrush" Value="{DynamicResource BrandBlue}"/>
-    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="FontSize" Value="12"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -475,14 +384,14 @@
   </Style>
 
   <Style x:Key="SearchResultItemStyle" TargetType="ListBoxItem">
-    <Setter Property="Padding" Value="10,7"/>
+    <Setter Property="Padding" Value="10,8"/>
     <Setter Property="Margin" Value="0,1"/>
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">
-          <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="2" CornerRadius="4" Padding="{TemplateBinding Padding}">
+          <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}">
             <ContentPresenter/>
           </Border>
           <ControlTemplate.Triggers>
@@ -502,8 +411,8 @@
   <Style TargetType="TextBox">
     <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
     <Setter Property="Background" Value="{DynamicResource InputBg}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+    <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CaretBrush" Value="{DynamicResource BrandBlue}"/>
     <Setter Property="SelectionBrush" Value="{DynamicResource BrandBlue}"/>
     <Setter Property="Padding" Value="10,7"/>
@@ -511,7 +420,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="TextBox">
-          <Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4">
+          <Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
@@ -550,10 +459,10 @@
                 <Thumb>
                   <Thumb.Template>
                     <ControlTemplate TargetType="Thumb">
-                      <Border x:Name="Bar" Background="{DynamicResource InkMuted}" Opacity="0.32" CornerRadius="2" Margin="1.5"/>
+                      <Border x:Name="Bar" Background="{DynamicResource InkMuted}" Opacity="0.24" CornerRadius="3" Margin="1.5"/>
                       <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                          <Setter TargetName="Bar" Property="Opacity" Value="0.62"/>
+                          <Setter TargetName="Bar" Property="Opacity" Value="0.48"/>
                         </Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -585,7 +494,7 @@
     </Setter>
   </Style>
 
-  <!-- 灵动状态胶囊的细进度条：不确定进度时循环滑动，零高斯模糊。 -->
+  <!-- 灵动状态胶囊的细进度条 -->
   <Style x:Key="IslandProgress" TargetType="ProgressBar">
     <Setter Property="Height" Value="3"/>
     <Setter Property="Template">

@@ -18,40 +18,7 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="pack://application:,,,/Features/Atelier/AtelierStyles.xaml"/>
       </ResourceDictionary.MergedDictionaries>
-      <Style x:Key="NovelTab" TargetType="Button">
-        <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="2"/>
-        <Setter Property="Padding" Value="12,5"/>
-        <Setter Property="FontSize" Value="12.5"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-        <Setter Property="Template">
-          <Setter.Value>
-            <ControlTemplate TargetType="Button">
-              <Border x:Name="Pill" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3" Padding="{TemplateBinding Padding}">
-                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-              </Border>
-              <ControlTemplate.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                  <Setter TargetName="Pill" Property="Background" Value="{DynamicResource HoverSurface}"/>
-                  <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-                </Trigger>
-                <Trigger Property="IsKeyboardFocused" Value="True">
-                  <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
-                </Trigger>
-                <Trigger Property="Tag" Value="active">
-                  <Setter TargetName="Pill" Property="Background" Value="{DynamicResource BrandBlue}"/>
-                  <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
-                  <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
-                </Trigger>
-              </ControlTemplate.Triggers>
-            </ControlTemplate>
-          </Setter.Value>
-        </Setter>
-      </Style>
+      <Style x:Key="NovelTab" TargetType="Button" BasedOn="{StaticResource RouteTabButton}"/>
       <DataTemplate DataType="{x:Type local:TilesItem}">
         <Grid Height="{Binding Height}" Margin="{Binding SideMargin}">
           <ItemsControl ItemsSource="{Binding Tiles}">
@@ -84,11 +51,11 @@
     </ResourceDictionary>
   </Window.Resources>
 
-  <Border x:Name="WindowShell" CornerRadius="12" BorderBrush="{DynamicResource WindowRimBrush}" BorderThickness="2" Background="{DynamicResource CanvasBg}" ClipToBounds="True">
+  <Border x:Name="WindowShell" CornerRadius="14" BorderBrush="{DynamicResource WindowRimBrush}" BorderThickness="1" Background="{DynamicResource CanvasBg}" ClipToBounds="True">
     <Grid x:Name="Root" ClipToBounds="True">
       <Grid.ColumnDefinitions>
+        <ColumnDefinition x:Name="RailColumn" Width="82"/>
         <ColumnDefinition Width="*"/>
-        <ColumnDefinition x:Name="RailColumn" Width="62"/>
       </Grid.ColumnDefinitions>
 
       <!-- 方案 E：画集区关闭旧全窗大模糊，保留节点供主题与详情代码兼容，但不再渲染。 -->
@@ -112,226 +79,217 @@
         <Border x:Name="NovelReadingScrim" Background="{DynamicResource CanvasBg}" Opacity="0"/>
       </Grid>
 
-      <!-- 右侧 62px 竖排折页索引栏：顶部四枚折页，底部三枚紧凑方钮。 -->
-      <Border x:Name="MainRail" Grid.Column="1" Panel.ZIndex="2" Background="{DynamicResource RailBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2,0,0,0">
-        <DockPanel Margin="0,10,0,10">
+      <!-- 左侧 70px 浮岛精简导轨：品牌方印 + 4 馆竖排导航（带平滑滑动指示块）+ 底部工具方钮。 -->
+      <Border x:Name="MainRail" Grid.Column="0" Panel.ZIndex="4" Margin="10,10,2,10" CornerRadius="16" Background="{DynamicResource RailBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
+        <DockPanel Margin="0,12,0,12">
+          <Button DockPanel.Dock="Top" Style="{StaticResource BareButton}" Click="BrandClick" ToolTip="映集 · 回到展厅顶部" HorizontalAlignment="Center" Margin="0,0,0,20">
+            <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource InkPrimary}">
+              <TextBlock Text="映" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource CanvasBg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+          </Button>
+
           <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center" VerticalAlignment="Bottom">
-            <Button x:Name="ShuffleRailBtn" AutomationProperties.AutomationId="AtelierShuffleRail" Style="{StaticResource RailMiniButton}" Click="ShuffleClick" ToolTip="随机换展" Margin="0,0,0,6">
-              <Path x:Name="RailShuffleIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+            <Button x:Name="ShuffleRailBtn" AutomationProperties.AutomationId="AtelierShuffleRail" Style="{StaticResource RailMiniButton}" Click="ShuffleClick" ToolTip="随机换展" Margin="0,0,0,4">
+              <Path x:Name="RailShuffleIcon" Width="16" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.65"/>
             </Button>
-            <Button x:Name="DrawerRailBtn" AutomationProperties.AutomationId="AtelierDrawerButton" Style="{StaticResource RailMiniButton}" Click="OpenDrawerClick" ToolTip="收藏空间与图库配置 (Ctrl+O)" Margin="0,0,0,6">
-              <Path x:Name="RailFolderIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+            <Button x:Name="DrawerRailBtn" AutomationProperties.AutomationId="AtelierDrawerButton" Style="{StaticResource RailMiniButton}" Click="OpenDrawerClick" ToolTip="收藏空间与图库配置 (Ctrl+O)" Margin="0,0,0,4">
+              <Path x:Name="RailFolderIcon" Width="16" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.65"/>
             </Button>
             <Button x:Name="ThemeToggleBtn" AutomationProperties.AutomationId="AtelierThemeToggle" Style="{StaticResource RailMiniButton}" Click="ThemeToggleClick" ToolTip="切换晴空 / 星夜外观">
               <Grid>
-                <Path x:Name="RailThemeIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
+                <Path x:Name="RailThemeIcon" Width="16" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.65"/>
                 <TextBlock x:Name="RailThemeLabel" Text="星夜" Visibility="Collapsed"/>
               </Grid>
             </Button>
           </StackPanel>
 
-          <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center">
-            <Button x:Name="RailGalleryBtn" AutomationProperties.AutomationId="RailGalleryBtn" Tag="active" Style="{StaticResource RailActionButton}" Click="BrandClick" ToolTip="画集 · 回到展厅顶部" Margin="0,0,0,6">
-              <StackPanel HorizontalAlignment="Center">
-                <Path x:Name="RailGalleryIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"/>
-                <StackPanel Margin="0,4,0,0">
-                  <TextBlock Text="画" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" LineHeight="13"/>
-                  <TextBlock Text="集" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" LineHeight="13"/>
+          <Grid VerticalAlignment="Top" HorizontalAlignment="Center">
+            <!-- 平滑滑动高亮指示块（由 AtelierWindow.UpdateRailIndicator 驱动 Y 坐标动画） -->
+            <Border x:Name="RailIndicator" Width="54" Height="54" CornerRadius="13" VerticalAlignment="Top" HorizontalAlignment="Center"
+                    Background="{DynamicResource BrandTint}" IsHitTestVisible="False">
+              <Border.RenderTransform>
+                <TranslateTransform x:Name="RailIndicatorTransform" Y="0"/>
+              </Border.RenderTransform>
+              <Border Width="3" Height="24" CornerRadius="2" Background="{DynamicResource BrandBlue}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-8,0,0,0"/>
+            </Border>
+            <StackPanel x:Name="RailNavPanel" VerticalAlignment="Top" HorizontalAlignment="Center">
+              <Button x:Name="RailGalleryBtn" AutomationProperties.AutomationId="RailGalleryBtn" Tag="active" Style="{StaticResource RailActionButton}" Click="BrandClick" ToolTip="画集 · 回到展厅顶部" Margin="0,0,0,6">
+                <StackPanel HorizontalAlignment="Center">
+                  <Path x:Name="RailGalleryIcon" Width="18" Height="18" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.65" HorizontalAlignment="Center"/>
+                  <TextBlock Text="画集" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                 </StackPanel>
-              </StackPanel>
-            </Button>
-            <Button x:Name="RailNovelBtn" AutomationProperties.AutomationId="RailNovelBtn" Style="{StaticResource RailNovelButton}" Click="RailNovelClick" ToolTip="轻小说文库" Margin="0,0,0,6">
-              <StackPanel HorizontalAlignment="Center">
-                <Path x:Name="RailNovelIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"/>
-                <StackPanel Margin="0,4,0,0">
-                  <TextBlock Text="文" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" LineHeight="13"/>
-                  <TextBlock Text="库" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" LineHeight="13"/>
+              </Button>
+              <Button x:Name="RailNovelBtn" AutomationProperties.AutomationId="RailNovelBtn" Style="{StaticResource RailNovelButton}" Click="RailNovelClick" ToolTip="轻小说文库" Margin="0,0,0,6">
+                <StackPanel HorizontalAlignment="Center">
+                  <Path x:Name="RailNovelIcon" Width="18" Height="18" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.65" HorizontalAlignment="Center"/>
+                  <TextBlock Text="文库" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                 </StackPanel>
-              </StackPanel>
-            </Button>
-            <Button x:Name="RailAnimeBtn" AutomationProperties.AutomationId="RailAnimeBtn" Style="{StaticResource RailActionButton}" Click="RailAnimeClick" ToolTip="在线番剧放映馆" Margin="0,0,0,6">
-              <StackPanel HorizontalAlignment="Center">
-                <Path x:Name="RailAnimeIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"/>
-                <StackPanel Margin="0,4,0,0">
-                  <TextBlock Text="番" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" LineHeight="13"/>
-                  <TextBlock Text="剧" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" LineHeight="13"/>
+              </Button>
+              <Button x:Name="RailAnimeBtn" AutomationProperties.AutomationId="RailAnimeBtn" Style="{StaticResource RailActionButton}" Click="RailAnimeClick" ToolTip="在线番剧放映馆" Margin="0,0,0,6">
+                <StackPanel HorizontalAlignment="Center">
+                  <Path x:Name="RailAnimeIcon" Width="18" Height="18" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.65" HorizontalAlignment="Center"/>
+                  <TextBlock Text="番剧" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                 </StackPanel>
-              </StackPanel>
-            </Button>
-            <Button x:Name="RailAudioBtn" AutomationProperties.AutomationId="RailAudioBtn" Style="{StaticResource RailActionButton}" Click="RailAudioClick" ToolTip="原声唱片馆">
-              <StackPanel HorizontalAlignment="Center">
-                <Path x:Name="RailMusicIcon" Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"/>
-                <StackPanel Margin="0,4,0,0">
-                  <TextBlock Text="原" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" LineHeight="13"/>
-                  <TextBlock Text="声" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" LineHeight="13"/>
+              </Button>
+              <Button x:Name="RailAudioBtn" AutomationProperties.AutomationId="RailAudioBtn" Style="{StaticResource RailActionButton}" Click="RailAudioClick" ToolTip="原声唱片馆">
+                <StackPanel HorizontalAlignment="Center">
+                  <Path x:Name="RailMusicIcon" Width="18" Height="18" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.65" HorizontalAlignment="Center"/>
+                  <TextBlock Text="原声" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                 </StackPanel>
-              </StackPanel>
-            </Button>
-          </StackPanel>
+              </Button>
+            </StackPanel>
+          </Grid>
         </DockPanel>
       </Border>
 
-      <Grid Grid.Column="0" Panel.ZIndex="1" ClipToBounds="True">
+      <Grid Grid.Column="1" Panel.ZIndex="1" ClipToBounds="True">
         <Grid.RowDefinitions>
-          <RowDefinition Height="56"/>
+          <RowDefinition Height="54"/>
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 统一硬边通栏页眉：品牌徽标 + 路由分段槽 + 馆藏状态胶囊 + 搜索框 + 窗控。 -->
-        <Border x:Name="TopHeaderBar" Grid.Row="0" Background="{DynamicResource HeaderBg}" BorderBrush="{DynamicResource HeaderBorderBrush}" BorderThickness="0,0,0,2" MouseLeftButtonDown="DragBar" Panel.ZIndex="10">
-          <DockPanel Margin="14,0,8,0" VerticalAlignment="Center">
+        <!-- 单行轻顶栏：子路由胶囊分段槽 + 静默馆藏状态 + 圆角搜索框 + 窗控。 -->
+        <Border x:Name="TopHeaderBar" Grid.Row="0" Background="{DynamicResource HeaderBg}" BorderBrush="{DynamicResource HeaderBorderBrush}" BorderThickness="0" MouseLeftButtonDown="DragBar" Panel.ZIndex="10">
+          <DockPanel Margin="10,0,10,0" VerticalAlignment="Center">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
               <Button x:Name="HeaderStatusBtn" AutomationProperties.AutomationId="HeaderStatusBtn" Style="{StaticResource BareButton}" Click="HeaderStatusClick" ToolTip="当前馆藏与筛选状态" Margin="0,0,10,0" VerticalAlignment="Center">
-                <Border x:Name="HeaderStatusPill" Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="5" Padding="10,6">
+                <Border x:Name="HeaderStatusPill" Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="14" Padding="10,5">
                   <StackPanel Orientation="Horizontal">
-                    <TextBlock x:Name="HeaderStatusText" Text="✦ 准备就绪" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}" VerticalAlignment="Center"/>
-                    <Path x:Name="HeaderStatusClearIcon" Width="8" Height="8" Stretch="Uniform" Stroke="{DynamicResource CelYellowInk}" StrokeThickness="2" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    <TextBlock x:Name="HeaderStatusText" Text="✦ 准备就绪" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource CelYellowInk}" VerticalAlignment="Center"/>
+                    <Path x:Name="HeaderStatusClearIcon" Width="8" Height="8" Stretch="Uniform" Stroke="{DynamicResource CelYellowInk}" StrokeThickness="1.8" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                   </StackPanel>
                 </Border>
               </Button>
-              <Grid x:Name="SearchCapsuleHost" Margin="0,0,10,0" VerticalAlignment="Center">
-                <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="5" Margin="2,2,0,0"/>
-                <Border x:Name="SearchCapsule" Width="288" Height="36" CornerRadius="5" Background="{DynamicResource SearchBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Margin="0,0,2,2" Cursor="IBeam" MouseLeftButtonDown="SearchCapsuleMouseDown">
+              <Grid x:Name="SearchCapsuleHost" Margin="0,0,8,0" VerticalAlignment="Center">
+                <Border x:Name="SearchCapsule" Width="256" Height="34" CornerRadius="17" Background="{DynamicResource SearchBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Cursor="IBeam" MouseLeftButtonDown="SearchCapsuleMouseDown">
                   <Grid>
-                    <Path x:Name="TopSearchIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.8" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
-                    <TextBox x:Name="SearchBox" Style="{StaticResource SearchTextBox}" AutomationProperties.AutomationId="AtelierSearchBox" AutomationProperties.Name="搜索画集、画师或标签" Margin="30,0,54,0" VerticalAlignment="Center" TextChanged="SearchChanged" GotKeyboardFocus="SearchGotFocus" LostKeyboardFocus="SearchLostFocus" PreviewKeyDown="SearchPreviewKeyDown"/>
-                    <TextBlock x:Name="SearchHint" Text="搜画集、画师、标签…" FontSize="12" Foreground="{DynamicResource InkMuted}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="32,0,54,0"/>
-                    <Border x:Name="SearchShortcutBadge" Background="{DynamicResource KeycapBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="5,1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" IsHitTestVisible="False">
-                      <TextBlock Text="Ctrl K" FontFamily="Consolas" FontSize="10" Foreground="{DynamicResource InkMuted}"/>
+                    <Path x:Name="TopSearchIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.8" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="SearchBox" Style="{StaticResource SearchTextBox}" AutomationProperties.AutomationId="AtelierSearchBox" AutomationProperties.Name="搜索画集、画师或标签" Margin="32,0,54,0" VerticalAlignment="Center" TextChanged="SearchChanged" GotKeyboardFocus="SearchGotFocus" LostKeyboardFocus="SearchLostFocus" PreviewKeyDown="SearchPreviewKeyDown"/>
+                    <TextBlock x:Name="SearchHint" Text="搜画集、画师、标签…" FontSize="12" Foreground="{DynamicResource InkMuted}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="33,0,54,0"/>
+                    <Border x:Name="SearchShortcutBadge" Background="{DynamicResource KeycapBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="5" Padding="5,1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0" IsHitTestVisible="False">
+                      <TextBlock Text="Ctrl K" FontFamily="Consolas" FontSize="9.5" Foreground="{DynamicResource InkMuted}"/>
                     </Border>
-                    <Button x:Name="SearchClearBtn" Style="{StaticResource BareButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" Visibility="Collapsed" Click="SearchClearClick">
-                      <Border Width="20" Height="20" CornerRadius="4" Background="{DynamicResource HoverSurface}">
+                    <Button x:Name="SearchClearBtn" Style="{StaticResource BareButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,7,0" Visibility="Collapsed" Click="SearchClearClick">
+                      <Border Width="20" Height="20" CornerRadius="10" Background="{DynamicResource HoverSurface}">
                         <Path x:Name="SearchClearIcon" Width="9" Height="9" Stretch="Uniform" Stroke="{DynamicResource InkSecondary}" StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       </Border>
                     </Button>
                   </Grid>
                 </Border>
               </Grid>
-              <!-- 文库书架态顶栏工具组：晴黄馆藏胶囊 + 硬边搜索框 + 紧凑「导入」「壁纸铃铛」方钮 -->
+              <!-- 文库书架态顶栏工具组 -->
               <StackPanel x:Name="NovelHeaderTools" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
-                <Border x:Name="NovelStatusPill" Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="5" Padding="10,6" Margin="0,0,10,0" VerticalAlignment="Center">
+                <Border x:Name="NovelStatusPill" Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="14" Padding="10,5" Margin="0,0,8,0" VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal">
-                    <TextBlock x:Name="NovelStatusStar" Text="✦ " FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="NovelSummaryText" AutomationProperties.AutomationId="AtelierNovelSummary" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}" Text="正在扫描书架…" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="NovelStatusStar" Text="" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource CelYellowInk}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="NovelSummaryText" AutomationProperties.AutomationId="AtelierNovelSummary" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource CelYellowInk}" Text="正在扫描书架…" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Border>
-                <Grid Margin="0,0,10,0" VerticalAlignment="Center">
-                  <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="5" Margin="2,2,0,0"/>
-                  <Border Width="220" Height="36" CornerRadius="5" Background="{DynamicResource SearchBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Margin="0,0,2,2">
-                    <Grid>
-                      <Path Data="M7,1 A6,6 0 1 0 7.02,1 M12,12 L17,17" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.8" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
-                      <TextBox x:Name="NovelSearchBox" Style="{StaticResource SearchTextBox}" Margin="30,0,48,0" VerticalAlignment="Center"
-                               TextChanged="NovelSearchChanged" ToolTip="搜索书名或作者" AutomationProperties.Name="搜索书名或作者" AutomationProperties.AutomationId="AtelierNovelSearch"/>
-                      <TextBlock Text="搜书名、作者…" FontSize="12" Foreground="{DynamicResource InkMuted}" Margin="31,0,48,0" VerticalAlignment="Center" IsHitTestVisible="False">
-                        <TextBlock.Style>
-                          <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                              <DataTrigger Binding="{Binding Text, ElementName=NovelSearchBox}" Value="">
-                                <Setter Property="Visibility" Value="Visible"/>
-                              </DataTrigger>
-                            </Style.Triggers>
-                          </Style>
-                        </TextBlock.Style>
-                      </TextBlock>
-                      <Border Background="{DynamicResource KeycapBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="4,1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" IsHitTestVisible="False">
-                        <TextBlock Text="Ctrl K" FontFamily="Consolas" FontSize="9.5" Foreground="{DynamicResource InkMuted}"/>
-                      </Border>
-                    </Grid>
-                  </Border>
-                </Grid>
-                <Button x:Name="NovelImportTools" Style="{StaticResource SegmentChipButton}" Padding="10,6" Height="36" Margin="0,0,8,0"
+                <Border Width="206" Height="34" CornerRadius="17" Background="{DynamicResource SearchBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Margin="0,0,8,0" VerticalAlignment="Center">
+                  <Grid>
+                    <Path Data="M7,1 A6,6 0 1 0 7.02,1 M12,12 L17,17" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.8" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="NovelSearchBox" Style="{StaticResource SearchTextBox}" Margin="30,0,46,0" VerticalAlignment="Center"
+                             TextChanged="NovelSearchChanged" ToolTip="搜索书名或作者" AutomationProperties.Name="搜索书名或作者" AutomationProperties.AutomationId="AtelierNovelSearch"/>
+                    <TextBlock Text="搜书名、作者…" FontSize="12" Foreground="{DynamicResource InkMuted}" Margin="31,0,46,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=NovelSearchBox}" Value="">
+                              <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                    <Border Background="{DynamicResource KeycapBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="5" Padding="4,1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" IsHitTestVisible="False">
+                      <TextBlock Text="Ctrl K" FontFamily="Consolas" FontSize="9.5" Foreground="{DynamicResource InkMuted}"/>
+                    </Border>
+                  </Grid>
+                </Border>
+                <Button x:Name="NovelImportTools" Style="{StaticResource SegmentChipButton}" Padding="11,5" Height="32" Margin="0,0,6,0"
                         Click="NovelImportToolsClick" AutomationProperties.AutomationId="AtelierNovelImportTools" ToolTip="导入本地 EPUB / 选择目录 / 粘贴链接">
                   <StackPanel Orientation="Horizontal">
-                    <Path Data="M12,3 L12,15 M7,8 L12,3 L17,8 M5,20 L19,20" Width="13" Height="13" Stretch="Uniform"
+                    <Path Data="M12,3 L12,15 M7,8 L12,3 L17,8 M5,20 L19,20" Width="12" Height="12" Stretch="Uniform"
                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                     <TextBlock Text="导入" Margin="5,0,0,0" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
-                <Button x:Name="NovelWallpaperBell" Style="{StaticResource SegmentChipButton}" Width="36" Height="36" Padding="0" Margin="0,0,8,0"
+                <Button x:Name="NovelWallpaperBell" Style="{StaticResource SegmentChipButton}" Width="32" Height="32" Padding="0" Margin="0,0,6,0"
                         Click="NovelWallpaperClick" ToolTip="切换文库壁纸" AutomationProperties.AutomationId="AtelierNovelWallpaperBell" AutomationProperties.Name="切换文库壁纸">
                   <Path Data="M 3,15 C 5,13 5,12 5,9 C 5,2 15,2 15,9 C 15,12 15,13 17,15 L 17,16 L 3,16 Z M 8,19 C 9,21 11,21 12,19 M 10,2 L 10,3"
-                        Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                        Width="14" Height="14" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                         StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                 </Button>
               </StackPanel>
-              <!-- 原声唱片馆顶栏工具组：晴黄馆藏胶囊 + 硬边搜索框 + 紧凑「选择目录」钮 -->
+              <!-- 原声唱片馆顶栏工具组 -->
               <StackPanel x:Name="BgmHeaderTools" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
-                <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="5" Padding="10,6" Margin="0,0,10,0" VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="✦ " FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="BgmSummaryText" AutomationProperties.AutomationId="AtelierBgmSummary" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}" Text="0 张原声辑 · 原声唱片架" VerticalAlignment="Center"/>
-                  </StackPanel>
+                <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="14" Padding="10,5" Margin="0,0,8,0" VerticalAlignment="Center">
+                  <TextBlock x:Name="BgmSummaryText" AutomationProperties.AutomationId="AtelierBgmSummary" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource CelYellowInk}" Text="0 张原声辑 · 原声唱片架" VerticalAlignment="Center"/>
                 </Border>
-                <Grid Margin="0,0,10,0" VerticalAlignment="Center">
-                  <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="5" Margin="2,2,0,0"/>
-                  <Border Width="216" Height="36" CornerRadius="5" Background="{DynamicResource SearchBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Margin="0,0,2,2">
-                    <Grid>
-                      <Path Data="M7,1 A6,6 0 1 0 7.02,1 M12,12 L17,17" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.8" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
-                      <TextBox x:Name="BgmSearchBox" Style="{StaticResource SearchTextBox}" Margin="30,0,46,0" VerticalAlignment="Center"
-                               TextChanged="BgmSearchChanged" ToolTip="搜索原声、曲目或作曲家" AutomationProperties.Name="搜索原声、曲目或作曲家" AutomationProperties.AutomationId="AtelierBgmSearch"/>
-                      <TextBlock Text="搜原声、曲目、作曲家…" FontSize="11.5" Foreground="{DynamicResource InkMuted}" Margin="31,0,46,0" VerticalAlignment="Center" IsHitTestVisible="False">
-                        <TextBlock.Style>
-                          <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                              <DataTrigger Binding="{Binding Text, ElementName=BgmSearchBox}" Value="">
-                                <Setter Property="Visibility" Value="Visible"/>
-                              </DataTrigger>
-                            </Style.Triggers>
-                          </Style>
-                        </TextBlock.Style>
-                      </TextBlock>
-                      <Border Background="{DynamicResource KeycapBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="4,1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" IsHitTestVisible="False">
-                        <TextBlock Text="Ctrl K" FontFamily="Consolas" FontSize="9.5" Foreground="{DynamicResource InkMuted}"/>
-                      </Border>
-                    </Grid>
-                  </Border>
-                </Grid>
-                <Button x:Name="BgmImportBtn" Style="{StaticResource SegmentChipButton}" Padding="10,6" Height="36" Margin="0,0,8,0"
+                <Border Width="206" Height="34" CornerRadius="17" Background="{DynamicResource SearchBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Margin="0,0,8,0" VerticalAlignment="Center">
+                  <Grid>
+                    <Path Data="M7,1 A6,6 0 1 0 7.02,1 M12,12 L17,17" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.8" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="BgmSearchBox" Style="{StaticResource SearchTextBox}" Margin="30,0,46,0" VerticalAlignment="Center"
+                             TextChanged="BgmSearchChanged" ToolTip="搜索原声、曲目或作曲家" AutomationProperties.Name="搜索原声、曲目或作曲家" AutomationProperties.AutomationId="AtelierBgmSearch"/>
+                    <TextBlock Text="搜原声、作曲家…" FontSize="11.5" Foreground="{DynamicResource InkMuted}" Margin="31,0,46,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=BgmSearchBox}" Value="">
+                              <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                    <Border Background="{DynamicResource KeycapBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="5" Padding="4,1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" IsHitTestVisible="False">
+                      <TextBlock Text="Ctrl K" FontFamily="Consolas" FontSize="9.5" Foreground="{DynamicResource InkMuted}"/>
+                    </Border>
+                  </Grid>
+                </Border>
+                <Button x:Name="BgmImportBtn" Style="{StaticResource SegmentChipButton}" Padding="11,5" Height="32" Margin="0,0,6,0"
                         Click="BgmImportBtnClick" AutomationProperties.AutomationId="AtelierBgmImportBtn" ToolTip="选择本地只读原声目录">
                   <StackPanel Orientation="Horizontal">
-                    <Path Data="M12,3 L12,15 M7,8 L12,3 L17,8 M5,20 L19,20" Width="13" Height="13" Stretch="Uniform"
+                    <Path Data="M12,3 L12,15 M7,8 L12,3 L17,8 M5,20 L19,20" Width="12" Height="12" Stretch="Uniform"
                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                     <TextBlock Text="目录" Margin="5,0,0,0" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
               </StackPanel>
-              <!-- 在线番剧馆顶栏工具组：晴黄源站胶囊 + Ctrl K 全网搜番框 -->
+              <!-- 在线番剧馆顶栏工具组 -->
               <StackPanel x:Name="AnimeHeaderTools" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
-                <Button AutomationProperties.AutomationId="AtelierAnimeSourcePill" Style="{StaticResource BareButton}" Click="AnimeSourcePillClick" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="管理开源规则源与测速 (Ctrl+O)">
-                  <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="5" Padding="10,6">
+                <Button AutomationProperties.AutomationId="AtelierAnimeSourcePill" Style="{StaticResource BareButton}" Click="AnimeSourcePillClick" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="管理开源规则源与测速 (Ctrl+O)">
+                  <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="14" Padding="10,5">
                     <StackPanel Orientation="Horizontal">
-                      <Ellipse Width="7" Height="7" Fill="#10B981" Stroke="#141926" StrokeThickness="1" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                      <TextBlock x:Name="AnimeSourceText" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}" Text="未接源站" VerticalAlignment="Center"/>
+                      <Ellipse Width="6" Height="6" Fill="#1F8A65" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="AnimeSourceText" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource CelYellowInk}" Text="未接源站" VerticalAlignment="Center"/>
                     </StackPanel>
                   </Border>
                 </Button>
-                <Grid Margin="0,0,10,0" VerticalAlignment="Center">
-                  <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="5" Margin="2,2,0,0"/>
-                  <Border Width="228" Height="36" CornerRadius="5" Background="{DynamicResource SearchBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Margin="0,0,2,2">
-                    <Grid>
-                      <Path Data="M7,1 A6,6 0 1 0 7.02,1 M12,12 L17,17" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.8" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
-                      <TextBox x:Name="AnimeSearchBox" Style="{StaticResource SearchTextBox}" Margin="30,0,46,0" VerticalAlignment="Center"
-                               TextChanged="AnimeSearchChanged" ToolTip="搜索全网番剧" AutomationProperties.Name="搜索全网番剧" AutomationProperties.AutomationId="AtelierAnimeSearch"/>
-                      <TextBlock Text="搜全网番剧…" FontSize="11.5" Foreground="{DynamicResource InkMuted}" Margin="31,0,46,0" VerticalAlignment="Center" IsHitTestVisible="False">
-                        <TextBlock.Style>
-                          <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                              <DataTrigger Binding="{Binding Text, ElementName=AnimeSearchBox}" Value="">
-                                <Setter Property="Visibility" Value="Visible"/>
-                              </DataTrigger>
-                            </Style.Triggers>
-                          </Style>
-                        </TextBlock.Style>
-                      </TextBlock>
-                      <Border Background="{DynamicResource KeycapBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="4,1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" IsHitTestVisible="False">
-                        <TextBlock Text="Ctrl K" FontFamily="Consolas" FontSize="9.5" Foreground="{DynamicResource InkMuted}"/>
-                      </Border>
-                    </Grid>
-                  </Border>
-                </Grid>
+                <Border Width="212" Height="34" CornerRadius="17" Background="{DynamicResource SearchBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Margin="0,0,8,0" VerticalAlignment="Center">
+                  <Grid>
+                    <Path Data="M7,1 A6,6 0 1 0 7.02,1 M12,12 L17,17" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource InkMuted}" StrokeThickness="1.8" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="AnimeSearchBox" Style="{StaticResource SearchTextBox}" Margin="30,0,46,0" VerticalAlignment="Center"
+                             TextChanged="AnimeSearchChanged" ToolTip="搜索全网番剧" AutomationProperties.Name="搜索全网番剧" AutomationProperties.AutomationId="AtelierAnimeSearch"/>
+                    <TextBlock Text="搜全网番剧…" FontSize="11.5" Foreground="{DynamicResource InkMuted}" Margin="31,0,46,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=AnimeSearchBox}" Value="">
+                              <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                    <Border Background="{DynamicResource KeycapBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="5" Padding="4,1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" IsHitTestVisible="False">
+                      <TextBlock Text="Ctrl K" FontFamily="Consolas" FontSize="9.5" Foreground="{DynamicResource InkMuted}"/>
+                    </Border>
+                  </Grid>
+                </Border>
               </StackPanel>
               <Button Style="{StaticResource GhostIconButton}" AutomationProperties.Name="最小化" Click="MinClick">
                 <Path x:Name="WinMinIcon" Width="12" Height="12" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
@@ -344,46 +302,34 @@
               </Button>
             </StackPanel>
 
-            <Button DockPanel.Dock="Left" Style="{StaticResource BareButton}" Click="BrandClick" ToolTip="回到展厅顶部" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Grid Width="30" Height="30">
-                  <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
-                  <Border Background="{DynamicResource BrandBlue}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="4" Margin="0,0,2,2">
-                    <TextBlock Text="映" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource BrandInk}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                  </Border>
-                </Grid>
-                <TextBlock Text="映集" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-              </StackPanel>
-            </Button>
-
-            <StackPanel x:Name="DetailContext" DockPanel.Dock="Left" Visibility="Collapsed" VerticalAlignment="Center" MaxWidth="420" Margin="14,0,0,0">
+            <StackPanel x:Name="DetailContext" DockPanel.Dock="Left" Visibility="Collapsed" VerticalAlignment="Center" MaxWidth="420" Margin="6,0,0,0">
               <TextBlock x:Name="DetailContextTitle" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
               <TextBlock x:Name="DetailContextByline" FontSize="11" Foreground="{DynamicResource InkSecondary}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
 
-            <Border x:Name="NovelHeader" DockPanel.Dock="Left" Visibility="Collapsed" CornerRadius="5" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Padding="2" Margin="14,0,0,0" VerticalAlignment="Center">
+            <Border x:Name="NovelHeader" DockPanel.Dock="Left" Visibility="Collapsed" CornerRadius="18" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="3" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="NovelSeaTab" AutomationProperties.AutomationId="AtelierNovelSea" Content="书海" Tag="active" Style="{StaticResource NovelTab}" Click="NovelTabClick"/>
                 <Button x:Name="NovelFavoritesTab" AutomationProperties.AutomationId="AtelierNovelFavorites" Margin="2,0,0,0" Style="{StaticResource NovelTab}" Click="NovelTabClick">
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="珍藏" VerticalAlignment="Center"/>
-                    <Border x:Name="NovelFavBadgeBox" Background="{DynamicResource SakuraSoft}" CornerRadius="3" Padding="5,1" Margin="5,0,0,0" VerticalAlignment="Center">
-                      <TextBlock x:Name="NovelFavCountText" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SakuraPink}"/>
+                    <Border x:Name="NovelFavBadgeBox" Background="{DynamicResource SakuraSoft}" CornerRadius="8" Padding="5,1" Margin="5,0,0,0" VerticalAlignment="Center">
+                      <TextBlock x:Name="NovelFavCountText" Text="0" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SakuraPink}"/>
                     </Border>
                   </StackPanel>
                 </Button>
               </StackPanel>
             </Border>
 
-            <Border x:Name="BgmHeader" DockPanel.Dock="Left" Visibility="Collapsed" CornerRadius="5" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Padding="2" Margin="14,0,0,0" VerticalAlignment="Center">
+            <Border x:Name="BgmHeader" DockPanel.Dock="Left" Visibility="Collapsed" CornerRadius="18" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="3" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="BgmShelfTab" AutomationProperties.AutomationId="AtelierBgmShelf" Content="唱片架" Tag="active" Style="{StaticResource RouteTabButton}" Click="BgmTabClick"/>
                 <Button x:Name="BgmAlbumsTab" AutomationProperties.AutomationId="AtelierBgmAlbums" Content="专辑库" Style="{StaticResource RouteTabButton}" Margin="2,0,0,0" Click="BgmTabClick"/>
                 <Button x:Name="BgmFavoritesTab" AutomationProperties.AutomationId="AtelierBgmFavorites" Style="{StaticResource RouteTabButton}" Margin="2,0,0,0" Click="BgmTabClick">
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="珍藏歌单" VerticalAlignment="Center"/>
-                    <Border Background="{DynamicResource SakuraSoft}" CornerRadius="3" Padding="5,1" Margin="5,0,0,0" VerticalAlignment="Center">
-                      <TextBlock x:Name="BgmFavCountText" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SakuraPink}"/>
+                    <Border Background="{DynamicResource SakuraSoft}" CornerRadius="8" Padding="5,1" Margin="5,0,0,0" VerticalAlignment="Center">
+                      <TextBlock x:Name="BgmFavCountText" Text="0" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SakuraPink}"/>
                     </Border>
                   </StackPanel>
                 </Button>
@@ -391,7 +337,7 @@
               </StackPanel>
             </Border>
 
-            <Border x:Name="AnimeHeader" DockPanel.Dock="Left" Visibility="Collapsed" CornerRadius="5" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Padding="2" Margin="14,0,0,0" VerticalAlignment="Center">
+            <Border x:Name="AnimeHeader" DockPanel.Dock="Left" Visibility="Collapsed" CornerRadius="18" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="3" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal">
                 <StackPanel x:Name="AnimeTabsRow" Orientation="Horizontal">
                   <Button x:Name="AnimeHomeTab" AutomationProperties.AutomationId="AtelierAnimeHome" Content="推荐" Tag="active" Style="{StaticResource RouteTabButton}" Click="AnimeTabClick"/>
@@ -400,8 +346,8 @@
                   <Button x:Name="AnimeFollowTab" AutomationProperties.AutomationId="AtelierAnimeFollow" Style="{StaticResource RouteTabButton}" Margin="2,0,0,0" Click="AnimeTabClick">
                     <StackPanel Orientation="Horizontal">
                       <TextBlock Text="追番" VerticalAlignment="Center"/>
-                      <Border Background="{DynamicResource SakuraSoft}" CornerRadius="3" Padding="5,1" Margin="5,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="AnimeFollowCountText" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SakuraPink}"/>
+                      <Border Background="{DynamicResource SakuraSoft}" CornerRadius="8" Padding="5,1" Margin="5,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="AnimeFollowCountText" Text="0" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SakuraPink}"/>
                       </Border>
                     </StackPanel>
                   </Button>
@@ -413,7 +359,7 @@
               </StackPanel>
             </Border>
 
-            <Border x:Name="RouteTabs" DockPanel.Dock="Left" CornerRadius="5" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Padding="2" Margin="14,0,0,0" VerticalAlignment="Center">
+            <Border x:Name="RouteTabs" DockPanel.Dock="Left" CornerRadius="18" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="3" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="RouteExhibitionBtn" AutomationProperties.AutomationId="RouteExhibition" Tag="active" Style="{StaticResource RouteTabButton}" Click="RouteExhibitionClick">
                   <StackPanel Orientation="Horizontal">
@@ -431,8 +377,8 @@
                   <StackPanel Orientation="Horizontal">
                     <Path x:Name="TabFavoritesIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
                     <TextBlock Text="我的收藏" Margin="5,0,0,0" VerticalAlignment="Center"/>
-                    <Border Background="{DynamicResource SakuraSoft}" CornerRadius="3" Padding="5,1" Margin="5,0,0,0" VerticalAlignment="Center">
-                      <TextBlock x:Name="FavCountText" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SakuraPink}"/>
+                    <Border Background="{DynamicResource SakuraSoft}" CornerRadius="8" Padding="5,1" Margin="5,0,0,0" VerticalAlignment="Center">
+                      <TextBlock x:Name="FavCountText" Text="0" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SakuraPink}"/>
                     </Border>
                   </StackPanel>
                 </Button>
@@ -447,9 +393,12 @@
           </DockPanel>
         </Border>
 
-        <!-- 画集主工作区：极净原画点阵底；文库模式切透明露出全窗渐进虚化壁纸。 -->
-        <Grid x:Name="MainStage" Grid.Row="1" Background="{DynamicResource CanvasDotBrush}" ClipToBounds="True">
+        <!-- 主工作区：温润纯宣纸底（无点阵噪点）。 -->
+        <Grid x:Name="MainStage" Grid.Row="1" Background="{DynamicResource CanvasBg}" ClipToBounds="True">
           <Grid x:Name="RouteHost">
+            <Grid.RenderTransform>
+              <TranslateTransform x:Name="RouteHostTransform" Y="0"/>
+            </Grid.RenderTransform>
             <!-- 路由 1：展厅（设定集扉页 + 策展主题带 + 漫画分镜墙） -->
             <ListBox x:Name="ExhibitionList" AutomationProperties.AutomationId="AtelierExhibitionList" Style="{StaticResource AtelierFlowList}">
               <ListBox.Resources>
@@ -492,8 +441,8 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                       <Border Width="4" Height="18" Background="{DynamicResource BrandBlue}" Margin="0,0,9,0"/>
                       <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
-                      <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="3" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding CountText}" FontSize="11" Foreground="{DynamicResource CelYellowInk}" FontWeight="Bold"/>
+                      <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" Padding="9,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding CountText}" FontSize="11" Foreground="{DynamicResource CelYellowInk}" FontWeight="SemiBold"/>
                       </Border>
                     </StackPanel>
                   </DockPanel>
@@ -548,8 +497,7 @@
                   <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <Grid Grid.Row="0" Margin="22,16,22,14">
-                  <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="4,4,0,0"/>
-                  <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Padding="18,14" Margin="0,0,4,4">
+                  <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="14" Padding="18,14">
                     <DockPanel>
                       <Button DockPanel.Dock="Right" Content="立即鉴赏" Style="{StaticResource PrimaryActionButton}" VerticalAlignment="Center" Click="DetailOpenFirstClick"/>
                       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -590,10 +538,9 @@
               </DockPanel>
               <ListBox Grid.Row="1" x:Name="FavoritesList" AutomationProperties.AutomationId="AtelierFavoritesList" Style="{StaticResource AtelierFlowList}"/>
               <Grid x:Name="FavoritesEmpty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
-                <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="6,6,0,0"/>
-                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Padding="34,28" Margin="0,0,6,6" MaxWidth="460">
+                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="16" Padding="34,28" MaxWidth="460">
                   <StackPanel HorizontalAlignment="Center">
-                    <Border Width="48" Height="48" CornerRadius="4" Background="{DynamicResource SakuraSoft}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" HorizontalAlignment="Center">
+                    <Border Width="48" Height="48" CornerRadius="12" Background="{DynamicResource SakuraSoft}" HorizontalAlignment="Center">
                       <Path Data="M 12,20.2 C 12,20.2 3.8,14.8 3.8,8.7 C 3.8,6.0 5.9,4.0 8.4,4.0 C 10.0,4.0 11.4,4.9 12,6.2 C 12.6,4.9 14.0,4.0 15.6,4.0 C 18.1,4.0 20.2,6.0 20.2,8.7 C 20.2,14.8 12,20.2 12,20.2 Z" Width="24" Height="24" Stretch="Uniform" Stroke="{DynamicResource SakuraPink}" Fill="{DynamicResource SakuraPink}" StrokeThickness="1.6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="当前展架尚无收藏作品" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" HorizontalAlignment="Center" Margin="0,14,0,0"/>
@@ -684,8 +631,7 @@
                 </ListBox.Resources>
               </ListBox>
               <Grid x:Name="ExploreEmpty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
-                <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="6,6,0,0"/>
-                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Padding="34,28" Margin="0,0,6,6" MaxWidth="460">
+                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="16" Padding="34,28" MaxWidth="460">
                   <StackPanel HorizontalAlignment="Center">
                     <TextBlock Text="没有找到匹配的作品" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" HorizontalAlignment="Center"/>
                     <TextBlock Text="试试更换画师、标签或搜索关键词。" FontSize="12.5" Foreground="{DynamicResource InkMuted}" Margin="0,8,0,16" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
@@ -712,10 +658,9 @@
                   </Style>
                   <!-- 方案 B · 出版物精装封装卡（上方展示台 + 书封 + 左上角 CH 贴纸 + 右上角独立星标；下方铭牌 + 进度） -->
                   <DataTemplate x:Key="NovelBookCard">
-                    <Grid x:Name="CardShell" Width="278" Margin="0,0,14,16">
-                      <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="5" Margin="4,4,0,0"/>
-                      <Border x:Name="CardFrame" CornerRadius="5" Margin="0,0,4,4" Background="{DynamicResource CardBg}"
-                              BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" ClipToBounds="True">
+                    <Grid x:Name="CardShell" Width="228" Margin="0,0,14,16">
+                      <Border x:Name="CardFrame" CornerRadius="12" Background="{DynamicResource CardBg}"
+                              BorderBrush="{DynamicResource Hairline}" BorderThickness="1" ClipToBounds="True">
                         <Grid>
                           <Button x:Name="OpenBook" Style="{StaticResource BareButton}" Click="NovelCardClick" ToolTip="{Binding Title}"
                                   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
@@ -727,11 +672,11 @@
                               </Grid.RowDefinitions>
                               <!-- 上半区：书封展示台（2px 底分隔线） -->
                               <Border x:Name="CoverStage" Grid.Row="0" Background="{DynamicResource CardSoftBg}"
-                                      BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,0,0,2" Padding="12,12,12,0" CornerRadius="3,3,0,0">
+                                      BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="10,10,10,0">
                                 <Grid>
-                                  <!-- 书封容器紧贴底线，呈现精装立封质感 -->
-                                  <Border x:Name="CoverFrame" Width="166" Height="224" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                          BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2,2,2,0" CornerRadius="3,4,0,0" ClipToBounds="True">
+                                  <!-- 竖版文库本精装立封 -->
+                                  <Border x:Name="CoverFrame" Width="154" Height="206" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                          BorderBrush="{DynamicResource Hairline}" BorderThickness="1,1,1,0" CornerRadius="4,6,0,0" ClipToBounds="True">
                                     <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource NovelJacket}"/>
                                   </Border>
                                   <!-- 左上角等宽章数贴纸 -->
@@ -786,15 +731,15 @@
                         <Setter TargetName="EditFavorite" Property="ToolTip" Value="管理分组或移出珍藏"/>
                       </DataTrigger>
                       <Trigger SourceName="CardShell" Property="IsMouseOver" Value="True">
-                        <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
+                        <Setter TargetName="CardFrame" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
                         <Setter TargetName="CardFrame" Property="RenderTransform">
                           <Setter.Value>
-                            <TranslateTransform X="-2" Y="-2"/>
+                            <TranslateTransform Y="-3"/>
                           </Setter.Value>
                         </Setter>
                       </Trigger>
                       <Trigger SourceName="OpenBook" Property="IsMouseOver" Value="True">
-                        <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
+                        <Setter TargetName="CardFrame" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
                       </Trigger>
                       <Trigger SourceName="OpenBook" Property="IsKeyboardFocused" Value="True">
                         <Setter TargetName="CardFrame" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
@@ -809,10 +754,9 @@
               </Grid.RowDefinitions>
 
               <!-- 可折叠导入抽屉（Cel Studio 硬边卡片） -->
-              <Grid x:Name="NovelImportBar" Grid.Row="0" Visibility="Collapsed" Margin="22,14,22,0">
-                <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="5" Margin="3,3,0,0"/>
-                <Border CornerRadius="5" Margin="0,0,3,3" Padding="12,10" Background="{DynamicResource CardBg}"
-                        BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2">
+              <Grid x:Name="NovelImportBar" Grid.Row="0" Visibility="Collapsed" Margin="22,10,22,0">
+                <Border CornerRadius="12" Padding="12,10" Background="{DynamicResource CardBg}"
+                        BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
                   <DockPanel>
                     <Button x:Name="NovelFileBtn" AutomationProperties.AutomationId="AtelierNovelLocalImport" Content="本地 EPUB" Style="{StaticResource PrimaryActionButton}" Padding="14,7" FontSize="12" Click="NovelFileClick"/>
                     <Button x:Name="NovelFolderBtn" AutomationProperties.AutomationId="AtelierNovelFolder" Content="选择目录" Style="{StaticResource SegmentChipButton}" Padding="12,7" FontSize="12" Click="NovelFolderClick" Margin="8,0,0,0"/>
@@ -843,9 +787,8 @@
               <ScrollViewer x:Name="NovelShelfScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
                 <StackPanel Margin="22,16,18,28">
                   <!-- 顶部 112px 窗景档案横幅（清晰承载文库壁纸） -->
-                  <Grid x:Name="NovelArchiveBanner" Height="116" Margin="0,0,0,18">
-                    <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="4,4,0,0"/>
-                    <Border CornerRadius="6" Margin="0,0,4,4" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Background="#141926" ClipToBounds="True">
+                  <Grid x:Name="NovelArchiveBanner" Height="106" Margin="0,0,0,18">
+                    <Border CornerRadius="14" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Background="#141926" ClipToBounds="True">
                       <Grid>
                         <Image x:Name="NovelWallpaperImage" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
                         <Border Background="{StaticResource NovelBannerScrim}"/>
@@ -864,8 +807,8 @@
                             <StackPanel Orientation="Horizontal">
                               <TextBlock x:Name="NovelBannerTitle" Text="轻小说档案库" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"
                                          FontSize="22" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                              <Border x:Name="NovelBannerBadge" Background="#FFC72C" BorderBrush="#141926" BorderThickness="2" CornerRadius="3" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                                <TextBlock x:Name="NovelBannerBadgeText" Text="LOCAL SHELF" FontFamily="Consolas" FontSize="10.5" FontWeight="Bold" Foreground="#141926"/>
+                              <Border x:Name="NovelBannerBadge" Background="#28FFFFFF" BorderBrush="#44FFFFFF" BorderThickness="1" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="NovelBannerBadgeText" Text="LOCAL SHELF" FontFamily="Consolas" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                               </Border>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
@@ -885,14 +828,14 @@
                       <TextBlock DockPanel.Dock="Right" Text="点击或悬停封面展开续读卡 · 最多 12 本" Foreground="{DynamicResource InkMuted}" FontSize="11.5" VerticalAlignment="Center"/>
                       <StackPanel Orientation="Horizontal">
                         <ContentControl Content="最近阅读" Style="{StaticResource NovelSectionHeading}" VerticalAlignment="Center"/>
-                        <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="3" Padding="7,1" Margin="10,0,0,0" VerticalAlignment="Center">
-                          <TextBlock x:Name="NovelRecentCountText" Text="0" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}"/>
+                        <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" Padding="8,1" Margin="10,0,0,0" VerticalAlignment="Center">
+                          <TextBlock x:Name="NovelRecentCountText" Text="0" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource CelYellowInk}"/>
                         </Border>
                       </StackPanel>
                     </DockPanel>
                     <novels:NovelRecentStrip x:Name="NovelRecentBooks"/>
-                    <Border x:Name="NovelNoHistory" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2"
-                            CornerRadius="5" Padding="16,12" Margin="0,2,4,0">
+                    <Border x:Name="NovelNoHistory" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1"
+                            CornerRadius="12" Padding="16,12" Margin="0,2,0,0">
                       <StackPanel Orientation="Horizontal">
                         <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource BrandBlue}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                         <TextBlock Text="还没有阅读记录。点开任意一本书后，这里会自动生成手风琴续读卡。" Foreground="{DynamicResource InkSecondary}" FontSize="12.5" VerticalAlignment="Center"/>
@@ -923,8 +866,8 @@
                       </StackPanel>
                       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <ContentControl Content="出版物馆藏" Style="{StaticResource NovelSectionHeading}" VerticalAlignment="Center"/>
-                        <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="3" Padding="7,1" Margin="10,0,0,0" VerticalAlignment="Center">
-                          <TextBlock x:Name="NovelAllCountText" Text="0 本" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource CelYellowInk}"/>
+                        <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" Padding="8,1" Margin="10,0,0,0" VerticalAlignment="Center">
+                          <TextBlock x:Name="NovelAllCountText" Text="0 本" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource CelYellowInk}"/>
                         </Border>
                       </StackPanel>
                     </DockPanel>
@@ -933,10 +876,9 @@
                                   ItemsPanel="{StaticResource NovelWrap}" ItemTemplate="{StaticResource NovelBookCard}"/>
 
                     <!-- 书脊目录表视图 -->
-                    <Grid x:Name="NovelSpineTable" Visibility="Collapsed" Margin="0,0,4,6">
-                      <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="4,4,0,0"/>
-                      <Border CornerRadius="6" Margin="0,0,4,4" Background="{DynamicResource CardBg}"
-                              BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" ClipToBounds="True">
+                    <Grid x:Name="NovelSpineTable" Visibility="Collapsed" Margin="0,0,0,6">
+                      <Border CornerRadius="12" Background="{DynamicResource CardBg}"
+                              BorderBrush="{DynamicResource Hairline}" BorderThickness="1" ClipToBounds="True">
                         <StackPanel>
                           <Border Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="0,0,0,2" Padding="14,10">
                             <Grid>
@@ -1061,10 +1003,9 @@
 
                   <!-- 单一居中硬边引导空态卡 -->
                   <Grid x:Name="NovelEmpty" Visibility="Collapsed" HorizontalAlignment="Center" Margin="24,42">
-                    <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="6,6,0,0"/>
-                    <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Padding="38,30" Margin="0,0,6,6" MaxWidth="460">
+                    <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="16" Padding="38,30" MaxWidth="460">
                       <StackPanel HorizontalAlignment="Center">
-                        <Border Width="52" Height="52" CornerRadius="6" Background="{DynamicResource BrandTint}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" HorizontalAlignment="Center" Margin="0,0,0,14">
+                        <Border Width="52" Height="52" CornerRadius="14" Background="{DynamicResource BrandTint}" HorizontalAlignment="Center" Margin="0,0,0,14">
                           <Path Data="M4,19.5 A2.5,2.5 0 0 1 6.5,17 L20,17 M6.5,2 L20,2 L20,22 L6.5,22 A2.5,2.5 0 0 1 4,19.5 L4,4.5 A2.5,2.5 0 0 1 6.5,2 Z"
                                 Width="24" Height="24" Stretch="Uniform" Stroke="{DynamicResource BrandBlue}" StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -1080,7 +1021,7 @@
               <!-- 非阻塞灵动状态胶囊：阶段文案 + 细进度条 + 取消 -->
               <Border x:Name="NovelProgressCapsule" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="30"
                       HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" MinWidth="320" MaxWidth="480"
-                      Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}" BorderThickness="2" CornerRadius="8" Padding="14,10,12,12">
+                      Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}" BorderThickness="1" CornerRadius="20" Padding="14,10,12,12">
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -1104,8 +1045,8 @@
                     KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="NovelGroupKeyDown">
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                   <Border Background="{DynamicResource BrandBlue}" CornerRadius="6" Margin="6,6,0,0"/>
-                  <Border Width="420" MaxHeight="420" Padding="22,20" CornerRadius="6" Margin="0,0,6,6"
-                          BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" Background="{DynamicResource DrawerBg}">
+                  <Border Width="420" MaxHeight="420" Padding="22,20" CornerRadius="16"
+                          BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Background="{DynamicResource DrawerBg}">
                     <StackPanel>
                       <TextBlock x:Name="NovelGroupBookTitle" Style="{StaticResource NovelSectionTitle}" FontSize="19" TextTrimming="CharacterEllipsis"/>
                       <Label Content="珍藏分组" Foreground="{DynamicResource InkSecondary}" FontWeight="Bold" FontSize="12" Padding="0" Margin="0,12,0,6" Target="{Binding ElementName=NovelGroupInput}"/>
@@ -1141,12 +1082,11 @@
           </Grid>
 
             <!-- 空状态：单一居中硬边引导卡 + 主 CTA -->
-            <Grid x:Name="EmptyStage" AutomationProperties.AutomationId="AtelierEmpty" Background="{DynamicResource CanvasDotBrush}" Visibility="Collapsed">
+            <Grid x:Name="EmptyStage" AutomationProperties.AutomationId="AtelierEmpty" Background="{DynamicResource CanvasBg}" Visibility="Collapsed">
               <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
-                <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="6,6,0,0"/>
-                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="6" Padding="40,34" Margin="0,0,6,6" MaxWidth="520">
+                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="18" Padding="40,34" MaxWidth="520">
                   <StackPanel HorizontalAlignment="Center">
-                    <Border Width="46" Height="46" CornerRadius="4" Background="{DynamicResource BrandBlue}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" HorizontalAlignment="Center">
+                    <Border Width="46" Height="46" CornerRadius="12" Background="{DynamicResource BrandBlue}" HorizontalAlignment="Center">
                       <TextBlock Text="映" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource BrandInk}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="尚无入册画作" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" Margin="0,16,0,10" HorizontalAlignment="Center"/>
@@ -1159,7 +1099,7 @@
 
             <!-- 非阻塞灵动状态胶囊：重新扫描图库时顶部居中悬浮，不遮挡主画面。 -->
             <Border x:Name="LoadingBanner" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0" Panel.ZIndex="30"
-                    MinWidth="320" MaxWidth="460" Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}" BorderThickness="2" CornerRadius="6" Padding="14,10,12,12">
+                    MinWidth="320" MaxWidth="460" Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}" BorderThickness="1" CornerRadius="20" Padding="14,10,12,12">
               <Grid>
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto"/>
@@ -1182,12 +1122,17 @@
 
             <!-- 跨馆伴读灵动胶囊：在画集或文库浏览时悬浮于底部中央，不遮挡阅读或看图 -->
             <Border x:Name="BgmCompanionPill" AutomationProperties.AutomationId="AtelierBgmCompanionPill"
-                    Visibility="Collapsed" Panel.ZIndex="35" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18"
-                    Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}" BorderThickness="2" CornerRadius="26" Padding="8,6,10,6">
+                    Visibility="Collapsed" Panel.ZIndex="35" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
+                    Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}" BorderThickness="1" CornerRadius="24" Padding="7,6,10,6">
+              <Border.RenderTransform>
+                <TranslateTransform x:Name="BgmCompTransform" Y="0"/>
+              </Border.RenderTransform>
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="34" Height="34" CornerRadius="17" BorderBrush="{DynamicResource CelYellow}" BorderThickness="2" Background="#141926" ClipToBounds="True" Margin="0,0,10,0">
-                  <Image x:Name="BgmCompCover" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                </Border>
+                <Button Style="{StaticResource BareButton}" Click="BgmCompLyricsClick" ToolTip="展开沉浸歌词页" Margin="0,0,10,0">
+                  <Border Width="32" Height="32" CornerRadius="16" BorderBrush="#44FFFFFF" BorderThickness="1" Background="#141926" ClipToBounds="True">
+                    <Image x:Name="BgmCompCover" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                  </Border>
+                </Button>
                 <StackPanel MaxWidth="240" MinWidth="138" VerticalAlignment="Center" Margin="0,0,10,0">
                   <TextBlock x:Name="BgmCompTitle" Text="原声伴读" FontSize="12" FontWeight="Bold" Foreground="#F4F7FF" TextTrimming="CharacterEllipsis"/>
                   <TextBlock x:Name="BgmCompMeta" Text="" FontSize="10" Foreground="#A9BCE4" TextTrimming="CharacterEllipsis"/>
@@ -1221,11 +1166,10 @@
             <!-- 顶部搜索实时下拉面板 -->
             <Grid x:Name="SearchDropdownOverlay" Panel.ZIndex="40" Visibility="Collapsed">
               <Border Background="#180A1224" MouseLeftButtonDown="SearchDropdownBackdropClick"/>
-              <Grid HorizontalAlignment="Right" VerticalAlignment="Top" Width="468" MaxHeight="520" Margin="0,8,24,20">
-                <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="4,4,0,0"/>
+              <Grid HorizontalAlignment="Right" VerticalAlignment="Top" Width="468" MaxHeight="520" Margin="0,8,20,20">
                 <Border x:Name="SearchDropdownCard" AutomationProperties.AutomationId="AtelierSearchDropdown"
-                        MaxHeight="520" CornerRadius="6" Margin="0,0,4,4"
-                        Background="{DynamicResource DropdownBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2">
+                        MaxHeight="520" CornerRadius="14"
+                        Background="{DynamicResource DropdownBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
                   <DockPanel>
                     <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,2,0,0" Padding="14,9">
                       <DockPanel>
@@ -1259,8 +1203,8 @@
                                   <ColumnDefinition Width="*"/>
                                   <ColumnDefinition Width="20"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Width="38" Height="38" CornerRadius="4" ClipToBounds="True"
-                                        Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" HorizontalAlignment="Left">
+                                <Border Grid.Column="0" Width="38" Height="38" CornerRadius="8" ClipToBounds="True"
+                                        Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" HorizontalAlignment="Left">
                                   <Grid>
                                     <TextBlock Text="{Binding Initial}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrandBlue}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
@@ -1295,7 +1239,7 @@
           <ColumnDefinition Width="388"/>
         </Grid.ColumnDefinitions>
         <Border Grid.Column="0" Background="#5A060912" MouseLeftButtonDown="DrawerBackdropClick"/>
-        <Border Grid.Column="1" Background="{DynamicResource DrawerBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2,0,0,0" Padding="24,22">
+        <Border Grid.Column="1" Background="{DynamicResource DrawerBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1,0,0,0" Padding="24,22">
           <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
               <Button x:Name="DrawerCloseBtn" DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierDrawerClose" AutomationProperties.Name="关闭收藏空间" Style="{StaticResource GhostIconButton}" Click="CloseDrawerClick"/>
@@ -1305,7 +1249,7 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel>
                 <TextBlock Text="当前画集图源" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,8"/>
-                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="4" Padding="14,12" Margin="0,0,0,12">
+                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,12">
                   <StackPanel>
                     <TextBlock x:Name="DrawerSourceName" Text="尚未选择目录" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,4"/>
                     <TextBlock x:Name="DrawerSourcePath" Text="请选择本地图片文件夹" FontSize="12" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap"/>
@@ -1336,7 +1280,7 @@
                 <Border Height="2" Background="{DynamicResource Hairline}" Margin="0,0,0,20"/>
                 <TextBlock Text="其余馆藏（规划中）" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,10"/>
                 <StackPanel>
-                  <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="4" Padding="14,12" Margin="0,0,0,8">
+                  <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,8">
                     <StackPanel>
                       <DockPanel>
                         <Button DockPanel.Dock="Right" Content="进入放映馆" Style="{StaticResource SegmentChipButton}" Padding="9,3" FontSize="11" Click="DrawerAnimeOpenClick"/>
@@ -1346,7 +1290,7 @@
                       <Button Content="管理开源规则源" Padding="10,5" FontSize="11.5" HorizontalAlignment="Left" Click="DrawerAnimeSourcesClick"/>
                     </StackPanel>
                   </Border>
-                  <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" CornerRadius="4" Padding="14,12">
+                  <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="14,12">
                     <StackPanel>
                       <DockPanel>
                         <Button DockPanel.Dock="Right" Content="进入唱片馆" Style="{StaticResource SegmentChipButton}" Padding="9,3" FontSize="11" Click="DrawerAudioOpenClick"/>

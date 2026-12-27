@@ -65,19 +65,17 @@ public sealed class AtelierThemeCard : Border
         titleText.VerticalAlignment = VerticalAlignment.Bottom;
         titleText.Margin = new Thickness(10, 0, 10, 8);
 
-        cardFrame.CornerRadius = new CornerRadius(4);
-        cardFrame.BorderThickness = new Thickness(2);
+        cardFrame.CornerRadius = new CornerRadius(10);
+        cardFrame.BorderThickness = new Thickness(1.5);
         cardFrame.Background = Frozen(Color.FromRgb(0x16, 0x20, 0x35));
         cardFrame.ClipToBounds = true;
         cardFrame.RenderTransform = lift;
-        cardFrame.Margin = new Thickness(0, 0, 3, 3);
+        cardFrame.Margin = new Thickness(0);
         cardFrame.Child = new Grid { Children = { cover, scrim, countPill, titleText } };
-        cardFrame.SizeChanged += (_, e) => cardFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 4, 4);
-        cardFrame.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
+        cardFrame.SizeChanged += (_, e) => cardFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 10, 10);
+        cardFrame.SetResourceReference(Border.BorderBrushProperty, "Hairline");
 
-        shadow.Margin = new Thickness(3, 3, 0, 0);
-        shadow.SetResourceReference(Border.BackgroundProperty, "CelShadowBrush");
-        Child = new Grid { Children = { shadow, cardFrame } };
+        Child = cardFrame;
 
         Loaded += (_, _) => Reload();
         Unloaded += (_, _) => Cancel();
@@ -133,18 +131,15 @@ public sealed class AtelierThemeCard : Border
     {
         if (IsSelected)
         {
-            cardFrame.SetResourceReference(Border.BorderBrushProperty, "SakuraPink");
-            shadow.SetResourceReference(Border.BackgroundProperty, "SakuraPink");
+            cardFrame.SetResourceReference(Border.BorderBrushProperty, "BrandBlue");
         }
         else if (hovered)
         {
-            cardFrame.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
-            shadow.SetResourceReference(Border.BackgroundProperty, "BrandBlue");
+            cardFrame.SetResourceReference(Border.BorderBrushProperty, "InkMuted");
         }
         else
         {
-            cardFrame.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
-            shadow.SetResourceReference(Border.BackgroundProperty, "CelShadowBrush");
+            cardFrame.SetResourceReference(Border.BorderBrushProperty, "Hairline");
         }
     }
 
@@ -290,19 +285,17 @@ public sealed class AtelierCollectionCard : Border
         };
 
         var stack = new StackPanel { Children = { collage, footer } };
-        frame.CornerRadius = new CornerRadius(5);
-        frame.BorderThickness = new Thickness(2);
+        frame.CornerRadius = new CornerRadius(14);
+        frame.BorderThickness = new Thickness(1);
         frame.ClipToBounds = true;
-        frame.Margin = new Thickness(0, 0, 4, 4);
+        frame.Margin = new Thickness(0);
         frame.RenderTransform = cardLift;
         frame.Child = stack;
         frame.SetResourceReference(Border.BackgroundProperty, "CardBg");
-        frame.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
-        frame.SizeChanged += (_, e) => frame.Clip = new RectangleGeometry(new Rect(e.NewSize), 5, 5);
+        frame.SetResourceReference(Border.BorderBrushProperty, "Hairline");
+        frame.SizeChanged += (_, e) => frame.Clip = new RectangleGeometry(new Rect(e.NewSize), 14, 14);
 
-        shadow.Margin = new Thickness(4, 4, 0, 0);
-        shadow.SetResourceReference(Border.BackgroundProperty, "CelShadowBrush");
-        Child = new Grid { Children = { shadow, frame } };
+        Child = frame;
 
         Loaded += (_, _) => Reload();
         Unloaded += (_, _) => Cancel();
@@ -368,9 +361,8 @@ public sealed class AtelierCollectionCard : Border
         var time = TimeSpan.FromMilliseconds(160);
         leadZoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(on ? 1.04 : 1, time) { EasingFunction = ease });
         leadZoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(on ? 1.04 : 1, time) { EasingFunction = ease });
-        cardLift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(on ? -2 : 0, time) { EasingFunction = ease });
-        cardLift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(on ? -2 : 0, time) { EasingFunction = ease });
-        shadow.SetResourceReference(Border.BackgroundProperty, on ? "BrandBlue" : "CelShadowBrush");
+        cardLift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(on ? -3 : 0, time) { EasingFunction = ease });
+        frame.SetResourceReference(Border.BorderBrushProperty, on ? "BrandBlue" : "Hairline");
     }
 
     private void Cancel()

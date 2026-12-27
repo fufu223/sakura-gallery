@@ -155,6 +155,11 @@ public partial class AtelierWindow
     private void BgmCompPrevClick(object sender, RoutedEventArgs e) => BgmView.PlayPrevious();
     private void BgmCompPlayClick(object sender, RoutedEventArgs e) => BgmView.TogglePlay();
     private void BgmCompNextClick(object sender, RoutedEventArgs e) => BgmView.PlayNext();
+    private void BgmCompLyricsClick(object sender, RoutedEventArgs e)
+    {
+        SwitchRoute(GalleryRoute.Audio);
+        BgmView.OpenLyricsSheet();
+    }
     private void BgmCompExpandClick(object sender, RoutedEventArgs e) => SwitchRoute(GalleryRoute.Audio);
     private void BgmCompCloseClick(object sender, RoutedEventArgs e)
     {

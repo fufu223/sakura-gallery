@@ -5,6 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 
 namespace PrismShelf.Atelier;
@@ -75,7 +76,12 @@ public partial class AtelierLightbox : UserControl
         CounterBadge.Visibility = navigation;
         Filmstrip.Visibility = navigation;
         Filmstrip.SetSequence(list);
+        Opacity = 0;
         Visibility = Visibility.Visible;
+        BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        });
         ShowCurrent();
         Focus();
     }

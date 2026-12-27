@@ -5,23 +5,27 @@
   x:Name="ReaderRoot"
   AutomationProperties.AutomationId="AtelierNovelReader" AutomationProperties.Name="轻小说阅读器"
   Loaded="ReaderLoaded" Unloaded="ReaderUnloaded" PreviewKeyDown="ReaderKeyDown">
-  <!-- 阅读器外框（页眉、目录、设置、底栏）100% 跟随艺术室全局晴空/星夜双外观；中央纸页独立由 NovelReaderSettings.NightMode 持久化。 -->
+  <!-- V009：彻底去除「白套黑」，外框、顶栏、目录、正文纸页与底栏 100% 统一为三套护眼纸感色系（素笺 / 松烟 / 星夜）。 -->
   <UserControl.Resources>
-    <SolidColorBrush x:Key="PaperBg" Color="#F9F4E8"/>
-    <SolidColorBrush x:Key="PaperInk" Color="#2A241E"/>
-    <SolidColorBrush x:Key="PaperMuted" Color="#857966"/>
-    <SolidColorBrush x:Key="PaperRule" Color="#DDD2BE"/>
-    <SolidColorBrush x:Key="PaperBorder" Color="#141926"/>
-    <SolidColorBrush x:Key="PaperShadow" Color="#141926"/>
-    <SolidColorBrush x:Key="PaperSoftBg" Color="#EFE9DC"/>
+    <SolidColorBrush x:Key="RdOuterBg" Color="#EFECE4"/>
+    <SolidColorBrush x:Key="RdChromeBg" Color="#F5F2EA"/>
+    <SolidColorBrush x:Key="RdAccent" Color="#2F5CE0"/>
+    <SolidColorBrush x:Key="RdAccentSoft" Color="#E7EDFB"/>
+    <SolidColorBrush x:Key="PaperBg" Color="#FAF7F0"/>
+    <SolidColorBrush x:Key="PaperInk" Color="#26211C"/>
+    <SolidColorBrush x:Key="PaperMuted" Color="#857A6D"/>
+    <SolidColorBrush x:Key="PaperRule" Color="#E2DBD0"/>
+    <SolidColorBrush x:Key="PaperBorder" Color="#E2DBD0"/>
+    <SolidColorBrush x:Key="PaperShadow" Color="#00000000"/>
+    <SolidColorBrush x:Key="PaperSoftBg" Color="#EFECE4"/>
     <SolidColorBrush x:Key="PaperScrollThumb" Color="#2E6B5E42"/>
 
     <Style x:Key="NovelReaderButton" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-      <Setter Property="BorderThickness" Value="2"/>
-      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource PaperInk}"/>
+      <Setter Property="Background" Value="{DynamicResource PaperBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PaperRule}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="FontSize" Value="11.5"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Padding" Value="12,5"/>
       <Setter Property="Cursor" Value="Hand"/>
@@ -29,25 +33,47 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Grid Background="Transparent">
-              <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
-              <Border x:Name="Plate" CornerRadius="4" Margin="0,0,2,2" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
-                      BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
-              </Border>
-            </Grid>
+            <Border x:Name="Plate" CornerRadius="15" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Plate" Property="Background" Value="{DynamicResource CardSoftBg}"/>
-                <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
+                <Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource RdAccent}"/>
+                <Setter Property="Foreground" Value="{DynamicResource RdAccent}"/>
               </Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Plate" Property="Background" Value="{DynamicResource BrandTint}"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.42"/></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/></Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Plate" Property="Background" Value="{DynamicResource RdAccentSoft}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.38"/>
+              </Trigger>
               <Trigger Property="Tag" Value="active">
-                <Setter TargetName="Plate" Property="Background" Value="{DynamicResource BrandBlue}"/>
-                <Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-                <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
+                <Setter TargetName="Plate" Property="Background" Value="{DynamicResource RdAccentSoft}"/>
+                <Setter TargetName="Plate" Property="BorderBrush" Value="Transparent"/>
+                <Setter Property="Foreground" Value="{DynamicResource RdAccent}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="SwatchDotButton" TargetType="Button">
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border x:Name="Ring" CornerRadius="10" BorderBrush="Transparent" BorderThickness="1.5" Margin="-2"/>
+              <Border CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="#4480786E" BorderThickness="1"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="Tag" Value="active">
+                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource RdAccent}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -56,27 +82,29 @@
     </Style>
 
     <Style x:Key="ReaderThemeButton" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-      <Setter Property="Background" Value="{DynamicResource CardSoftBg}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-      <Setter Property="BorderThickness" Value="2"/>
-      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource PaperInk}"/>
+      <Setter Property="Background" Value="{DynamicResource PaperSoftBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PaperRule}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="FontSize" Value="11.5"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Height" Value="34"/>
+      <Setter Property="Height" Value="32"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Plate" CornerRadius="4" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+            <Border x:Name="Plate" CornerRadius="10" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Plate" Property="Background" Value="{DynamicResource BrandTint}"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource RdAccent}"/>
+              </Trigger>
               <Trigger Property="Tag" Value="active">
-                <Setter TargetName="Plate" Property="Background" Value="{DynamicResource BrandBlue}"/>
-                <Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource CelBorderBrush}"/>
-                <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
+                <Setter TargetName="Plate" Property="Background" Value="{DynamicResource RdAccentSoft}"/>
+                <Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource RdAccent}"/>
+                <Setter Property="Foreground" Value="{DynamicResource RdAccent}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -84,54 +112,9 @@
       </Setter>
     </Style>
 
-    <Style x:Key="PaperChip" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource PaperInk}"/>
-      <Setter Property="Background" Value="{DynamicResource PaperBg}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource PaperBorder}"/>
-      <Setter Property="BorderThickness" Value="2"/>
+    <Style x:Key="PaperChip" TargetType="Button" BasedOn="{StaticResource NovelReaderButton}">
       <Setter Property="FontSize" Value="11"/>
-      <Setter Property="Padding" Value="8,3"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Grid Background="Transparent">
-              <Border x:Name="Shadow" Background="{DynamicResource PaperShadow}" CornerRadius="4" Margin="2,2,0,0"/>
-              <Border x:Name="Plate" CornerRadius="4" Margin="0,0,2,2" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
-                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-              </Border>
-            </Grid>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shadow" Property="Background" Value="#1C6BFF"/></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-
-    <Style x:Key="NovelChapterScroll" TargetType="ScrollBar">
-      <Setter Property="Width" Value="6"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="ScrollBar">
-            <Grid Width="6" Background="Transparent">
-              <Track x:Name="PART_Track" IsDirectionReversed="True">
-                <Track.Thumb>
-                  <Thumb>
-                    <Thumb.Template>
-                      <ControlTemplate TargetType="Thumb">
-                        <Border CornerRadius="2" Background="{DynamicResource InkMuted}" Opacity="0.32" Margin="1,0"/>
-                      </ControlTemplate>
-                    </Thumb.Template>
-                  </Thumb>
-                </Track.Thumb>
-              </Track>
-            </Grid>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
+      <Setter Property="Padding" Value="10,3"/>
     </Style>
 
     <Style x:Key="PaperScroll" TargetType="ScrollBar">
@@ -146,7 +129,7 @@
                   <Thumb>
                     <Thumb.Template>
                       <ControlTemplate TargetType="Thumb">
-                        <Border CornerRadius="2" Background="{DynamicResource PaperScrollThumb}" Margin="1,0"/>
+                        <Border CornerRadius="3" Background="{DynamicResource PaperScrollThumb}" Margin="1,0"/>
                       </ControlTemplate>
                     </Thumb.Template>
                   </Thumb>
@@ -159,14 +142,14 @@
     </Style>
 
     <Style x:Key="NovelThinProgress" TargetType="ProgressBar">
-      <Setter Property="Height" Value="6"/>
-      <Setter Property="Foreground" Value="{DynamicResource BrandBlue}"/>
+      <Setter Property="Height" Value="3"/>
+      <Setter Property="Foreground" Value="{DynamicResource RdAccent}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ProgressBar">
             <Grid>
-              <Border x:Name="PART_Track" CornerRadius="2" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1.5"/>
-              <Border x:Name="PART_Indicator" CornerRadius="1" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" Margin="1.5"/>
+              <Border x:Name="PART_Track" CornerRadius="2" Background="{DynamicResource PaperRule}"/>
+              <Border x:Name="PART_Indicator" CornerRadius="2" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" Opacity="0.78"/>
             </Grid>
           </ControlTemplate>
         </Setter.Value>
@@ -179,7 +162,7 @@
         <Setter.Value>
           <ControlTemplate TargetType="Slider">
             <Grid Height="22" VerticalAlignment="Center">
-              <Border Height="4" CornerRadius="2" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="1" VerticalAlignment="Center"/>
+              <Border Height="3" CornerRadius="2" Background="{DynamicResource PaperRule}" VerticalAlignment="Center"/>
               <Track x:Name="PART_Track">
                 <Track.DecreaseRepeatButton>
                   <RepeatButton Command="Slider.DecreaseLarge">
@@ -199,7 +182,7 @@
                   <Thumb Width="14" Height="14">
                     <Thumb.Template>
                       <ControlTemplate TargetType="Thumb">
-                        <Border CornerRadius="3" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BrandBlue}" BorderThickness="2"/>
+                        <Border CornerRadius="7" Background="{DynamicResource PaperBg}" BorderBrush="{DynamicResource RdAccent}" BorderThickness="2"/>
                       </ControlTemplate>
                     </Thumb.Template>
                   </Thumb>
@@ -212,254 +195,283 @@
     </Style>
   </UserControl.Resources>
 
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="*"/>
-      <RowDefinition Height="Auto"/>
-    </Grid.RowDefinitions>
+  <Border Background="{DynamicResource RdOuterBg}" CornerRadius="14" BorderBrush="{DynamicResource PaperRule}" BorderThickness="1" Margin="8,2,10,10" ClipToBounds="True">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="48"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="46"/>
+      </Grid.RowDefinitions>
 
-    <DockPanel x:Name="ReaderHeader" Margin="22,12,20,10">
-      <Button Content="‹ 返回书架" Click="BackClick" DockPanel.Dock="Left" Margin="0,0,16,0"
-              AutomationProperties.AutomationId="AtelierNovelBack" Style="{StaticResource NovelReaderButton}"/>
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-        <Button x:Name="FocusButton" Content="专注模式" Click="FocusModeClick"
-                AutomationProperties.AutomationId="AtelierNovelFocusMode" Style="{StaticResource NovelReaderButton}" Margin="0,0,8,0"/>
-        <Button x:Name="IndexButton" Content="目录" Click="IndexClick"
-                AutomationProperties.AutomationId="AtelierNovelIndex" Style="{StaticResource NovelReaderButton}" Margin="0,0,8,0"/>
-        <Button x:Name="SettingsButton" Content="阅读设置" Click="SettingsClick"
-                AutomationProperties.AutomationId="AtelierNovelSettings" Style="{StaticResource NovelReaderButton}"/>
-      </StackPanel>
-      <StackPanel VerticalAlignment="Center" Margin="2,0,0,0">
-        <TextBlock x:Name="BookTitle" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="17" FontWeight="Bold" TextTrimming="CharacterEllipsis"
-                   Foreground="{DynamicResource InkPrimary}" AutomationProperties.AutomationId="AtelierNovelBookTitle"/>
-        <TextBlock x:Name="BookMeta" FontSize="11.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
-      </StackPanel>
-    </DockPanel>
+      <!-- 统一纸色极简工具条 -->
+      <Border x:Name="ReaderHeader" Grid.Row="0" Background="{DynamicResource RdChromeBg}" BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,0,0,1" Padding="18,0">
+        <DockPanel VerticalAlignment="Center">
+          <Button Content="← 返回书海" Click="BackClick" DockPanel.Dock="Left" Margin="0,0,8,0"
+                  AutomationProperties.AutomationId="AtelierNovelBack" Style="{StaticResource NovelReaderButton}"/>
+          <Button x:Name="IndexButton" Content="目录" Click="IndexClick" DockPanel.Dock="Left" Margin="0,0,12,0"
+                  AutomationProperties.AutomationId="AtelierNovelIndex" Style="{StaticResource NovelReaderButton}"/>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Border Background="{DynamicResource PaperBg}" BorderBrush="{DynamicResource PaperRule}" BorderThickness="1" CornerRadius="15" Padding="9,4" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="切换纸色（素笺 / 松烟 / 星夜）">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="QuickPaperDot" Style="{StaticResource SwatchDotButton}" Background="#FAF7F0" ToolTip="素笺" Click="ReaderThemeClick" Margin="0,0,8,0"/>
+                <Button x:Name="QuickSageDot" Style="{StaticResource SwatchDotButton}" Background="#E2ECE3" ToolTip="松烟" Click="ReaderThemeClick" Margin="0,0,8,0"/>
+                <Button x:Name="QuickNightDot" Style="{StaticResource SwatchDotButton}" Background="#1A2130" ToolTip="星夜" Click="ReaderThemeClick"/>
+              </StackPanel>
+            </Border>
+            <Button x:Name="FocusButton" Content="专注" Click="FocusModeClick"
+                    AutomationProperties.AutomationId="AtelierNovelFocusMode" Style="{StaticResource NovelReaderButton}" Margin="0,0,8,0"/>
+            <Button x:Name="SettingsButton" Content="排版" Click="SettingsClick"
+                    AutomationProperties.AutomationId="AtelierNovelSettings" Style="{StaticResource NovelReaderButton}"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock x:Name="BookTitle" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="14.5" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource PaperInk}" AutomationProperties.AutomationId="AtelierNovelBookTitle" VerticalAlignment="Center"/>
+            <TextBlock x:Name="BookMeta" FontSize="11" Foreground="{DynamicResource PaperMuted}" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" VerticalAlignment="Center"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
 
-    <Grid Grid.Row="1" Margin="22,0,20,10">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition x:Name="ChapterColumn" Width="256"/>
-        <ColumnDefinition Width="*"/>
-      </Grid.ColumnDefinitions>
+      <Grid Grid.Row="1" Margin="20,16,20,14">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition x:Name="ChapterColumn" Width="236"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
-      <Grid x:Name="ChapterPaneHost" Grid.Column="0" Margin="0,0,14,0">
-        <Border x:Name="ChapterPaneShadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="4,4,0,0"/>
-        <Border x:Name="ChapterPane" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2"
-                CornerRadius="6" Padding="10,12,8,12" Margin="0,0,4,4">
-          <DockPanel>
-            <DockPanel DockPanel.Dock="Top" Margin="8,2,8,10">
-              <TextBlock x:Name="ChapterTotal" DockPanel.Dock="Right" VerticalAlignment="Center"
-                         FontFamily="Consolas" Foreground="{DynamicResource InkMuted}" FontSize="11"/>
-              <TextBlock Text="章节目录" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+        <!-- 同色系柔和章节目录 -->
+        <Grid x:Name="ChapterPaneHost" Grid.Column="0" Margin="0,0,18,0">
+          <Border x:Name="ChapterPane" Background="{DynamicResource RdChromeBg}" BorderBrush="{DynamicResource PaperRule}" BorderThickness="1"
+                  CornerRadius="12" Padding="10,12,8,10">
+            <DockPanel>
+              <DockPanel DockPanel.Dock="Top" Margin="8,0,8,8">
+                <TextBlock x:Name="ChapterTotal" DockPanel.Dock="Right" VerticalAlignment="Center"
+                           FontFamily="Consolas" Foreground="{DynamicResource PaperMuted}" FontSize="10.5"/>
+                <TextBlock Text="章节目录" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource PaperMuted}"/>
+              </DockPanel>
+              <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource PaperRule}" Margin="4,0,4,6"/>
+              <ListBox x:Name="Chapters" Background="Transparent" BorderThickness="0" SelectionChanged="ChapterChanged"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+                       AutomationProperties.AutomationId="AtelierNovelChapters" AutomationProperties.Name="本书目录">
+                <ListBox.Resources>
+                  <Style TargetType="ScrollBar" BasedOn="{StaticResource PaperScroll}"/>
+                </ListBox.Resources>
+                <ListBox.ItemContainerStyle>
+                  <Style TargetType="ListBoxItem">
+                    <Setter Property="Padding" Value="10,8,8,8"/>
+                    <Setter Property="Margin" Value="0,1"/>
+                    <Setter Property="Foreground" Value="{DynamicResource PaperMuted}"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="Template">
+                      <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                          <Border x:Name="Row" CornerRadius="8" Padding="{TemplateBinding Padding}" Background="Transparent">
+                            <Grid>
+                              <Border x:Name="Bar" Width="2.5" Height="14" CornerRadius="2" Background="{DynamicResource RdAccent}" HorizontalAlignment="Left" Margin="-8,0,0,0" Visibility="Collapsed"/>
+                              <TextBlock Text="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40"
+                                         FontSize="12.5" LineHeight="17" LineStackingStrategy="BlockLineHeight"
+                                         Foreground="{TemplateBinding Foreground}"/>
+                            </Grid>
+                          </Border>
+                          <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                              <Setter TargetName="Row" Property="Background" Value="{DynamicResource PaperSoftBg}"/>
+                              <Setter Property="Foreground" Value="{DynamicResource PaperInk}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                              <Setter TargetName="Row" Property="Background" Value="{DynamicResource RdAccentSoft}"/>
+                              <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
+                              <Setter Property="Foreground" Value="{DynamicResource RdAccent}"/>
+                              <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                          </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                      </Setter.Value>
+                    </Setter>
+                  </Style>
+                </ListBox.ItemContainerStyle>
+              </ListBox>
             </DockPanel>
-            <ListBox x:Name="Chapters" Background="Transparent" BorderThickness="0" SelectionChanged="ChapterChanged"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
-                     AutomationProperties.AutomationId="AtelierNovelChapters" AutomationProperties.Name="本书目录">
-              <ListBox.Resources>
-                <Style TargetType="ScrollBar" BasedOn="{StaticResource NovelChapterScroll}"/>
-              </ListBox.Resources>
-              <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                  <Setter Property="Padding" Value="10,8,8,8"/>
-                  <Setter Property="Margin" Value="0,0,0,2"/>
-                  <Setter Property="Foreground" Value="{DynamicResource InkSecondary}"/>
-                  <Setter Property="Cursor" Value="Hand"/>
-                  <Setter Property="Template">
-                    <Setter.Value>
-                      <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Row" CornerRadius="4" Padding="{TemplateBinding Padding}" Background="Transparent"
-                                BorderThickness="3,0,0,0" BorderBrush="Transparent">
-                          <TextBlock Text="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44"
-                                     FontSize="13" LineHeight="18" LineStackingStrategy="BlockLineHeight"
-                                     Foreground="{TemplateBinding Foreground}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                          <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource CardSoftBg}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-                          </Trigger>
-                          <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource BrandTint}"/>
-                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource BrandBlue}"/>
-                            <Setter Property="FontWeight" Value="Bold"/>
-                          </Trigger>
-                        </ControlTemplate.Triggers>
-                      </ControlTemplate>
-                    </Setter.Value>
-                  </Setter>
-                </Style>
-              </ListBox.ItemContainerStyle>
-            </ListBox>
+          </Border>
+        </Grid>
+
+        <!-- 中央书卷级正文纸页 -->
+        <Border x:Name="PaperPage" Grid.Column="1" CornerRadius="10" Background="{DynamicResource PaperBg}"
+                BorderBrush="{DynamicResource PaperRule}" BorderThickness="1" MaxWidth="820" HorizontalAlignment="Stretch" ClipToBounds="True">
+          <DockPanel Margin="56,22,56,14">
+            <StackPanel DockPanel.Dock="Top">
+              <!-- 天头眉批 -->
+              <DockPanel Margin="0,0,0,18">
+                <TextBlock x:Name="RunningChapter" DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource PaperMuted}" TextTrimming="CharacterEllipsis" MaxWidth="300"/>
+                <TextBlock x:Name="RunningBook" FontSize="11" Foreground="{DynamicResource PaperMuted}" TextTrimming="CharacterEllipsis"/>
+              </DockPanel>
+              <Border Height="1" Background="{DynamicResource PaperRule}" Margin="0,-10,0,22"/>
+              <TextBlock x:Name="ChapterCount" AutomationProperties.AutomationId="AtelierNovelChapterCount"
+                         Foreground="{DynamicResource PaperMuted}" FontFamily="Consolas" FontSize="10.5" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+              <TextBlock x:Name="ChapterTitle" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="26" FontWeight="Bold"
+                         Foreground="{DynamicResource PaperInk}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
+                         AutomationProperties.AutomationId="AtelierNovelChapterTitle"/>
+              <!-- 居中小饰线 -->
+              <Grid Width="64" HorizontalAlignment="Center" Margin="0,14,0,18">
+                <Border Height="1" Background="{DynamicResource PaperRule}" VerticalAlignment="Center"/>
+                <Rectangle Width="6" Height="6" Fill="{DynamicResource PaperBg}" Stroke="{DynamicResource PaperMuted}" StrokeThickness="1" HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                  <Rectangle.RenderTransform><RotateTransform Angle="45"/></Rectangle.RenderTransform>
+                </Rectangle>
+              </Grid>
+              <TextBlock x:Name="ReadingStatus" TextWrapping="Wrap" Foreground="{DynamicResource PaperMuted}" FontSize="12"
+                         HorizontalAlignment="Center" Margin="0,0,0,8" AutomationProperties.AutomationId="AtelierNovelReadingStatus"/>
+            </StackPanel>
+            <novels:NovelReaderItems x:Name="ReadingBody" AutomationProperties.AutomationId="AtelierNovelReadingBody"
+                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                          VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="0.4" VirtualizingPanel.CacheLengthUnit="Page">
+              <ItemsControl.Template>
+                <ControlTemplate TargetType="ItemsControl">
+                  <ScrollViewer x:Name="ReadingScroll" CanContentScroll="True" VerticalScrollBarVisibility="Auto"
+                                HorizontalScrollBarVisibility="Disabled" ScrollChanged="ReadingScrollChanged" Padding="0,0,10,0"
+                                AutomationProperties.AutomationId="AtelierNovelReadingScroll">
+                    <ScrollViewer.Resources>
+                      <Style TargetType="ScrollBar" BasedOn="{StaticResource PaperScroll}"/>
+                    </ScrollViewer.Resources>
+                    <ItemsPresenter/>
+                  </ScrollViewer>
+                </ControlTemplate>
+              </ItemsControl.Template>
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.Resources>
+                <DataTemplate x:Key="IllustrationTemplate">
+                  <Grid Margin="0,6,0,18">
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Border MinHeight="120" CornerRadius="8" Background="{DynamicResource PaperSoftBg}" BorderBrush="{DynamicResource PaperRule}" BorderThickness="1"
+                            HorizontalAlignment="Center" ClipToBounds="True">
+                      <Grid>
+                        <Image x:Name="Illustration" Stretch="Uniform" MaxWidth="440" MaxHeight="520"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               Loaded="IllustrationLoaded" Unloaded="IllustrationUnloaded" DataContextChanged="IllustrationChanged"/>
+                        <TextBlock Text="{Binding ElementName=Illustration, Path=Tag}" Foreground="{DynamicResource PaperMuted}"
+                                   FontSize="11.5" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,10"/>
+                      </Grid>
+                    </Border>
+                    <DockPanel Grid.Row="1" Margin="0,8,0,0" HorizontalAlignment="Center">
+                      <Button x:Name="Zoom" Content="放大" Tag="{Binding ElementName=Illustration, Path=Source}" Click="ZoomImageClick"
+                              Style="{StaticResource PaperChip}" Margin="0,0,10,0"
+                              AutomationProperties.AutomationId="AtelierNovelZoom"/>
+                      <TextBlock x:Name="Caption" Text="插画" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource PaperMuted}"/>
+                    </DockPanel>
+                  </Grid>
+                  <DataTemplate.Triggers>
+                    <Trigger SourceName="Illustration" Property="Source" Value="{x:Null}">
+                      <Setter TargetName="Zoom" Property="Visibility" Value="Collapsed"/>
+                    </Trigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ItemsControl.Resources>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel x:Name="Row" Margin="0,0,2,14">
+                    <ContentPresenter x:Name="Picture" Visibility="Collapsed"/>
+                    <TextBlock Text="{Binding Text}" Foreground="{DynamicResource PaperInk}" TextWrapping="Wrap"
+                               TextAlignment="Justify" AutomationProperties.AutomationId="AtelierNovelReaderText"
+                               FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"
+                               FontSize="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=ReaderFontSize}"
+                               LineHeight="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=ReaderLineHeight}"
+                               LineStackingStrategy="BlockLineHeight"/>
+                  </StackPanel>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding HasImage}" Value="True">
+                      <Setter TargetName="Picture" Property="Visibility" Value="Visible"/>
+                      <Setter TargetName="Picture" Property="ContentTemplate" Value="{StaticResource IllustrationTemplate}"/>
+                      <Setter TargetName="Picture" Property="Content" Value="{Binding}"/>
+                      <Setter TargetName="Row" Property="Margin" Value="0,2,2,6"/>
+                    </DataTrigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </novels:NovelReaderItems>
           </DockPanel>
         </Border>
+
+        <!-- 排版设置浮层（与当前纸色 100% 融合） -->
+        <Grid x:Name="SettingsPanel" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="30"
+              Width="310" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,0,0">
+          <Border Background="{DynamicResource RdChromeBg}" BorderBrush="{DynamicResource PaperRule}" BorderThickness="1"
+                  CornerRadius="14" Padding="18,16">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,12">
+                <TextBlock Text="排版与纸色" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource PaperInk}"/>
+                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="关闭" Click="SettingsClick" Padding="9,2" FontSize="11"
+                        Style="{StaticResource NovelReaderButton}"/>
+              </DockPanel>
+              <DockPanel Margin="0,0,0,4">
+                <TextBlock x:Name="FontSizeLabel" DockPanel.Dock="Right" FontFamily="Consolas" Foreground="{DynamicResource PaperMuted}" FontSize="11"/>
+                <TextBlock Text="字号" Foreground="{DynamicResource PaperInk}" FontSize="12"/>
+              </DockPanel>
+              <Slider x:Name="FontSizeSlider" Minimum="15" Maximum="24" Value="18" TickFrequency="1" IsSnapToTickEnabled="True"
+                      ValueChanged="TypographyChanged" Style="{StaticResource NovelSlider}"
+                      AutomationProperties.AutomationId="AtelierNovelFontSize"/>
+              <DockPanel Margin="0,12,0,4">
+                <TextBlock x:Name="LineSpacingLabel" DockPanel.Dock="Right" FontFamily="Consolas" Foreground="{DynamicResource PaperMuted}" FontSize="11"/>
+                <TextBlock Text="行距" Foreground="{DynamicResource PaperInk}" FontSize="12"/>
+              </DockPanel>
+              <Slider x:Name="LineSpacingSlider" Minimum="28" Maximum="46" Value="34" TickFrequency="1" IsSnapToTickEnabled="True"
+                      ValueChanged="TypographyChanged" Style="{StaticResource NovelSlider}"
+                      AutomationProperties.AutomationId="AtelierNovelLineSpacing"/>
+              <TextBlock Text="阅读纸色（独立保存）" Foreground="{DynamicResource PaperInk}" FontSize="12" Margin="0,14,0,7"/>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="7"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="7"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="PaperThemeBtn" Content="素笺" Tag="active" Style="{StaticResource ReaderThemeButton}" Click="ReaderThemeClick"
+                        AutomationProperties.AutomationId="AtelierNovelThemePaper"/>
+                <Button x:Name="SageThemeBtn" Grid.Column="2" Content="松烟" Style="{StaticResource ReaderThemeButton}" Click="ReaderThemeClick"
+                        AutomationProperties.AutomationId="AtelierNovelThemeSage"/>
+                <Button x:Name="NightThemeBtn" Grid.Column="4" Content="星夜" Style="{StaticResource ReaderThemeButton}" Click="ReaderThemeClick"
+                        AutomationProperties.AutomationId="AtelierNovelThemeNight"/>
+              </Grid>
+              <TextBlock x:Name="SettingsStatus" TextWrapping="Wrap" Foreground="{DynamicResource PaperMuted}" FontSize="11" Margin="0,8,0,0"/>
+            </StackPanel>
+          </Border>
+        </Grid>
       </Grid>
 
-      <Grid Grid.Column="1">
-        <Border Background="{DynamicResource PaperShadow}" CornerRadius="6" Margin="4,4,0,0"/>
-        <Border x:Name="PaperPage" CornerRadius="6" Background="{DynamicResource PaperBg}"
-                BorderBrush="{DynamicResource PaperBorder}" BorderThickness="2" ClipToBounds="True" Margin="0,0,4,4">
-          <Grid>
-            <DockPanel Margin="64,44,64,26" MaxWidth="848">
-              <StackPanel DockPanel.Dock="Top">
-                <TextBlock x:Name="ChapterCount" AutomationProperties.AutomationId="AtelierNovelChapterCount"
-                           Foreground="{DynamicResource PaperMuted}" FontSize="11.5" Margin="0,0,0,6"/>
-                <TextBlock x:Name="ChapterTitle" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="30"
-                           Foreground="{DynamicResource PaperInk}" TextTrimming="CharacterEllipsis" Margin="0,0,0,16"
-                           AutomationProperties.AutomationId="AtelierNovelChapterTitle"/>
-                <Border Height="2" Background="{DynamicResource PaperRule}" Margin="0,0,0,20"/>
-                <TextBlock x:Name="ReadingStatus" TextWrapping="Wrap" Foreground="{DynamicResource PaperMuted}" FontSize="12.5"
-                           Margin="0,0,0,10" AutomationProperties.AutomationId="AtelierNovelReadingStatus"/>
-              </StackPanel>
-              <novels:NovelReaderItems x:Name="ReadingBody" AutomationProperties.AutomationId="AtelierNovelReadingBody"
-                            VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                            VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="0.4" VirtualizingPanel.CacheLengthUnit="Page">
-                <ItemsControl.Template>
-                  <ControlTemplate TargetType="ItemsControl">
-                    <ScrollViewer x:Name="ReadingScroll" CanContentScroll="True" VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled" ScrollChanged="ReadingScrollChanged" Padding="0,0,10,0"
-                                  AutomationProperties.AutomationId="AtelierNovelReadingScroll">
-                      <ScrollViewer.Resources>
-                        <Style TargetType="ScrollBar" BasedOn="{StaticResource PaperScroll}"/>
-                      </ScrollViewer.Resources>
-                      <ItemsPresenter/>
-                    </ScrollViewer>
-                  </ControlTemplate>
-                </ItemsControl.Template>
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.Resources>
-                  <DataTemplate x:Key="IllustrationTemplate">
-                    <Grid Margin="0,6,0,18">
-                      <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                      </Grid.RowDefinitions>
-                      <Border MinHeight="120" CornerRadius="4" Background="{DynamicResource PaperSoftBg}" BorderBrush="{DynamicResource PaperRule}" BorderThickness="2"
-                              HorizontalAlignment="Center" ClipToBounds="True">
-                        <Grid>
-                          <Image x:Name="Illustration" Stretch="Uniform" MaxWidth="440" MaxHeight="520"
-                                 RenderOptions.BitmapScalingMode="HighQuality"
-                                 Loaded="IllustrationLoaded" Unloaded="IllustrationUnloaded" DataContextChanged="IllustrationChanged"/>
-                          <TextBlock Text="{Binding ElementName=Illustration, Path=Tag}" Foreground="{DynamicResource PaperMuted}"
-                                     FontSize="11.5" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,10"/>
-                        </Grid>
-                      </Border>
-                      <DockPanel Grid.Row="1" Margin="0,8,0,0" HorizontalAlignment="Center">
-                        <Button x:Name="Zoom" Content="放大" Tag="{Binding ElementName=Illustration, Path=Source}" Click="ZoomImageClick"
-                                Style="{StaticResource PaperChip}" Margin="0,0,10,0"
-                                AutomationProperties.AutomationId="AtelierNovelZoom"/>
-                        <TextBlock x:Name="Caption" Text="插画" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource PaperMuted}"/>
-                      </DockPanel>
-                    </Grid>
-                    <DataTemplate.Triggers>
-                      <Trigger SourceName="Illustration" Property="Source" Value="{x:Null}">
-                        <Setter TargetName="Zoom" Property="Visibility" Value="Collapsed"/>
-                      </Trigger>
-                    </DataTemplate.Triggers>
-                  </DataTemplate>
-                </ItemsControl.Resources>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <StackPanel x:Name="Row" Margin="0,0,2,13">
-                      <ContentPresenter x:Name="Picture" Visibility="Collapsed"/>
-                      <TextBlock Text="{Binding Text}" Foreground="{DynamicResource PaperInk}" TextWrapping="Wrap"
-                                 TextAlignment="Justify" AutomationProperties.AutomationId="AtelierNovelReaderText"
-                                 FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"
-                                 FontSize="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=ReaderFontSize}"
-                                 LineHeight="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=ReaderLineHeight}"
-                                 LineStackingStrategy="BlockLineHeight"/>
-                    </StackPanel>
-                    <DataTemplate.Triggers>
-                      <DataTrigger Binding="{Binding HasImage}" Value="True">
-                        <Setter TargetName="Picture" Property="Visibility" Value="Visible"/>
-                        <Setter TargetName="Picture" Property="ContentTemplate" Value="{StaticResource IllustrationTemplate}"/>
-                        <Setter TargetName="Picture" Property="Content" Value="{Binding}"/>
-                        <Setter TargetName="Row" Property="Margin" Value="0,2,2,6"/>
-                      </DataTrigger>
-                    </DataTemplate.Triggers>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </novels:NovelReaderItems>
-            </DockPanel>
-          </Grid>
-        </Border>
-      </Grid>
-
-      <Grid x:Name="SettingsPanel" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="30"
-            Width="306" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,8,0">
-        <Border Background="{DynamicResource CelShadowBrush}" CornerRadius="6" Margin="4,4,0,0"/>
-        <Border Background="{DynamicResource DrawerBg}" BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2"
-                CornerRadius="6" Padding="20,16" Margin="0,0,4,4">
-          <StackPanel>
-            <DockPanel Margin="0,0,0,14">
-              <TextBlock Text="阅读设置" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
-              <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="关闭" Click="SettingsClick" Padding="8,2" FontSize="11"
-                      Style="{StaticResource NovelReaderButton}"/>
-            </DockPanel>
-            <DockPanel Margin="0,0,0,4">
-              <TextBlock x:Name="FontSizeLabel" DockPanel.Dock="Right" FontFamily="Consolas" Foreground="{DynamicResource InkSecondary}" FontSize="11.5"/>
-              <TextBlock Text="字号" Foreground="{DynamicResource InkSecondary}" FontSize="12"/>
-            </DockPanel>
-            <Slider x:Name="FontSizeSlider" Minimum="15" Maximum="24" Value="18" TickFrequency="1" IsSnapToTickEnabled="True"
-                    ValueChanged="TypographyChanged" Style="{StaticResource NovelSlider}"
-                    AutomationProperties.AutomationId="AtelierNovelFontSize"/>
-            <DockPanel Margin="0,14,0,4">
-              <TextBlock x:Name="LineSpacingLabel" DockPanel.Dock="Right" FontFamily="Consolas" Foreground="{DynamicResource InkSecondary}" FontSize="11.5"/>
-              <TextBlock Text="行距" Foreground="{DynamicResource InkSecondary}" FontSize="12"/>
-            </DockPanel>
-            <Slider x:Name="LineSpacingSlider" Minimum="28" Maximum="46" Value="34" TickFrequency="1" IsSnapToTickEnabled="True"
-                    ValueChanged="TypographyChanged" Style="{StaticResource NovelSlider}"
-                    AutomationProperties.AutomationId="AtelierNovelLineSpacing"/>
-            <TextBlock Text="阅读外观（独立于艺术室）" Foreground="{DynamicResource InkSecondary}" FontSize="12" Margin="0,14,0,6"/>
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="8"/>
-                <ColumnDefinition Width="*"/>
-              </Grid.ColumnDefinitions>
-              <Button x:Name="PaperThemeBtn" Content="晴空纸页" Tag="active" Style="{StaticResource ReaderThemeButton}" Click="ReaderThemeClick"
-                      AutomationProperties.AutomationId="AtelierNovelThemePaper"/>
-              <Button x:Name="NightThemeBtn" Grid.Column="2" Content="星夜深读" Style="{StaticResource ReaderThemeButton}" Click="ReaderThemeClick"
-                      AutomationProperties.AutomationId="AtelierNovelThemeNight"/>
-            </Grid>
-            <TextBlock Text="字号、行距与阅读器晴空/星夜外观独立保存至 atelier.json，不影响画集全局主题。" Foreground="{DynamicResource InkMuted}" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0"/>
-            <TextBlock x:Name="SettingsStatus" TextWrapping="Wrap" Foreground="{DynamicResource InkMuted}" FontSize="11" Margin="0,8,0,0"/>
+      <!-- 统一纸色安静翻章页脚 -->
+      <Border x:Name="ReaderFooter" Grid.Row="2" Background="{DynamicResource RdChromeBg}" BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,1,0,0" Padding="20,0">
+        <Grid VerticalAlignment="Center">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" MinWidth="150">
+            <TextBlock x:Name="ChapterPercent" AutomationProperties.AutomationId="AtelierNovelChapterPercent" VerticalAlignment="Center"
+                       FontFamily="Consolas" FontWeight="SemiBold" Foreground="{DynamicResource PaperInk}" FontSize="11.5"/>
+            <TextBlock x:Name="ProgressHint" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource PaperMuted}" FontSize="11"
+                       Margin="10,0,0,0" AutomationProperties.AutomationId="AtelierNovelSavedProgress"/>
           </StackPanel>
-        </Border>
-      </Grid>
-    </Grid>
+          <ProgressBar x:Name="ChapterProgress" Grid.Column="1" Margin="20,0" VerticalAlignment="Center" Maximum="1" Value="0"
+                       Style="{StaticResource NovelThinProgress}" AutomationProperties.AutomationId="AtelierNovelProgress"/>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="Previous" Content="← 上一章" Click="PreviousClick" IsEnabled="False" Margin="0,0,8,0"
+                    AutomationProperties.AutomationId="AtelierNovelPrevious" Style="{StaticResource NovelReaderButton}"/>
+            <Button x:Name="Next" Content="下一章 →" Click="NextClick" IsEnabled="False"
+                    AutomationProperties.AutomationId="AtelierNovelNext" Style="{StaticResource NovelReaderButton}"/>
+          </StackPanel>
+        </Grid>
+      </Border>
 
-    <Grid x:Name="ReaderFooter" Grid.Row="2" Margin="22,2,20,12">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto"/>
-        <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="Auto"/>
-      </Grid.ColumnDefinitions>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" MinWidth="150">
-        <TextBlock x:Name="ChapterPercent" AutomationProperties.AutomationId="AtelierNovelChapterPercent" VerticalAlignment="Center"
-                   FontFamily="Consolas" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" FontSize="12"/>
-        <TextBlock x:Name="ProgressHint" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource InkMuted}" FontSize="11"
-                   Margin="10,0,0,0" AutomationProperties.AutomationId="AtelierNovelSavedProgress"/>
-      </StackPanel>
-      <ProgressBar x:Name="ChapterProgress" Grid.Column="1" Margin="16,0" VerticalAlignment="Center" Maximum="1" Value="0"
-                   Style="{StaticResource NovelThinProgress}" AutomationProperties.AutomationId="AtelierNovelProgress"/>
-      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-        <Button x:Name="Previous" Content="‹ 上一章" Click="PreviousClick" IsEnabled="False" Margin="0,0,8,0"
-                AutomationProperties.AutomationId="AtelierNovelPrevious" Style="{StaticResource NovelReaderButton}"/>
-        <Button x:Name="Next" Content="下一章 ›" Click="NextClick" IsEnabled="False"
-                AutomationProperties.AutomationId="AtelierNovelNext" Style="{StaticResource NovelReaderButton}"/>
-      </StackPanel>
+      <Border x:Name="ImageOverlay" Grid.RowSpan="3" Visibility="Collapsed" Background="#E610141E" MouseLeftButtonDown="CloseZoomClick" Panel.ZIndex="40">
+        <Grid Margin="34">
+          <Image x:Name="ZoomedImage" Stretch="Uniform" MaxWidth="1200" MaxHeight="760" MouseLeftButtonDown="ZoomedImageMouseDown"/>
+          <Button x:Name="CloseZoomButton" AutomationProperties.AutomationId="AtelierNovelCloseZoom" Content="关闭" Click="CloseZoomClick"
+                  HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource NovelReaderButton}"/>
+        </Grid>
+      </Border>
     </Grid>
-
-    <Border x:Name="ImageOverlay" Grid.RowSpan="3" Visibility="Collapsed" Background="#E60A0E18" MouseLeftButtonDown="CloseZoomClick" Panel.ZIndex="40">
-      <Grid Margin="34">
-        <Image x:Name="ZoomedImage" Stretch="Uniform" MaxWidth="1200" MaxHeight="760" MouseLeftButtonDown="ZoomedImageMouseDown"/>
-        <Button x:Name="CloseZoomButton" AutomationProperties.AutomationId="AtelierNovelCloseZoom" Content="关闭" Click="CloseZoomClick"
-                HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource NovelReaderButton}"/>
-      </Grid>
-    </Border>
-  </Grid>
+  </Border>
 </UserControl>

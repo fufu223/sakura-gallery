@@ -190,115 +190,115 @@ public partial class AtelierWindow : Window
         lightTheme = light;
         if (light)
         {
-            Resources["CanvasBg"] = Frozen(Color.FromRgb(0xF7, 0xF8, 0xFC));
-            Resources["CanvasDotBrush"] = BuildDotBrush(Color.FromArgb(0x14, 0x14, 0x19, 0x26), 18);
+            Resources["CanvasBg"] = Frozen(Color.FromRgb(0xF6, 0xF4, 0xEF));
+            Resources["CanvasDotBrush"] = Frozen(Color.FromRgb(0xF6, 0xF4, 0xEF));
             Resources["RailBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["RailBorderBrush"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
-            Resources["WindowRimBrush"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["RailBorderBrush"] = Frozen(Color.FromRgb(0xE5, 0xE0, 0xD6));
+            Resources["WindowRimBrush"] = Frozen(Color.FromRgb(0xE0, 0xDA, 0xD0));
             Resources["CardBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0xEE, 0xF2, 0xFA));
-            Resources["CardGlassBorder"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
-            Resources["Hairline"] = Frozen(Color.FromRgb(0xD9, 0xDF, 0xEC));
-            Resources["CelBorderBrush"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
-            Resources["CelShadowBrush"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
-            Resources["InkPrimary"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
-            Resources["InkSecondary"] = Frozen(Color.FromRgb(0x36, 0x41, 0x58));
-            Resources["InkMuted"] = Frozen(Color.FromRgb(0x5B, 0x67, 0x80));
-            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x0F, 0x14, 0x19, 0x26));
-            Resources["PillStripBg"] = Frozen(Color.FromRgb(0xEE, 0xF2, 0xFA));
+            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0xEF, 0xEC, 0xE4));
+            Resources["CardGlassBorder"] = Frozen(Color.FromRgb(0xE5, 0xE0, 0xD6));
+            Resources["Hairline"] = Frozen(Color.FromRgb(0xE5, 0xE0, 0xD6));
+            Resources["CelBorderBrush"] = Frozen(Color.FromRgb(0xE5, 0xE0, 0xD6));
+            Resources["CelShadowBrush"] = Frozen(Color.FromArgb(0x00, 0x00, 0x00, 0x00));
+            Resources["InkPrimary"] = Frozen(Color.FromRgb(0x1C, 0x19, 0x17));
+            Resources["InkSecondary"] = Frozen(Color.FromRgb(0x52, 0x4B, 0x43));
+            Resources["InkMuted"] = Frozen(Color.FromRgb(0x8A, 0x81, 0x77));
+            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x0D, 0x1C, 0x19, 0x17));
+            Resources["PillStripBg"] = Frozen(Color.FromRgb(0xEF, 0xEC, 0xE4));
             Resources["InputBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
             Resources["DrawerBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x1C, 0x6B, 0xFF));
-            Resources["BrandSky"] = Frozen(Color.FromRgb(0x1C, 0x6B, 0xFF));
-            Resources["BrandTint"] = Frozen(Color.FromRgb(0xE7, 0xF0, 0xFF));
+            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x2F, 0x5C, 0xE0));
+            Resources["BrandSky"] = Frozen(Color.FromRgb(0x2F, 0x5C, 0xE0));
+            Resources["BrandTint"] = Frozen(Color.FromRgb(0xEB, 0xF0, 0xFC));
             Resources["BrandInk"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["SakuraPink"] = Frozen(Color.FromRgb(0xFF, 0x3B, 0x7F));
-            Resources["SakuraSoft"] = Frozen(Color.FromRgb(0xFF, 0xE6, 0xEF));
-            Resources["CelYellow"] = Frozen(Color.FromRgb(0xFF, 0xC7, 0x2C));
-            Resources["CelYellowInk"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
-            Resources["IslandBg"] = Frozen(Color.FromArgb(0xE6, 0x0C, 0x14, 0x26));
-            Resources["IslandBorder"] = Frozen(Color.FromRgb(0x66, 0xB8, 0xFF));
+            Resources["SakuraPink"] = Frozen(Color.FromRgb(0xD1, 0x49, 0x6B));
+            Resources["SakuraSoft"] = Frozen(Color.FromRgb(0xFB, 0xEB, 0xF0));
+            Resources["CelYellow"] = Frozen(Color.FromRgb(0xEF, 0xEC, 0xE4));
+            Resources["CelYellowInk"] = Frozen(Color.FromRgb(0x52, 0x4B, 0x43));
+            Resources["IslandBg"] = Frozen(Color.FromArgb(0xE8, 0x1C, 0x19, 0x17));
+            Resources["IslandBorder"] = Frozen(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
             Resources["IslandBarBg"] = Frozen(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
-            Resources["IslandBarFill"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
-            Resources["HeaderBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["HeaderScrolledBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["HeaderBorderBrush"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
-            Resources["NavDockBg"] = Frozen(Color.FromRgb(0xEE, 0xF2, 0xFA));
-            Resources["NavActiveBg"] = Frozen(Color.FromRgb(0x1C, 0x6B, 0xFF));
-            Resources["NavActiveBorder"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+            Resources["IslandBarFill"] = Frozen(Color.FromRgb(0x6B, 0x9B, 0xFF));
+            Resources["HeaderBg"] = Frozen(Color.FromRgb(0xF6, 0xF4, 0xEF));
+            Resources["HeaderScrolledBg"] = Frozen(Color.FromRgb(0xF6, 0xF4, 0xEF));
+            Resources["HeaderBorderBrush"] = Frozen(Color.FromRgb(0xE5, 0xE0, 0xD6));
+            Resources["NavDockBg"] = Frozen(Color.FromRgb(0xEF, 0xEC, 0xE4));
+            Resources["NavActiveBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
+            Resources["NavActiveBorder"] = Frozen(Color.FromRgb(0xE5, 0xE0, 0xD6));
             Resources["SearchBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
             Resources["SearchFocusBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["KeycapBg"] = Frozen(Color.FromRgb(0xF0, 0xF3, 0xFA));
+            Resources["KeycapBg"] = Frozen(Color.FromRgb(0xEF, 0xEC, 0xE4));
             Resources["DropdownBg"] = Frozen(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            Resources["HeaderShadowStartColor"] = Color.FromArgb(0x00, 0x14, 0x19, 0x26);
-            Resources["HeaderShadowMidColor"] = Color.FromArgb(0x00, 0x14, 0x19, 0x26);
-            Resources["RailShadowStartColor"] = Color.FromArgb(0x00, 0x14, 0x19, 0x26);
-            Resources["RailShadowMidColor"] = Color.FromArgb(0x00, 0x14, 0x19, 0x26);
-            Resources["TopMistStartColor"] = Color.FromArgb(0x00, 0xF7, 0xF8, 0xFC);
-            Resources["TopMistMidColor"] = Color.FromArgb(0x00, 0xF7, 0xF8, 0xFC);
-            Resources["BottomMistStartColor"] = Color.FromArgb(0x00, 0xF7, 0xF8, 0xFC);
-            Resources["BottomMistMidColor"] = Color.FromArgb(0x00, 0xF7, 0xF8, 0xFC);
-            Resources["PrimaryGradient"] = Frozen(Color.FromRgb(0x1C, 0x6B, 0xFF));
+            Resources["HeaderShadowStartColor"] = Color.FromArgb(0x00, 0x1C, 0x19, 0x17);
+            Resources["HeaderShadowMidColor"] = Color.FromArgb(0x00, 0x1C, 0x19, 0x17);
+            Resources["RailShadowStartColor"] = Color.FromArgb(0x00, 0x1C, 0x19, 0x17);
+            Resources["RailShadowMidColor"] = Color.FromArgb(0x00, 0x1C, 0x19, 0x17);
+            Resources["TopMistStartColor"] = Color.FromArgb(0x00, 0xF6, 0xF4, 0xEF);
+            Resources["TopMistMidColor"] = Color.FromArgb(0x00, 0xF6, 0xF4, 0xEF);
+            Resources["BottomMistStartColor"] = Color.FromArgb(0x00, 0xF6, 0xF4, 0xEF);
+            Resources["BottomMistMidColor"] = Color.FromArgb(0x00, 0xF6, 0xF4, 0xEF);
+            Resources["PrimaryGradient"] = Frozen(Color.FromRgb(0x2F, 0x5C, 0xE0));
             AmbientBlurLayer.Opacity = 0;
             RailThemeIcon.Data = AtelierIcons.Moon;
             RailThemeLabel.Text = "星夜";
-            ThemeToggleBtn.ToolTip = "切换至星夜外观";
+            ThemeToggleBtn.ToolTip = "切换至星夜暗房外观";
         }
         else
         {
-            Resources["CanvasBg"] = Frozen(Color.FromRgb(0x0B, 0x0E, 0x18));
-            Resources["CanvasDotBrush"] = BuildDotBrush(Color.FromArgb(0x12, 0xD4, 0xE2, 0xFF), 18);
-            Resources["RailBg"] = Frozen(Color.FromRgb(0x11, 0x16, 0x26));
-            Resources["RailBorderBrush"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
-            Resources["WindowRimBrush"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
-            Resources["CardBg"] = Frozen(Color.FromRgb(0x14, 0x1A, 0x2E));
-            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0x1B, 0x24, 0x3D));
-            Resources["CardGlassBorder"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
-            Resources["Hairline"] = Frozen(Color.FromRgb(0x46, 0x59, 0x85));
-            Resources["CelBorderBrush"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
-            Resources["CelShadowBrush"] = Frozen(Color.FromRgb(0x25, 0x37, 0x5F));
-            Resources["InkPrimary"] = Frozen(Color.FromRgb(0xF4, 0xF7, 0xFF));
-            Resources["InkSecondary"] = Frozen(Color.FromRgb(0xC6, 0xD4, 0xF0));
-            Resources["InkMuted"] = Frozen(Color.FromRgb(0x8D, 0xA0, 0xC7));
-            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
-            Resources["PillStripBg"] = Frozen(Color.FromRgb(0x1B, 0x24, 0x3D));
-            Resources["InputBg"] = Frozen(Color.FromRgb(0x1B, 0x24, 0x3D));
-            Resources["DrawerBg"] = Frozen(Color.FromRgb(0x13, 0x19, 0x2C));
-            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
-            Resources["BrandSky"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
-            Resources["BrandTint"] = Frozen(Color.FromRgb(0x17, 0x2D, 0x4B));
-            Resources["BrandInk"] = Frozen(Color.FromRgb(0x07, 0x12, 0x22));
-            Resources["SakuraPink"] = Frozen(Color.FromRgb(0xFF, 0x5C, 0x98));
-            Resources["SakuraSoft"] = Frozen(Color.FromRgb(0x3B, 0x19, 0x2B));
-            Resources["CelYellow"] = Frozen(Color.FromRgb(0xFF, 0xC7, 0x2C));
-            Resources["CelYellowInk"] = Frozen(Color.FromRgb(0x14, 0x19, 0x26));
-            Resources["IslandBg"] = Frozen(Color.FromArgb(0xE6, 0x0C, 0x14, 0x26));
-            Resources["IslandBorder"] = Frozen(Color.FromRgb(0x66, 0xB8, 0xFF));
+            Resources["CanvasBg"] = Frozen(Color.FromRgb(0x0F, 0x12, 0x19));
+            Resources["CanvasDotBrush"] = Frozen(Color.FromRgb(0x0F, 0x12, 0x19));
+            Resources["RailBg"] = Frozen(Color.FromRgb(0x16, 0x1B, 0x26));
+            Resources["RailBorderBrush"] = Frozen(Color.FromRgb(0x28, 0x30, 0x44));
+            Resources["WindowRimBrush"] = Frozen(Color.FromRgb(0x28, 0x30, 0x44));
+            Resources["CardBg"] = Frozen(Color.FromRgb(0x16, 0x1B, 0x26));
+            Resources["CardSoftBg"] = Frozen(Color.FromRgb(0x1E, 0x25, 0x34));
+            Resources["CardGlassBorder"] = Frozen(Color.FromRgb(0x28, 0x30, 0x44));
+            Resources["Hairline"] = Frozen(Color.FromRgb(0x28, 0x30, 0x44));
+            Resources["CelBorderBrush"] = Frozen(Color.FromRgb(0x28, 0x30, 0x44));
+            Resources["CelShadowBrush"] = Frozen(Color.FromArgb(0x00, 0x00, 0x00, 0x00));
+            Resources["InkPrimary"] = Frozen(Color.FromRgb(0xF1, 0xEF, 0xEA));
+            Resources["InkSecondary"] = Frozen(Color.FromRgb(0xB8, 0xB5, 0xAE));
+            Resources["InkMuted"] = Frozen(Color.FromRgb(0x8A, 0x90, 0xA0));
+            Resources["HoverSurface"] = Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            Resources["PillStripBg"] = Frozen(Color.FromRgb(0x1E, 0x25, 0x34));
+            Resources["InputBg"] = Frozen(Color.FromRgb(0x1E, 0x25, 0x34));
+            Resources["DrawerBg"] = Frozen(Color.FromRgb(0x16, 0x1B, 0x26));
+            Resources["BrandBlue"] = Frozen(Color.FromRgb(0x6B, 0x9B, 0xFF));
+            Resources["BrandSky"] = Frozen(Color.FromRgb(0x6B, 0x9B, 0xFF));
+            Resources["BrandTint"] = Frozen(Color.FromRgb(0x1B, 0x2A, 0x4A));
+            Resources["BrandInk"] = Frozen(Color.FromRgb(0x0B, 0x12, 0x21));
+            Resources["SakuraPink"] = Frozen(Color.FromRgb(0xEB, 0x6B, 0x8B));
+            Resources["SakuraSoft"] = Frozen(Color.FromRgb(0x38, 0x1D, 0x2B));
+            Resources["CelYellow"] = Frozen(Color.FromRgb(0x1E, 0x25, 0x34));
+            Resources["CelYellowInk"] = Frozen(Color.FromRgb(0xB8, 0xB5, 0xAE));
+            Resources["IslandBg"] = Frozen(Color.FromArgb(0xF0, 0x1B, 0x21, 0x30));
+            Resources["IslandBorder"] = Frozen(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF));
             Resources["IslandBarBg"] = Frozen(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
-            Resources["IslandBarFill"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
-            Resources["HeaderBg"] = Frozen(Color.FromRgb(0x11, 0x16, 0x26));
-            Resources["HeaderScrolledBg"] = Frozen(Color.FromRgb(0x11, 0x16, 0x26));
-            Resources["HeaderBorderBrush"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
-            Resources["NavDockBg"] = Frozen(Color.FromRgb(0x1B, 0x24, 0x3D));
-            Resources["NavActiveBg"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
-            Resources["NavActiveBorder"] = Frozen(Color.FromRgb(0xC8, 0xD8, 0xFA));
-            Resources["SearchBg"] = Frozen(Color.FromRgb(0x14, 0x1A, 0x2E));
-            Resources["SearchFocusBg"] = Frozen(Color.FromRgb(0x14, 0x1A, 0x2E));
-            Resources["KeycapBg"] = Frozen(Color.FromRgb(0x1D, 0x27, 0x42));
-            Resources["DropdownBg"] = Frozen(Color.FromRgb(0x13, 0x19, 0x2C));
-            Resources["HeaderShadowStartColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
-            Resources["HeaderShadowMidColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
-            Resources["RailShadowStartColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
-            Resources["RailShadowMidColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
-            Resources["TopMistStartColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
-            Resources["TopMistMidColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
-            Resources["BottomMistStartColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
-            Resources["BottomMistMidColor"] = Color.FromArgb(0x00, 0x0B, 0x0E, 0x18);
-            Resources["PrimaryGradient"] = Frozen(Color.FromRgb(0x39, 0xB4, 0xFF));
+            Resources["IslandBarFill"] = Frozen(Color.FromRgb(0x6B, 0x9B, 0xFF));
+            Resources["HeaderBg"] = Frozen(Color.FromRgb(0x0F, 0x12, 0x19));
+            Resources["HeaderScrolledBg"] = Frozen(Color.FromRgb(0x0F, 0x12, 0x19));
+            Resources["HeaderBorderBrush"] = Frozen(Color.FromRgb(0x28, 0x30, 0x44));
+            Resources["NavDockBg"] = Frozen(Color.FromRgb(0x1E, 0x25, 0x34));
+            Resources["NavActiveBg"] = Frozen(Color.FromRgb(0x21, 0x29, 0x3B));
+            Resources["NavActiveBorder"] = Frozen(Color.FromRgb(0x28, 0x30, 0x44));
+            Resources["SearchBg"] = Frozen(Color.FromRgb(0x16, 0x1B, 0x26));
+            Resources["SearchFocusBg"] = Frozen(Color.FromRgb(0x16, 0x1B, 0x26));
+            Resources["KeycapBg"] = Frozen(Color.FromRgb(0x1E, 0x25, 0x34));
+            Resources["DropdownBg"] = Frozen(Color.FromRgb(0x16, 0x1B, 0x26));
+            Resources["HeaderShadowStartColor"] = Color.FromArgb(0x00, 0x0F, 0x12, 0x19);
+            Resources["HeaderShadowMidColor"] = Color.FromArgb(0x00, 0x0F, 0x12, 0x19);
+            Resources["RailShadowStartColor"] = Color.FromArgb(0x00, 0x0F, 0x12, 0x19);
+            Resources["RailShadowMidColor"] = Color.FromArgb(0x00, 0x0F, 0x12, 0x19);
+            Resources["TopMistStartColor"] = Color.FromArgb(0x00, 0x0F, 0x12, 0x19);
+            Resources["TopMistMidColor"] = Color.FromArgb(0x00, 0x0F, 0x12, 0x19);
+            Resources["BottomMistStartColor"] = Color.FromArgb(0x00, 0x0F, 0x12, 0x19);
+            Resources["BottomMistMidColor"] = Color.FromArgb(0x00, 0x0F, 0x12, 0x19);
+            Resources["PrimaryGradient"] = Frozen(Color.FromRgb(0x6B, 0x9B, 0xFF));
             AmbientBlurLayer.Opacity = 0;
             RailThemeIcon.Data = AtelierIcons.Sun;
             RailThemeLabel.Text = "晴空";
-            ThemeToggleBtn.ToolTip = "切换至晴空外观";
+            ThemeToggleBtn.ToolTip = "切换至晴空素笺外观";
         }
 
         Resources["DetailCardBg"] = Resources["CardBg"];
@@ -408,6 +408,8 @@ public partial class AtelierWindow : Window
         RailNovelBtn.Tag = route == GalleryRoute.Novel ? "active" : null;
         RailAudioBtn.Tag = route == GalleryRoute.Audio ? "active" : null;
         RailAnimeBtn.Tag = route == GalleryRoute.Anime ? "active" : null;
+        UpdateRailIndicator(animate: IsLoaded);
+        AnimateStageEntrance();
 
         if (route == GalleryRoute.Anime)
         {
@@ -450,6 +452,41 @@ public partial class AtelierWindow : Window
 
         RebuildActiveRoute(preserveScroll: false);
         Dispatcher.InvokeAsync(RefreshHeaderTransition, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>平滑平移左侧浮岛导轨的选中高亮指示块，对标 60fps 丝滑跟手反馈。</summary>
+    private void UpdateRailIndicator(bool animate)
+    {
+        if (RailIndicatorTransform is null) return;
+        int slotIndex = currentRoute switch
+        {
+            GalleryRoute.Novel => 1,
+            GalleryRoute.Anime => 2,
+            GalleryRoute.Audio => 3,
+            _ => 0,
+        };
+        double targetY = slotIndex * 60.0;
+        if (!animate)
+        {
+            RailIndicatorTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            RailIndicatorTransform.Y = targetY;
+            return;
+        }
+        RailIndicatorTransform.BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation(targetY, TimeSpan.FromMilliseconds(260))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            });
+    }
+
+    /// <summary>切馆或切子路由时对主舞台播放轻盈淡入微位移。</summary>
+    private void AnimateStageEntrance()
+    {
+        if (!IsLoaded || RouteHost is null || RouteHostTransform is null) return;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        RouteHost.BeginAnimation(OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(210)) { EasingFunction = ease });
+        RouteHostTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
     }
 
     private void RebuildActiveRoute(bool preserveScroll)
@@ -512,7 +549,7 @@ public partial class AtelierWindow : Window
     private double WorkspaceInnerWidth(out double margin)
     {
         margin = 22;
-        double hostWidth = RouteHost.ActualWidth > 200 ? RouteHost.ActualWidth : Math.Max(700, ActualWidth - 62);
+        double hostWidth = RouteHost.ActualWidth > 200 ? RouteHost.ActualWidth : Math.Max(700, ActualWidth - 82);
         return Math.Max(460, hostWidth - margin * 2 - 8);
     }
 
@@ -1227,8 +1264,9 @@ public partial class AtelierWindow : Window
         int readingTotal = novelEntries.Count(entry => store.HasNovelProgress(entry.File));
         NovelBannerTitle.Text = showingNovelFavorites ? "我的珍藏档案" : "轻小说档案库";
         NovelBannerBadgeText.Text = showingNovelFavorites ? "COLLECTIONS" : "LOCAL SHELF";
-        NovelBannerBadge.SetResourceReference(Border.BackgroundProperty, showingNovelFavorites ? "SakuraPink" : "CelYellow");
-        NovelBannerBadgeText.Foreground = showingNovelFavorites ? Brushes.White : Frozen(Color.FromRgb(0x14, 0x19, 0x26));
+        NovelBannerBadge.SetResourceReference(Border.BackgroundProperty, showingNovelFavorites ? "SakuraPink" : "CardSoftBg");
+        NovelBannerBadge.Background = Frozen(showingNovelFavorites ? Color.FromArgb(0xD9, 0xD1, 0x49, 0x6B) : Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
+        NovelBannerBadgeText.Foreground = Brushes.White;
         NovelBannerStats.Text = $"馆藏 {novelEntries.Count} 册　·　正在追读 {readingTotal} 本　·　我的珍藏 {allFavs.Count} 本";
 
         // 最近阅读手风琴
@@ -1619,7 +1657,7 @@ public partial class AtelierWindow : Window
         if (TopHeaderBar is null) return;
         bool scrolled = isHeaderScrolled && !Lightbox.IsOpen;
         TopHeaderBar.SetResourceReference(Border.BackgroundProperty, scrolled ? "HeaderScrolledBg" : "HeaderBg");
-        TopHeaderBar.BorderThickness = new Thickness(0, 0, 0, 2);
+        TopHeaderBar.BorderThickness = new Thickness(0);
         UpdateHeaderStatus();
     }
 
@@ -1885,12 +1923,12 @@ public partial class AtelierWindow : Window
         }
         else
         {
-            WindowShell.CornerRadius = new CornerRadius(12);
-            WindowShell.BorderThickness = new Thickness(2);
+            WindowShell.CornerRadius = new CornerRadius(14);
+            WindowShell.BorderThickness = new Thickness(1);
             var size = WindowShell.RenderSize;
             if (size.Width > 0 && size.Height > 0)
             {
-                WindowShell.Clip = new RectangleGeometry(new Rect(size), 12, 12);
+                WindowShell.Clip = new RectangleGeometry(new Rect(size), 14, 14);
             }
         }
     }

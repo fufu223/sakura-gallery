@@ -12,23 +12,17 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Grid Background="Transparent">
-              <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
-              <Border x:Name="Glass" CornerRadius="4" Margin="0,0,2,2" Background="{DynamicResource CardBg}"
-                BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2">
-                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-              </Border>
-            </Grid>
+            <Border x:Name="Glass" CornerRadius="14" Background="{DynamicResource CardBg}"
+              BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Glass" Property="Background" Value="{DynamicResource CardSoftBg}"/>
-                <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
-              </Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="Glass" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Opacity" Value="0.45"/>
+                <Setter Property="Opacity" Value="0.4"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -44,20 +38,20 @@
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Grid Background="Transparent">
-              <Border x:Name="Shadow" Background="{DynamicResource CelShadowBrush}" CornerRadius="4" Margin="2,2,0,0"/>
-              <Border x:Name="Rim" CornerRadius="4" Margin="0,0,2,2" Background="{TemplateBinding Background}"
-                BorderBrush="{DynamicResource CelBorderBrush}" BorderThickness="2" RenderOptions.BitmapScalingMode="HighQuality"/>
-              <Border x:Name="FocusRing" Margin="4" CornerRadius="2" BorderThickness="2"
-                BorderBrush="{DynamicResource CelYellow}" Visibility="Collapsed"/>
+              <Border x:Name="Rim" CornerRadius="8" Background="{TemplateBinding Background}"
+                BorderBrush="{DynamicResource Hairline}" BorderThickness="1.5" RenderOptions.BitmapScalingMode="HighQuality" Opacity="0.72"/>
+              <Border x:Name="FocusRing" Margin="3" CornerRadius="6" BorderThickness="1.5"
+                BorderBrush="{DynamicResource BrandBlue}" Visibility="Collapsed"/>
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
-                <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
+                <Setter TargetName="Rim" Property="Opacity" Value="1"/>
               </Trigger>
               <Trigger Property="Tag" Value="active">
                 <Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
-                <Setter TargetName="Shadow" Property="Background" Value="{DynamicResource BrandBlue}"/>
+                <Setter TargetName="Rim" Property="BorderThickness" Value="2"/>
+                <Setter TargetName="Rim" Property="Opacity" Value="1"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/>

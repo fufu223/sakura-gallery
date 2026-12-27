@@ -45,19 +45,20 @@ internal sealed record BgmTrackRowItem(
     AudioTrack Track);
 
 /// <summary>
-/// 方案 A · 赛璐璐唱片行（Cel Record Shop）正式实现。
-/// 完整提供主打唱片扉页（CD 侧标 Obi + 旋转黑胶盘）、伴读情绪磁带条、唱片墙、曲目清单、
-/// 6 路氛围白噪音叠层、三语同步歌词与小册子抽屉、播放队列、A-B 循环与定时休眠。
+/// V009 · 雅集流光原声唱片馆实现。
+/// 采用 QQ 音乐 / 酷狗式通栏底部播控坞与向上滑出全屏沉浸歌词页，
+/// 支持旋转侧滑黑胶、双语滚动歌词、点击歌词行跳进度、6 路氛围白噪音、A-B 循环与定时休眠。
 /// </summary>
 public partial class BgmShelfView : UserControl
 {
     private readonly AudioPlaybackController controller = new();
     private readonly DispatcherTimer statusTimer = new() { Interval = TimeSpan.FromSeconds(3.5) };
-    private readonly DoubleAnimation spinAnimation = new(0, 360, TimeSpan.FromSeconds(14))
+    private readonly DoubleAnimation spinAnimation = new(0, 360, TimeSpan.FromSeconds(18))
     {
         RepeatBehavior = RepeatBehavior.Forever,
     };
 
+    private readonly List<(Border Box, TextBlock Primary, TextBlock? Sub, TextBlock? Trans, TimeSpan Time)> lyricNodes = [];
     private AtelierStore? store;
     private AudioCollection collection = AudioCollection.Empty;
     private CancellationTokenSource? scanToken;
@@ -65,9 +66,13 @@ public partial class BgmShelfView : UserControl
     private string activeMood = "全部原声";
     private string searchQuery = "";
     private string? selectedAlbumId;
+    private string? renderedLyricTrackPath;
+    private int activeLyricIndex = -1;
+    private bool showBilingual = true;
     private bool isLoadedOnce;
     private bool isScanning;
     private bool isSpinning;
+    private bool isLyricsSheetClosing;
     private bool syncSliderGuard;
 
     public BgmShelfView()
@@ -81,6 +86,10 @@ public partial class BgmShelfView : UserControl
             statusTimer.Stop();
             BgmProgressCapsule.Visibility = Visibility.Collapsed;
         };
+        ProgressTrack.SizeChanged += (_, _) => UpdateProgressBars();
+        LyricsProgressTrack.SizeChanged += (_, _) => UpdateProgressBars();
+        HeroSleeveFrame.SizeChanged += (_, e) => HeroSleeveFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 10, 10);
+        LyricsSleeveFrame.SizeChanged += (_, e) => LyricsSleeveFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
     }
 
     /// <summary>顶部状态胶囊文字变化时通知宿主窗口同步。</summary>
@@ -98,7 +107,9 @@ public partial class BgmShelfView : UserControl
     internal bool HasActivePlayback => controller.HasActiveSession;
     internal bool IsCurrentlyPlaying => controller.IsPlaying;
     internal bool HasOverlayOpen =>
-        BgmDrawerOverlay.Visibility == Visibility.Visible || BgmSleepOverlay.Visibility == Visibility.Visible;
+        BgmDrawerOverlay.Visibility == Visibility.Visible ||
+        BgmSleepOverlay.Visibility == Visibility.Visible ||
+        BgmLyricsSheet.Visibility == Visibility.Visible;
     internal bool IsLoadedOnce => isLoadedOnce;
 
     internal AudioTrack? CurrentTrack => controller.CurrentTrack;
@@ -136,6 +147,7 @@ public partial class BgmShelfView : UserControl
         var prefs = store.AudioSettings;
         syncSliderGuard = true;
         BarVolumeSlider.Value = prefs.Muted ? 0 : prefs.Volume;
+        LyricsVolumeSlider.Value = prefs.Muted ? 0 : prefs.Volume;
         syncSliderGuard = false;
         controller.Volume = prefs.Volume;
         controller.IsMuted = prefs.Muted;
@@ -189,18 +201,93 @@ public partial class BgmShelfView : UserControl
         await ReloadDirectoryAsync(dialog.FolderName);
     }
 
-    /// <summary>供跨馆伴读胶囊转发播放/暂停、上下曲与混音操作。</summary>
+    /// <summary>向上弹出全屏沉浸歌词页（供跨馆伴读胶囊及底部播控栏调用）。</summary>
+    internal void OpenLyricsSheet()
+    {
+        if (collection.Albums.Count == 0) return;
+        var cur = controller.CurrentTrack ?? collection.FindAlbum(selectedAlbumId)?.Tracks.FirstOrDefault();
+        var alb = cur is not null ? collection.FindAlbum(cur.AlbumId) : collection.FindAlbum(selectedAlbumId);
+        if (alb is null) return;
+
+        isLyricsSheetClosing = false;
+        RenderLyricsSheet(alb, cur, forceRebuild: true);
+        UpdatePlayerBar();
+
+        bool wasCollapsed = BgmLyricsSheet.Visibility != Visibility.Visible;
+        BgmLyricsSheet.Visibility = Visibility.Visible;
+
+        if (wasCollapsed)
+        {
+            double startY = Math.Max(420, ActualHeight > 100 ? ActualHeight : 680);
+            LyricsSheetTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            BgmLyricsSheet.BeginAnimation(OpacityProperty, null);
+            LyricsSheetTransform.Y = startY;
+            BgmLyricsSheet.Opacity = 0.2;
+
+            var slide = new DoubleAnimation(startY, 0, TimeSpan.FromMilliseconds(320))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            };
+            var fade = new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(240))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            };
+            LyricsSheetTransform.BeginAnimation(TranslateTransform.YProperty, slide);
+            BgmLyricsSheet.BeginAnimation(OpacityProperty, fade);
+        }
+
+        UpdateLyricsDiscSlide(controller.IsPlaying);
+    }
+
+    /// <summary>向下收起沉浸歌词页。</summary>
+    private void CloseLyricsSheet()
+    {
+        if (BgmLyricsSheet.Visibility != Visibility.Visible || isLyricsSheetClosing) return;
+        isLyricsSheetClosing = true;
+        double endY = Math.Max(420, ActualHeight > 100 ? ActualHeight : 680);
+        var slide = new DoubleAnimation(LyricsSheetTransform.Y, endY, TimeSpan.FromMilliseconds(240))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn },
+        };
+        var fade = new DoubleAnimation(BgmLyricsSheet.Opacity, 0, TimeSpan.FromMilliseconds(200));
+        slide.Completed += (_, _) =>
+        {
+            if (!isLyricsSheetClosing) return;
+            isLyricsSheetClosing = false;
+            BgmLyricsSheet.Visibility = Visibility.Collapsed;
+            LyricsSheetTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            BgmLyricsSheet.BeginAnimation(OpacityProperty, null);
+            LyricsSheetTransform.Y = 0;
+            BgmLyricsSheet.Opacity = 0;
+        };
+        LyricsSheetTransform.BeginAnimation(TranslateTransform.YProperty, slide);
+        BgmLyricsSheet.BeginAnimation(OpacityProperty, fade);
+    }
+
+    /// <summary>供跨馆伴读胶囊转发播放/暂停与上下曲操作。</summary>
     internal void TogglePlay() => controller.TogglePlay();
     internal void PlayPrevious() => controller.Previous();
     internal void PlayNext() => controller.Next();
 
-    /// <summary>按 Esc 收起当前打开的抽屉或定时休眠弹窗。</summary>
+    /// <summary>按 Esc 分层收起：优先子抽屉与休眠弹窗，再收起沉浸歌词页。</summary>
     internal bool CloseOverlays()
     {
-        if (!HasOverlayOpen) return false;
-        BgmDrawerOverlay.Visibility = Visibility.Collapsed;
-        BgmSleepOverlay.Visibility = Visibility.Collapsed;
-        return true;
+        if (BgmSleepOverlay.Visibility == Visibility.Visible)
+        {
+            BgmSleepOverlay.Visibility = Visibility.Collapsed;
+            return true;
+        }
+        if (BgmDrawerOverlay.Visibility == Visibility.Visible)
+        {
+            BgmDrawerOverlay.Visibility = Visibility.Collapsed;
+            return true;
+        }
+        if (BgmLyricsSheet.Visibility == Visibility.Visible)
+        {
+            CloseLyricsSheet();
+            return true;
+        }
+        return false;
     }
 
     /// <summary>释放音频播放器与后台扫描令牌。</summary>
@@ -222,13 +309,22 @@ public partial class BgmShelfView : UserControl
         BarPlayIcon.Data = AtelierIcons.Play;
         BarNextIcon.Data = AtelierIcons.SkipNext;
         BarRepeatIcon.Data = AtelierIcons.Repeat;
-        BarLyricsIcon.Data = AtelierIcons.Lyrics;
         BarMixerIcon.Data = AtelierIcons.Sliders;
         BarQueueIcon.Data = AtelierIcons.QueueList;
         BarSleepIcon.Data = AtelierIcons.Clock;
         BarMuteIcon.Data = AtelierIcons.VolumeHigh;
         BarFavIcon.Data = AtelierIcons.HeartOutline;
         EmptyDiscIcon.Data = AtelierIcons.Disc;
+
+        LyricsShuffleIcon.Data = AtelierIcons.Shuffle;
+        LyricsPrevIcon.Data = AtelierIcons.SkipPrev;
+        LyricsPlayIcon.Data = AtelierIcons.Play;
+        LyricsNextIcon.Data = AtelierIcons.SkipNext;
+        LyricsRepeatIcon.Data = AtelierIcons.Repeat;
+        LyricsMixerIcon.Data = AtelierIcons.Sliders;
+        LyricsQueueIcon.Data = AtelierIcons.QueueList;
+        LyricsMuteIcon.Data = AtelierIcons.VolumeHigh;
+        LyricsFavIcon.Data = AtelierIcons.HeartOutline;
     }
 
     private async Task ReloadDirectoryAsync(string directory)
@@ -333,6 +429,12 @@ public partial class BgmShelfView : UserControl
         ComposersGrid.ItemsSource = composers;
 
         UpdatePlayerBar();
+        if (BgmLyricsSheet.Visibility == Visibility.Visible)
+        {
+            var cur = controller.CurrentTrack ?? heroAlbum.Tracks.FirstOrDefault();
+            var alb = cur is not null ? collection.FindAlbum(cur.AlbumId) ?? heroAlbum : heroAlbum;
+            RenderLyricsSheet(alb, cur, forceRebuild: cur?.FilePath != renderedLyricTrackPath);
+        }
     }
 
     private void RenderHero(AudioAlbum album)
@@ -355,7 +457,7 @@ public partial class BgmShelfView : UserControl
         bool isHeroPlaying = controller.IsPlaying && controller.CurrentTrack?.AlbumId == album.Id;
         HeroPlayIcon.Data = isHeroPlaying ? AtelierIcons.Pause : AtelierIcons.Play;
         HeroPlayLabel.Text = isHeroPlaying ? "暂停试听" : "立即播放";
-        SetDiscSpinning(isHeroPlaying);
+        SetDiscSpinning(isHeroPlaying || (controller.IsPlaying && BgmLyricsSheet.Visibility == Visibility.Visible));
     }
 
     private void RenderMoodStrips()
@@ -367,68 +469,37 @@ public partial class BgmShelfView : UserControl
             string captured = mood;
             bool selected = string.Equals(activeMood, mood, StringComparison.OrdinalIgnoreCase);
 
-            // 唱片架横向磁带卡片
-            var tape = new Button
-            {
-                Style = (Style)Application.Current.MainWindow.Resources["BareButton"],
-                Margin = new Thickness(0, 0, 10, 4),
-                Cursor = Cursors.Hand,
-            };
-            var outer = new Grid { MinWidth = 138 };
-            var shadow = new Border
-            {
-                CornerRadius = new CornerRadius(4),
-                Margin = new Thickness(3, 3, 0, 0),
-            };
-            shadow.SetResourceReference(Border.BackgroundProperty, selected ? "SakuraPink" : "CelShadowBrush");
-            var body = new Border
-            {
-                CornerRadius = new CornerRadius(4),
-                BorderThickness = new Thickness(2),
-                Padding = new Thickness(10, 7, 10, 7),
-                Margin = new Thickness(0, 0, 3, 3),
-            };
-            body.SetResourceReference(Border.BackgroundProperty, selected ? "SakuraSoft" : "CardBg");
-            body.SetResourceReference(Border.BorderBrushProperty, selected ? "SakuraPink" : "CelBorderBrush");
-            var stack = new StackPanel();
-            var top = new DockPanel();
-            var tagBorder = new Border { Background = new SolidColorBrush(Color.FromRgb(0x14, 0x19, 0x26)), CornerRadius = new CornerRadius(2), Padding = new Thickness(5, 1, 5, 1) };
-            tagBorder.Child = new TextBlock { Text = MoodCode(mood), FontFamily = new FontFamily("Consolas"), FontSize = 9, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
-            top.Children.Add(tagBorder);
-            var side = new TextBlock { Text = "SIDE A", FontFamily = new FontFamily("Consolas"), FontSize = 9, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            side.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
-            top.Children.Add(side);
-            stack.Children.Add(top);
-            var title = new TextBlock { Text = mood, FontSize = 12, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 5, 0, 0) };
-            title.SetResourceReference(TextBlock.ForegroundProperty, "InkPrimary");
-            stack.Children.Add(title);
-            body.Child = stack;
-            outer.Children.Add(shadow);
-            outer.Children.Add(body);
-            tape.Content = outer;
-            tape.Click += (_, _) =>
-            {
-                activeMood = captured;
-                RenderAll();
-            };
-            MoodTapeStrip.Children.Add(tape);
-
-            // 专辑库筛选胶囊
-            var chip = new Button
+            var chipBtn = new Button
             {
                 Content = mood,
                 Style = (Style)Application.Current.MainWindow.Resources["SegmentChipButton"],
                 Tag = selected ? "active" : null,
-                Padding = new Thickness(10, 4, 10, 4),
-                FontSize = 11.5,
-                Margin = new Thickness(6, 0, 0, 0),
+                Padding = new Thickness(14, 6, 14, 6),
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 8, 2),
             };
-            chip.Click += (_, _) =>
+            chipBtn.Click += (_, _) =>
             {
                 activeMood = captured;
                 RenderAll();
             };
-            AlbumsMoodFilter.Children.Add(chip);
+            MoodTapeStrip.Children.Add(chipBtn);
+
+            var filterChip = new Button
+            {
+                Content = mood,
+                Style = (Style)Application.Current.MainWindow.Resources["SegmentChipButton"],
+                Tag = selected ? "active" : null,
+                Padding = new Thickness(11, 4, 11, 4),
+                FontSize = 11.5,
+                Margin = new Thickness(6, 0, 0, 0),
+            };
+            filterChip.Click += (_, _) =>
+            {
+                activeMood = captured;
+                RenderAll();
+            };
+            AlbumsMoodFilter.Children.Add(filterChip);
         }
     }
 
@@ -436,7 +507,7 @@ public partial class BgmShelfView : UserControl
     {
         QuickAmbientPills.Children.Clear();
         int activeCount = controller.Ambient.ActiveCount;
-        QuickMixerBtn.Content = $"打开 6 路调音 ({activeCount})";
+        QuickMixerBtn.Content = $"6 路调音 ({activeCount})";
 
         foreach (var ch in AmbientAudioEngine.Channels)
         {
@@ -447,20 +518,292 @@ public partial class BgmShelfView : UserControl
                 Content = ch.Label,
                 Style = (Style)Application.Current.MainWindow.Resources["SegmentChipButton"],
                 Tag = on ? "active" : null,
-                Padding = new Thickness(10, 5, 10, 5),
+                Padding = new Thickness(11, 5, 11, 5),
                 FontSize = 11.5,
-                Margin = new Thickness(0, 0, 6, 6),
+                Margin = new Thickness(0, 0, 7, 7),
             };
             btn.Click += (_, _) =>
             {
                 controller.Ambient.ToggleChannel(key);
                 SaveAudioPreferences();
                 RenderQuickAmbientPills();
+                RenderLyricsAmbientChips();
                 UpdatePlayerBar();
                 PlaybackChanged?.Invoke(this, EventArgs.Empty);
                 ShowStatus($"{ch.Label} · {(controller.Ambient.GetChannel(key).Enabled ? "已开启" : "已关闭")}");
             };
             QuickAmbientPills.Children.Add(btn);
+        }
+    }
+
+    private void RenderLyricsAmbientChips()
+    {
+        LyricsAmbientChips.Children.Clear();
+        foreach (var ch in AmbientAudioEngine.Channels.Take(3))
+        {
+            string key = ch.Key;
+            bool on = controller.Ambient.GetChannel(key).Enabled;
+            var btn = new Button
+            {
+                Content = ch.Label,
+                Style = (Style)Resources["LyricsGlassBtn"],
+                Tag = on ? "active" : null,
+                Padding = new Thickness(10, 4, 10, 4),
+                FontSize = 11,
+                Margin = new Thickness(0, 0, 6, 0),
+            };
+            btn.Click += (_, _) =>
+            {
+                controller.Ambient.ToggleChannel(key);
+                SaveAudioPreferences();
+                RenderQuickAmbientPills();
+                RenderLyricsAmbientChips();
+                UpdatePlayerBar();
+                PlaybackChanged?.Invoke(this, EventArgs.Empty);
+            };
+            LyricsAmbientChips.Children.Add(btn);
+        }
+    }
+
+    private void RenderLyricsSheet(AudioAlbum album, AudioTrack? track, bool forceRebuild)
+    {
+        LyricsBackdropImage.Source = album.Cover;
+        LyricsCoverHost.Content = album;
+        LyricsDiscCat.Text = album.CatalogNumber;
+        LyricsDiscYear.Text = album.Year;
+        LyricsObiCat.Text = album.CatalogNumber;
+        LyricsObiText.Text = album.ObiText.Length > 6 ? album.ObiText[..6] : album.ObiText;
+        LyricsSheetAlbumMeta.Text = $"{album.Code} · {album.Title}";
+        LyricsSheetFormatBadge.Text = (track?.FormatLabel ?? album.FormatLabel).Split(' ')[0];
+        LyricsTrackTitle.Text = track?.Title ?? album.Title;
+        LyricsTrackArtist.Text = track is not null ? $"{track.Composer} · {track.WorkName}" : $"{album.Composer} · {album.WorkName}";
+        LyricsTrackCatalog.Text = $"{album.CatalogNumber} · {album.Label} · {album.Year}";
+        LyricsBilingualBtn.Tag = showBilingual ? "active" : null;
+        RenderLyricsAmbientChips();
+
+        string? trackPath = track?.FilePath;
+        if (!forceRebuild && string.Equals(trackPath, renderedLyricTrackPath, StringComparison.OrdinalIgnoreCase))
+        {
+            HighlightActiveLyric(track, autoScroll: false);
+            return;
+        }
+
+        renderedLyricTrackPath = trackPath;
+        activeLyricIndex = -1;
+        lyricNodes.Clear();
+        LyricsLinesHost.Children.Clear();
+
+        var lyrics = track?.Lyrics ?? [];
+        if (lyrics.Count == 0)
+        {
+            var noteBox = new Border
+            {
+                CornerRadius = new CornerRadius(14),
+                Background = new SolidColorBrush(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(24, 22, 24, 22),
+                Margin = new Thickness(0, 64, 0, 0),
+                MaxWidth = 460,
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            var ns = new StackPanel();
+            ns.Children.Add(new TextBlock
+            {
+                Text = "暂无同步歌词",
+                FontFamily = new FontFamily("pack://application:,,,/Assets/Fonts/#Noto Serif SC"),
+                FontSize = 18,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Brushes.White,
+            });
+            ns.Children.Add(new TextBlock
+            {
+                Text = "未检测到同名 .lrc 文件或内嵌歌词，为你呈现本辑小册子摘录：",
+                FontSize = 12,
+                Foreground = new SolidColorBrush(Color.FromArgb(0xAA, 0xD4, 0xDD, 0xEE)),
+                Margin = new Thickness(0, 6, 0, 14),
+                TextWrapping = TextWrapping.Wrap,
+            });
+            ns.Children.Add(new TextBlock
+            {
+                Text = album.LinerNotes,
+                FontSize = 13.5,
+                LineHeight = 23,
+                Foreground = new SolidColorBrush(Color.FromArgb(0xEC, 0xF2, 0xF5, 0xFA)),
+                TextWrapping = TextWrapping.Wrap,
+            });
+            noteBox.Child = ns;
+            LyricsLinesHost.Children.Add(noteBox);
+            return;
+        }
+
+        for (int idx = 0; idx < lyrics.Count; idx++)
+        {
+            var line = lyrics[idx];
+            var capturedTime = line.Time;
+            var capturedTrack = track;
+            var rowBtn = new Button
+            {
+                Style = (Style)Application.Current.MainWindow.Resources["BareButton"],
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Margin = new Thickness(0, 0, 0, 10),
+                Cursor = Cursors.Hand,
+            };
+            var box = new Border
+            {
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14, 10, 14, 10),
+                Background = Brushes.Transparent,
+            };
+            var ls = new StackPanel();
+            var primary = new TextBlock
+            {
+                Text = line.Primary,
+                FontFamily = new FontFamily("pack://application:,,,/Assets/Fonts/#Noto Serif SC"),
+                FontSize = 16.5,
+                FontWeight = FontWeights.Normal,
+                Foreground = new SolidColorBrush(Color.FromArgb(0x88, 0xE6, 0xEC, 0xF8)),
+                TextWrapping = TextWrapping.Wrap,
+                LineHeight = 26,
+            };
+            ls.Children.Add(primary);
+
+            TextBlock? sub = null;
+            if (!string.IsNullOrWhiteSpace(line.Secondary))
+            {
+                sub = new TextBlock
+                {
+                    Text = line.Secondary,
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 10.5,
+                    Foreground = new SolidColorBrush(Color.FromArgb(0x5A, 0xC8, 0xD3, 0xE8)),
+                    Margin = new Thickness(0, 2, 0, 0),
+                    TextWrapping = TextWrapping.Wrap,
+                    Visibility = showBilingual ? Visibility.Visible : Visibility.Collapsed,
+                };
+                ls.Children.Add(sub);
+            }
+
+            TextBlock? trans = null;
+            if (!string.IsNullOrWhiteSpace(line.Translation))
+            {
+                trans = new TextBlock
+                {
+                    Text = line.Translation,
+                    FontSize = 12.5,
+                    Foreground = new SolidColorBrush(Color.FromArgb(0x72, 0xD4, 0xDE, 0xF0)),
+                    Margin = new Thickness(0, 3, 0, 0),
+                    TextWrapping = TextWrapping.Wrap,
+                    Visibility = showBilingual ? Visibility.Visible : Visibility.Collapsed,
+                };
+                ls.Children.Add(trans);
+            }
+
+            box.Child = ls;
+            rowBtn.Content = box;
+            rowBtn.Click += (_, _) =>
+            {
+                if (capturedTrack is not null && controller.CurrentTrack?.FilePath != capturedTrack.FilePath)
+                {
+                    controller.PlayTrack(capturedTrack);
+                }
+                controller.Seek(capturedTime);
+                HighlightActiveLyric(capturedTrack, autoScroll: true);
+            };
+            lyricNodes.Add((box, primary, sub, trans, capturedTime));
+            LyricsLinesHost.Children.Add(rowBtn);
+        }
+
+        // 在歌词末尾附一份低调的小册子卡片
+        var footerNote = new Border
+        {
+            CornerRadius = new CornerRadius(12),
+            Background = new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)),
+            Padding = new Thickness(16, 13, 16, 13),
+            Margin = new Thickness(14, 18, 0, 0),
+        };
+        var fStack = new StackPanel();
+        fStack.Children.Add(new TextBlock
+        {
+            Text = $"{album.CatalogNumber} · LINER NOTES",
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 9.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Color.FromArgb(0x90, 0xA8, 0xC0, 0xFF)),
+        });
+        fStack.Children.Add(new TextBlock
+        {
+            Text = album.LinerNotes,
+            FontSize = 11.5,
+            LineHeight = 19,
+            Foreground = new SolidColorBrush(Color.FromArgb(0x9E, 0xD4, 0xDE, 0xF0)),
+            Margin = new Thickness(0, 4, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        footerNote.Child = fStack;
+        LyricsLinesHost.Children.Add(footerNote);
+
+        HighlightActiveLyric(track, autoScroll: true);
+    }
+
+    private void HighlightActiveLyric(AudioTrack? track, bool autoScroll)
+    {
+        if (lyricNodes.Count == 0 || track is null) return;
+        int newIdx = -1;
+        for (int i = 0; i < lyricNodes.Count; i++)
+        {
+            if (controller.Position >= lyricNodes[i].Time)
+            {
+                newIdx = i;
+            }
+            else
+            {
+                break;
+            }
+        }
+        if (newIdx == activeLyricIndex && !autoScroll) return;
+        activeLyricIndex = newIdx;
+
+        for (int i = 0; i < lyricNodes.Count; i++)
+        {
+            bool active = i == newIdx;
+            var (box, primary, sub, trans, _) = lyricNodes[i];
+            box.Background = active
+                ? new SolidColorBrush(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF))
+                : Brushes.Transparent;
+            primary.FontSize = active ? 20.5 : 16;
+            primary.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
+            primary.Foreground = active
+                ? Brushes.White
+                : new SolidColorBrush(Color.FromArgb(0x78, 0xE2, 0xE8, 0xF4));
+            if (sub is not null)
+            {
+                sub.Foreground = new SolidColorBrush(active
+                    ? Color.FromArgb(0xB8, 0xD8, 0xE4, 0xFF)
+                    : Color.FromArgb(0x52, 0xC8, 0xD3, 0xE8));
+            }
+            if (trans is not null)
+            {
+                trans.FontSize = active ? 13.5 : 12;
+                trans.Foreground = new SolidColorBrush(active
+                    ? Color.FromArgb(0xE0, 0xF0, 0xF4, 0xFC)
+                    : Color.FromArgb(0x68, 0xD4, 0xDE, 0xF0));
+            }
+        }
+
+        if (autoScroll && newIdx >= 0 && newIdx < lyricNodes.Count && LyricsLinesHost.ActualHeight > 0)
+        {
+            try
+            {
+                var target = lyricNodes[newIdx].Box;
+                var point = target.TransformToAncestor(LyricsLinesHost).Transform(new Point(0, 0));
+                double offset = Math.Max(0, point.Y - LyricsScroll.ViewportHeight * 0.36);
+                LyricsScroll.ScrollToVerticalOffset(offset);
+            }
+            catch (InvalidOperationException)
+            {
+                // Visual tree not yet measured; next state tick will align smoothly.
+            }
         }
     }
 
@@ -472,39 +815,73 @@ public partial class BgmShelfView : UserControl
         BarTitleText.Text = cur?.Title ?? alb?.Title ?? "选择一张原声专辑";
         BarArtistText.Text = cur is not null
             ? $"{cur.Composer} · {cur.FormatLabel.Split(' ')[0]}"
-            : alb is not null ? $"{alb.Composer} · {alb.TrackCountLabel}" : "FLAC / WAV / MP3 · 只读本地曲库";
+            : alb is not null ? $"{alb.Composer} · 点击展开歌词" : "FLAC / WAV / MP3 · 点击展开歌词";
 
         bool isFav = cur is not null && store?.IsAudioFavorite(cur.FilePath) == true;
         BarFavIcon.SetResourceReference(Shape.StrokeProperty, isFav ? "SakuraPink" : "InkSecondary");
         BarFavIcon.Fill = isFav ? (Brush)FindResource("SakuraPink") : Brushes.Transparent;
+        LyricsFavIcon.Stroke = isFav ? (Brush)FindResource("SakuraPink") : new SolidColorBrush(Color.FromRgb(0xDD, 0xE3, 0xF0));
+        LyricsFavIcon.Fill = isFav ? (Brush)FindResource("SakuraPink") : Brushes.Transparent;
 
-        BarPlayIcon.Data = controller.IsPlaying ? AtelierIcons.Pause : AtelierIcons.Play;
+        var playGeom = controller.IsPlaying ? AtelierIcons.Pause : AtelierIcons.Play;
+        BarPlayIcon.Data = playGeom;
+        LyricsPlayIcon.Data = playGeom;
+
         BarShuffleBtn.Tag = controller.PlayMode == AudioPlayMode.Shuffle ? "active" : null;
+        LyricsShuffleBtn.Tag = controller.PlayMode == AudioPlayMode.Shuffle ? "active" : null;
         BarRepeatBtn.Tag = controller.PlayMode == AudioPlayMode.Single ? "active" : null;
+        LyricsRepeatBtn.Tag = controller.PlayMode == AudioPlayMode.Single ? "active" : null;
+
+        string abText = controller.LoopA is null ? "A-B" : controller.LoopB is null ? "设 B" : "A-B×";
         BarAbBtn.Tag = controller.LoopA is not null ? "active" : null;
-        BarAbBtn.Content = controller.LoopA is null ? "A-B" : controller.LoopB is null ? "设 B" : "A-B×";
+        BarAbBtn.Content = abText;
+        LyricsAbBtn.Tag = controller.LoopA is not null ? "active" : null;
+        LyricsAbBtn.Content = abText;
+
+        BarLyricsBtn.Tag = BgmLyricsSheet.Visibility == Visibility.Visible ? "active" : null;
         BarMixerBtn.Tag = controller.Ambient.ActiveCount > 0 ? "active" : null;
         BarSleepBtn.Tag = controller.SleepLabel.Length > 0 ? "active" : null;
-        BarMuteIcon.Data = controller.IsMuted || controller.Volume == 0 ? AtelierIcons.VolumeMute : AtelierIcons.VolumeHigh;
 
-        double durSec = Math.Max(0.1, controller.Duration.TotalSeconds);
-        double posSec = Math.Clamp(controller.Position.TotalSeconds, 0, durSec);
+        var muteGeom = controller.IsMuted || controller.Volume == 0 ? AtelierIcons.VolumeMute : AtelierIcons.VolumeHigh;
+        BarMuteIcon.Data = muteGeom;
+        LyricsMuteIcon.Data = muteGeom;
+
         BarCurrentTime.Text = AudioLyricLine.FormatDuration(controller.Position);
         BarTotalTime.Text = AudioLyricLine.FormatDuration(controller.Duration);
+        LyricsCurTime.Text = BarCurrentTime.Text;
+        LyricsTotTime.Text = BarTotalTime.Text;
 
-        double trackW = ProgressTrack.ActualWidth > 10 ? ProgressTrack.ActualWidth : 300;
-        ProgressFillBar.Width = Math.Max(0, Math.Min(trackW, trackW * (posSec / durSec)));
+        UpdateProgressBars();
+    }
+
+    private void UpdateProgressBars()
+    {
+        double durSec = Math.Max(0.1, controller.Duration.TotalSeconds);
+        double posSec = Math.Clamp(controller.Position.TotalSeconds, 0, durSec);
+        double ratio = posSec / durSec;
+
+        double barW = ProgressTrack.ActualWidth > 10 ? ProgressTrack.ActualWidth : 600;
+        ProgressFillBar.Width = Math.Max(0, Math.Min(barW, barW * ratio));
+
+        double lyrW = LyricsProgressTrack.ActualWidth > 10 ? LyricsProgressTrack.ActualWidth : 520;
+        LyricsProgressFill.Width = Math.Max(0, Math.Min(lyrW, lyrW * ratio));
+
         if (controller.LoopA is { } a && controller.LoopB is { } b && b > a)
         {
-            double left = trackW * Math.Clamp(a.TotalSeconds / durSec, 0, 1);
-            double right = trackW * Math.Clamp(b.TotalSeconds / durSec, 0, 1);
-            Canvas.SetLeft(AbHighlightBar, left);
-            AbHighlightBar.Width = Math.Max(4, right - left);
+            double l = Math.Clamp(a.TotalSeconds / durSec, 0, 1);
+            double r = Math.Clamp(b.TotalSeconds / durSec, 0, 1);
+            Canvas.SetLeft(AbHighlightBar, barW * l);
+            AbHighlightBar.Width = Math.Max(4, barW * (r - l));
             AbHighlightBar.Visibility = Visibility.Visible;
+
+            Canvas.SetLeft(LyricsAbHighlight, lyrW * l);
+            LyricsAbHighlight.Width = Math.Max(4, lyrW * (r - l));
+            LyricsAbHighlight.Visibility = Visibility.Visible;
         }
         else
         {
             AbHighlightBar.Visibility = Visibility.Collapsed;
+            LyricsAbHighlight.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -515,7 +892,23 @@ public partial class BgmShelfView : UserControl
             bool isHeroPlaying = controller.IsPlaying && cur.AlbumId == selectedAlbumId;
             HeroPlayIcon.Data = isHeroPlaying ? AtelierIcons.Pause : AtelierIcons.Play;
             HeroPlayLabel.Text = isHeroPlaying ? "暂停试听" : "立即播放";
-            SetDiscSpinning(isHeroPlaying);
+            SetDiscSpinning(isHeroPlaying || (controller.IsPlaying && BgmLyricsSheet.Visibility == Visibility.Visible));
+            UpdateLyricsDiscSlide(controller.IsPlaying);
+
+            if (BgmLyricsSheet.Visibility == Visibility.Visible)
+            {
+                if (!string.Equals(cur.FilePath, renderedLyricTrackPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (collection.FindAlbum(cur.AlbumId) is { } alb)
+                    {
+                        RenderLyricsSheet(alb, cur, forceRebuild: true);
+                    }
+                }
+                else
+                {
+                    HighlightActiveLyric(cur, autoScroll: true);
+                }
+            }
         }
         UpdatePlayerBar();
         EmitSummary();
@@ -529,13 +922,27 @@ public partial class BgmShelfView : UserControl
         if (spin)
         {
             HeroDiscRotate.BeginAnimation(RotateTransform.AngleProperty, spinAnimation);
+            LyricsDiscRotate.BeginAnimation(RotateTransform.AngleProperty, spinAnimation);
         }
         else
         {
-            double current = HeroDiscRotate.Angle;
+            double heroAngle = HeroDiscRotate.Angle;
             HeroDiscRotate.BeginAnimation(RotateTransform.AngleProperty, null);
-            HeroDiscRotate.Angle = current;
+            HeroDiscRotate.Angle = heroAngle;
+
+            double lyrAngle = LyricsDiscRotate.Angle;
+            LyricsDiscRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+            LyricsDiscRotate.Angle = lyrAngle;
         }
+    }
+
+    private void UpdateLyricsDiscSlide(bool playing)
+    {
+        var anim = new DoubleAnimation(playing ? 92 : 42, TimeSpan.FromMilliseconds(380))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        LyricsDiscSlide.BeginAnimation(TranslateTransform.XProperty, anim);
     }
 
     private List<AudioAlbum> FilterAlbums() =>
@@ -619,16 +1026,6 @@ public partial class BgmShelfView : UserControl
         scanToken = null;
         isScanning = false;
     }
-
-    private static string MoodCode(string mood) => mood switch
-    {
-        "深夜阅读" => "READ",
-        "雨夜独白" => "RAIN",
-        "樱风午后" => "DAY",
-        "治愈日常" => "CALM",
-        "燃系作画" => "SYNC",
-        _ => "ALL",
-    };
 
     // ================= 交互事件 =================
     private void PickFolderClick(object sender, RoutedEventArgs e) => PromptPickFolder();
@@ -747,15 +1144,30 @@ public partial class BgmShelfView : UserControl
     {
         controller.IsMuted = !controller.IsMuted;
         syncSliderGuard = true;
-        BarVolumeSlider.Value = controller.IsMuted ? 0 : controller.Volume;
+        int val = controller.IsMuted ? 0 : controller.Volume;
+        BarVolumeSlider.Value = val;
+        LyricsVolumeSlider.Value = val;
         syncSliderGuard = false;
         SaveAudioPreferences();
     }
 
     private void VolumeSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (syncSliderGuard) return;
+        if (syncSliderGuard || LyricsVolumeSlider is null) return;
         controller.Volume = (int)Math.Round(e.NewValue);
+        syncSliderGuard = true;
+        LyricsVolumeSlider.Value = e.NewValue;
+        syncSliderGuard = false;
+        SaveAudioPreferences();
+    }
+
+    private void LyricsVolumeSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (syncSliderGuard || BarVolumeSlider is null) return;
+        controller.Volume = (int)Math.Round(e.NewValue);
+        syncSliderGuard = true;
+        BarVolumeSlider.Value = e.NewValue;
+        syncSliderGuard = false;
         SaveAudioPreferences();
     }
 
@@ -766,104 +1178,32 @@ public partial class BgmShelfView : UserControl
         controller.Seek(TimeSpan.FromSeconds(controller.Duration.TotalSeconds * ratio));
     }
 
+    private void LyricsProgressClick(object sender, MouseButtonEventArgs e)
+    {
+        if (controller.CurrentTrack is null || LyricsProgressTrack.ActualWidth <= 0) return;
+        double ratio = Math.Clamp(e.GetPosition(LyricsProgressTrack).X / LyricsProgressTrack.ActualWidth, 0, 1);
+        controller.Seek(TimeSpan.FromSeconds(controller.Duration.TotalSeconds * ratio));
+    }
+
     private void OpenLyricsClick(object sender, RoutedEventArgs e)
     {
-        var cur = controller.CurrentTrack ?? collection.FindAlbum(selectedAlbumId)?.Tracks.FirstOrDefault();
-        var alb = cur is not null ? collection.FindAlbum(cur.AlbumId) : collection.FindAlbum(selectedAlbumId);
-        if (alb is null) return;
-
-        BgmDrawerTitle.Text = "三语歌词与碟片小册子";
-        var stack = new StackPanel();
-        var notesBox = new Border
+        if (BgmLyricsSheet.Visibility == Visibility.Visible && ReferenceEquals(sender, BarLyricsBtn))
         {
-            CornerRadius = new CornerRadius(4),
-            BorderThickness = new Thickness(1.5),
-            Padding = new Thickness(12, 10, 12, 10),
-            Margin = new Thickness(0, 0, 0, 12),
-        };
-        notesBox.SetResourceReference(Border.BackgroundProperty, "CardSoftBg");
-        notesBox.SetResourceReference(Border.BorderBrushProperty, "CelBorderBrush");
-        var notesStack = new StackPanel();
-        var catText = new TextBlock { Text = $"{alb.CatalogNumber} · LINER NOTES", FontFamily = new FontFamily("Consolas"), FontSize = 10, FontWeight = FontWeights.Bold };
-        catText.SetResourceReference(TextBlock.ForegroundProperty, "BrandBlue");
-        var titleText = new TextBlock { Text = alb.Title, FontFamily = new FontFamily("pack://application:,,,/Assets/Fonts/#Noto Serif SC"), FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 3, 0, 5), TextWrapping = TextWrapping.Wrap };
-        titleText.SetResourceReference(TextBlock.ForegroundProperty, "InkPrimary");
-        var bodyText = new TextBlock { Text = alb.LinerNotes, FontSize = 12, LineHeight = 19, TextWrapping = TextWrapping.Wrap };
-        bodyText.SetResourceReference(TextBlock.ForegroundProperty, "InkSecondary");
-        notesStack.Children.Add(catText);
-        notesStack.Children.Add(titleText);
-        notesStack.Children.Add(bodyText);
-        notesBox.Child = notesStack;
-        stack.Children.Add(notesBox);
-
-        var lyrics = cur?.Lyrics ?? [];
-        if (lyrics.Count == 0)
-        {
-            var hint = new TextBlock { Text = "未检测到同名 .lrc 歌词文件或内嵌歌词。", FontSize = 12, Margin = new Thickness(0, 16, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
-            hint.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
-            stack.Children.Add(hint);
+            CloseLyricsSheet();
+            return;
         }
-        else
-        {
-            for (int idx = 0; idx < lyrics.Count; idx++)
-            {
-                var line = lyrics[idx];
-                var capturedTime = line.Time;
-                var rowBtn = new Button
-                {
-                    Style = (Style)Application.Current.MainWindow.Resources["BareButton"],
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    Margin = new Thickness(0, 0, 0, 6),
-                };
-                var box = new Border
-                {
-                    CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(10, 7, 10, 7),
-                    BorderThickness = new Thickness(3, 0, 0, 0),
-                };
-                bool isActive = cur is not null && controller.Position >= line.Time &&
-                    (idx == lyrics.Count - 1 || controller.Position < lyrics[idx + 1].Time);
-                box.SetResourceReference(Border.BackgroundProperty, isActive ? "BrandTint" : "CardBg");
-                box.SetResourceReference(Border.BorderBrushProperty, isActive ? "BrandBlue" : "Hairline");
-                var ls = new StackPanel();
-                var top = new DockPanel();
-                var tLabel = new TextBlock { Text = line.TimeLabel, FontFamily = new FontFamily("Consolas"), FontSize = 10, HorizontalAlignment = HorizontalAlignment.Right };
-                tLabel.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
-                DockPanel.SetDock(tLabel, Dock.Right);
-                top.Children.Add(tLabel);
-                var pText = new TextBlock { Text = line.Primary, FontFamily = new FontFamily("pack://application:,,,/Assets/Fonts/#Noto Serif SC"), FontSize = 13.5, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap };
-                pText.SetResourceReference(TextBlock.ForegroundProperty, isActive ? "BrandBlue" : "InkPrimary");
-                top.Children.Add(pText);
-                ls.Children.Add(top);
-                if (!string.IsNullOrWhiteSpace(line.Secondary))
-                {
-                    var sText = new TextBlock { Text = line.Secondary, FontFamily = new FontFamily("Consolas"), FontSize = 10, Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
-                    sText.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
-                    ls.Children.Add(sText);
-                }
-                if (!string.IsNullOrWhiteSpace(line.Translation))
-                {
-                    var cnText = new TextBlock { Text = line.Translation, FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
-                    cnText.SetResourceReference(TextBlock.ForegroundProperty, "InkSecondary");
-                    ls.Children.Add(cnText);
-                }
-                box.Child = ls;
-                rowBtn.Content = box;
-                rowBtn.Click += (_, _) =>
-                {
-                    if (cur is not null && controller.CurrentTrack?.FilePath != cur.FilePath)
-                    {
-                        controller.PlayTrack(cur);
-                    }
-                    controller.Seek(capturedTime);
-                    BgmDrawerOverlay.Visibility = Visibility.Collapsed;
-                };
-                stack.Children.Add(rowBtn);
-            }
-        }
+        OpenLyricsSheet();
+    }
 
-        BgmDrawerContent.Content = stack;
-        BgmDrawerOverlay.Visibility = Visibility.Visible;
+    private void ToggleBilingualClick(object sender, RoutedEventArgs e)
+    {
+        showBilingual = !showBilingual;
+        LyricsBilingualBtn.Tag = showBilingual ? "active" : null;
+        foreach (var (_, _, sub, trans, _) in lyricNodes)
+        {
+            if (sub is not null) sub.Visibility = showBilingual ? Visibility.Visible : Visibility.Collapsed;
+            if (trans is not null) trans.Visibility = showBilingual ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     private void OpenMixerClick(object sender, RoutedEventArgs e)
@@ -878,15 +1218,16 @@ public partial class BgmShelfView : UserControl
             {
                 Content = label,
                 Style = (Style)Application.Current.MainWindow.Resources["SegmentChipButton"],
-                Padding = new Thickness(10, 5, 10, 5),
+                Padding = new Thickness(11, 5, 11, 5),
                 FontSize = 11.5,
-                Margin = new Thickness(0, 0, 6, 6),
+                Margin = new Thickness(0, 0, 7, 7),
             };
             pBtn.Click += (_, _) =>
             {
                 controller.Ambient.ApplyPreset(captured);
                 SaveAudioPreferences();
                 RenderQuickAmbientPills();
+                RenderLyricsAmbientChips();
                 UpdatePlayerBar();
                 OpenMixerClick(sender, e);
             };
@@ -901,16 +1242,16 @@ public partial class BgmShelfView : UserControl
             var cfg = controller.Ambient.GetChannel(key);
             var box = new Border
             {
-                CornerRadius = new CornerRadius(4),
-                BorderThickness = new Thickness(1.5),
-                Padding = new Thickness(10, 9, 10, 9),
+                CornerRadius = new CornerRadius(12),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(12, 10, 12, 10),
                 Margin = new Thickness(0, 0, 8, 8),
             };
             box.SetResourceReference(Border.BackgroundProperty, cfg.Enabled ? "BrandTint" : "CardSoftBg");
-            box.SetResourceReference(Border.BorderBrushProperty, cfg.Enabled ? "BrandBlue" : "CelBorderBrush");
+            box.SetResourceReference(Border.BorderBrushProperty, cfg.Enabled ? "BrandBlue" : "Hairline");
             var inner = new StackPanel();
             var top = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            var volLabel = new TextBlock { Text = cfg.Enabled ? $"{cfg.Volume}%" : "OFF", FontFamily = new FontFamily("Consolas"), FontSize = 10, FontWeight = FontWeights.Bold };
+            var volLabel = new TextBlock { Text = cfg.Enabled ? $"{cfg.Volume}%" : "OFF", FontFamily = new FontFamily("Consolas"), FontSize = 10, FontWeight = FontWeights.SemiBold };
             volLabel.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
             DockPanel.SetDock(volLabel, Dock.Right);
             top.Children.Add(volLabel);
@@ -919,7 +1260,7 @@ public partial class BgmShelfView : UserControl
                 Content = ch.Label,
                 Style = (Style)Application.Current.MainWindow.Resources["BareButton"],
                 FontSize = 12,
-                FontWeight = FontWeights.Bold,
+                FontWeight = FontWeights.SemiBold,
             };
             toggle.SetResourceReference(Control.ForegroundProperty, "InkPrimary");
             toggle.Click += (_, _) =>
@@ -927,6 +1268,7 @@ public partial class BgmShelfView : UserControl
                 controller.Ambient.ToggleChannel(key);
                 SaveAudioPreferences();
                 RenderQuickAmbientPills();
+                RenderLyricsAmbientChips();
                 UpdatePlayerBar();
                 OpenMixerClick(sender, e);
             };
@@ -940,6 +1282,7 @@ public partial class BgmShelfView : UserControl
                 volLabel.Text = controller.Ambient.GetChannel(key).Enabled ? $"{(int)Math.Round(args.NewValue)}%" : "OFF";
                 SaveAudioPreferences();
                 RenderQuickAmbientPills();
+                RenderLyricsAmbientChips();
                 UpdatePlayerBar();
             };
             inner.Children.Add(slider);
@@ -966,20 +1309,21 @@ public partial class BgmShelfView : UserControl
             };
             var row = new Border
             {
-                Padding = new Thickness(10, 8, 10, 8),
+                Padding = new Thickness(12, 9, 12, 9),
                 BorderThickness = new Thickness(0, 0, 0, 1),
+                CornerRadius = new CornerRadius(isCur ? 8 : 0),
             };
             row.SetResourceReference(Border.BackgroundProperty, isCur ? "BrandTint" : "DrawerBg");
             row.SetResourceReference(Border.BorderBrushProperty, "Hairline");
             var dock = new DockPanel();
             var dur = new TextBlock { Text = track.DurationLabel, FontFamily = new FontFamily("Consolas"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
-            dur.SetResourceReference(TextBlock.ForegroundProperty, "InkSecondary");
+            dur.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
             DockPanel.SetDock(dur, Dock.Right);
             dock.Children.Add(dur);
             var info = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
-            var tName = new TextBlock { Text = track.Title, FontSize = 12, FontWeight = isCur ? FontWeights.Bold : FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            var tName = new TextBlock { Text = track.Title, FontSize = 12.5, FontWeight = isCur ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
             tName.SetResourceReference(TextBlock.ForegroundProperty, isCur ? "BrandBlue" : "InkPrimary");
-            var tSub = new TextBlock { Text = $"{track.Composer} · {track.WorkName}", FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            var tSub = new TextBlock { Text = $"{track.Composer} · {track.WorkName}", FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) };
             tSub.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
             info.Children.Add(tName);
             info.Children.Add(tSub);
@@ -1017,7 +1361,10 @@ public partial class BgmShelfView : UserControl
         UpdatePlayerBar();
     }
 
-    private void CloseOverlayClick(object sender, RoutedEventArgs e) => CloseOverlays();
+    private void CloseOverlayClick(object sender, RoutedEventArgs e) => CloseLyricsSheet();
+    private void CloseSubDrawerClick(object sender, RoutedEventArgs e) => BgmDrawerOverlay.Visibility = Visibility.Collapsed;
+    private void CloseSleepClick(object sender, RoutedEventArgs e) => BgmSleepOverlay.Visibility = Visibility.Collapsed;
     private void DrawerBackdropClick(object sender, MouseButtonEventArgs e) => CloseOverlays();
+    private void SubDrawerBackdropClick(object sender, MouseButtonEventArgs e) => BgmDrawerOverlay.Visibility = Visibility.Collapsed;
     private void StopBubble(object sender, MouseButtonEventArgs e) => e.Handled = true;
 }

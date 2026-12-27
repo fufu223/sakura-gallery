@@ -44,14 +44,14 @@ public sealed class PieceTile : Border
     private static readonly Brush White = Brushes.White;
 
     private readonly Grid contentHost = new();
-    private readonly Border roundedShadow = new() { CornerRadius = new CornerRadius(4) };
-    private readonly Path chamferShadow = new() { IsHitTestVisible = false };
-    private readonly Border roundedRim = new() { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4), IsHitTestVisible = false };
-    private readonly Path chamferRim = new() { StrokeThickness = 2, IsHitTestVisible = false };
+    private readonly Border roundedShadow = new() { CornerRadius = new CornerRadius(10), Visibility = Visibility.Collapsed };
+    private readonly Path chamferShadow = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly Border roundedRim = new() { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), IsHitTestVisible = false };
+    private readonly Path chamferRim = new() { StrokeThickness = 1, IsHitTestVisible = false };
     private readonly Image image = new() { Stretch = Stretch.UniformToFill, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5) };
     private readonly ScaleTransform zoom = new(1, 1);
     private readonly TranslateTransform lift = new(0, 0);
-    private readonly Border caption = new() { VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, Padding = new Thickness(12, 34, 12, 10) };
+    private readonly Border caption = new() { VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, Padding = new Thickness(12, 28, 12, 9), Opacity = 0 };
     private readonly TextBlock titleText = new() { Foreground = Brushes.White, FontSize = 12.5, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 2) };
     private readonly TextBlock metaText = new() { Foreground = Frozen(Color.FromRgb(0xDC, 0xE6, 0xF8)), FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock postIdText = new() { Foreground = Brushes.White, FontFamily = new FontFamily("Consolas"), FontSize = 10, FontWeight = FontWeights.Bold };
@@ -84,17 +84,17 @@ public sealed class PieceTile : Border
             new Point(0.5, 1));
         caption.Child = new StackPanel { Children = { titleText, metaText } };
 
+        // 默认零贴纸纯净看画：仅悬停时柔和浮现底部题签。
         var postBadge = new Border
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(8, 8, 0, 0),
             Padding = new Thickness(6, 2, 6, 2),
-            CornerRadius = new CornerRadius(2),
-            Background = Frozen(Color.FromArgb(0xE6, 0x14, 0x19, 0x26)),
-            BorderBrush = Frozen(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)),
-            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(4),
+            Background = Frozen(Color.FromArgb(0xB8, 0x14, 0x19, 0x26)),
             IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed,
             Child = postIdText,
         };
 
@@ -107,9 +107,9 @@ public sealed class PieceTile : Border
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 8, 8, 0),
-            Background = Frozen(Color.FromArgb(0xCC, 0x14, 0x19, 0x26)),
-            BorderBrush = Frozen(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF)),
-            BorderThickness = new Thickness(1.5),
+            Background = Frozen(Color.FromArgb(0x88, 0x14, 0x19, 0x26)),
+            BorderThickness = new Thickness(0),
+            Opacity = 0,
             Cursor = Cursors.Hand,
             RenderTransformOrigin = new Point(0.5, 0.5),
             RenderTransform = heartScale,
@@ -124,7 +124,7 @@ public sealed class PieceTile : Border
             ToggleFavorite();
         };
 
-        contentHost.Margin = new Thickness(0, 0, 4, 4);
+        contentHost.Margin = new Thickness(0);
         contentHost.RenderTransform = lift;
         contentHost.Children.Add(image);
         contentHost.Children.Add(caption);
@@ -133,14 +133,10 @@ public sealed class PieceTile : Border
         contentHost.Children.Add(roundedRim);
         contentHost.Children.Add(chamferRim);
 
-        roundedShadow.SetResourceReference(BackgroundProperty, "CelShadowBrush");
-        roundedShadow.Margin = new Thickness(4, 4, 0, 0);
-        chamferShadow.SetResourceReference(Shape.FillProperty, "CelShadowBrush");
-        chamferShadow.Margin = new Thickness(4, 4, 0, 0);
-        roundedRim.SetResourceReference(BorderBrushProperty, "CelBorderBrush");
-        chamferRim.SetResourceReference(Shape.StrokeProperty, "CelBorderBrush");
+        roundedRim.SetResourceReference(BorderBrushProperty, "Hairline");
+        chamferRim.SetResourceReference(Shape.StrokeProperty, "Hairline");
 
-        Child = new Grid { Children = { roundedShadow, chamferShadow, contentHost } };
+        Child = contentHost;
         AutomationProperties.SetAutomationId(this, "AtelierTile");
         Loaded += (_, _) => Reload();
         Unloaded += (_, _) => Cancel();
@@ -228,7 +224,7 @@ public sealed class PieceTile : Border
         }
         else
         {
-            contentHost.Clip = new RectangleGeometry(new Rect(size), 4, 4);
+            contentHost.Clip = new RectangleGeometry(new Rect(size), 10, 10);
         }
     }
 
@@ -248,17 +244,17 @@ public sealed class PieceTile : Border
     {
         if (isFavorite)
         {
-            heartPath.Stroke = SakuraPink;
-            heartPath.Fill = SakuraPink;
+            heartPath.SetResourceReference(Shape.StrokeProperty, "SakuraPink");
+            heartPath.SetResourceReference(Shape.FillProperty, "SakuraPink");
             heartButton.Background = Brushes.White;
-            heartButton.BorderBrush = SakuraPink;
+            heartButton.Opacity = 1;
         }
         else
         {
             heartPath.Stroke = White;
             heartPath.Fill = Brushes.Transparent;
-            heartButton.Background = Frozen(Color.FromArgb(0xCC, 0x14, 0x19, 0x26));
-            heartButton.BorderBrush = Frozen(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
+            heartButton.Background = Frozen(Color.FromArgb(0x88, 0x14, 0x19, 0x26));
+            heartButton.Opacity = hovered ? 1 : 0;
         }
     }
 
@@ -273,13 +269,16 @@ public sealed class PieceTile : Border
     {
         hovered = on;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var time = TimeSpan.FromMilliseconds(on ? 180 : 140);
+        var time = TimeSpan.FromMilliseconds(on ? 190 : 150);
         zoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(on ? 1.035 : 1, time) { EasingFunction = ease });
         zoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(on ? 1.035 : 1, time) { EasingFunction = ease });
-        lift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(on ? -2 : 0, time) { EasingFunction = ease });
-        lift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(on ? -2 : 0, time) { EasingFunction = ease });
-        roundedShadow.SetResourceReference(BackgroundProperty, on ? "BrandBlue" : "CelShadowBrush");
-        chamferShadow.SetResourceReference(Shape.FillProperty, on ? "BrandBlue" : "CelShadowBrush");
+        lift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(on ? -3 : 0, time) { EasingFunction = ease });
+        caption.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, time) { EasingFunction = ease });
+        if (!isFavorite)
+        {
+            heartButton.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, time) { EasingFunction = ease });
+        }
+        roundedRim.SetResourceReference(BorderBrushProperty, on ? "BrandBlue" : "Hairline");
     }
 
     private void Open()
