@@ -9,14 +9,13 @@ namespace PrismShelf.Features.Audio;
 /// ReplayGain、WASAPI 设备切换与 6 路内存氛围混音）、A-B 区间循环与定时休眠平滑淡出；
 /// 无物理声卡时通过虚拟时钟安全降级。
 /// </summary>
-internal sealed class AudioPlaybackController : IDisposable
+internal sealed partial class AudioPlaybackController : IDisposable
 {
     private readonly NAudioEngine engine = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly Dispatcher dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
-    private readonly Random rng = new();
 
-    private IReadOnlyList<AudioTrack> queue = [];
+    private volatile IReadOnlyList<AudioTrack> queue = [];
     private int volume = 76;
     private bool isMuted;
     private AudioPlayMode playMode = AudioPlayMode.Loop;
@@ -158,17 +157,11 @@ internal sealed class AudioPlaybackController : IDisposable
         engine.Equalizer.SetAllBands(bands);
     }
 
-    /// <summary>设置当前播放队列（通常为整张原声馆或当前专辑曲目）。</summary>
-    public void SetQueue(IReadOnlyList<AudioTrack> tracks)
-    {
-        queue = tracks;
-        engine.Queue.InvalidatePreload();
-    }
-
     /// <summary>播放指定专辑的首轨；若正在播放该专辑则切换暂停/继续。</summary>
     public void PlayAlbum(AudioAlbum album)
     {
         if (album.Tracks.Count == 0) return;
+        SetQueue(album.Tracks);
         if (CurrentTrack is not null && string.Equals(CurrentTrack.AlbumId, album.Id, StringComparison.OrdinalIgnoreCase))
         {
             TogglePlay();
@@ -202,6 +195,7 @@ internal sealed class AudioPlaybackController : IDisposable
     public void PlayTrack(AudioTrack track)
     {
         if (disposed) return;
+        if (FindQueueIndex(track.FilePath) < 0) Enqueue(track);
         CurrentTrack = track;
         Position = TimeSpan.Zero;
         Duration = track.Duration > TimeSpan.Zero ? track.Duration : TimeSpan.FromMinutes(3);
@@ -212,6 +206,8 @@ internal sealed class AudioPlaybackController : IDisposable
 
         if (!engine.LoadTrack(track, TimeSpan.Zero, out var actualDur, out string? error))
         {
+            engine.Pause();
+            engine.Queue.Unload();
             IsPlaying = false;
             StatusMessage?.Invoke(this, $"无法解码当前音轨：{error ?? "格式不受支持"}");
             SyncTimer();
@@ -284,7 +280,7 @@ internal sealed class AudioPlaybackController : IDisposable
         int nextIdx = curIdx;
         for (int tries = 0; tries < 5 && nextIdx == curIdx; tries++)
         {
-            nextIdx = rng.Next(queue.Count);
+            nextIdx = Random.Shared.Next(queue.Count);
         }
         PlayTrack(queue[nextIdx]);
     }
@@ -352,25 +348,9 @@ internal sealed class AudioPlaybackController : IDisposable
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private string? ResolveNextTrackPath(string fromPath)
-    {
-        if (sleepAfterTrack || queue.Count == 0) return null;
-        if (playMode == AudioPlayMode.Single) return fromPath;
-        if (playMode == AudioPlayMode.Shuffle && queue.Count > 1)
-        {
-            int cur = FindQueueIndex(fromPath);
-            int idx = cur;
-            for (int t = 0; t < 5 && idx == cur; t++) idx = rng.Next(queue.Count);
-            return queue[idx].FilePath;
-        }
-        int curIdx = FindQueueIndex(fromPath);
-        int nextIdx = (curIdx + 1) % queue.Count;
-        return queue[nextIdx].FilePath;
-    }
-
     private void OnGaplessTransitioned(string nextPath, TimeSpan actualDuration)
     {
-        if (disposed) return;
+        if (disposed || engine.Queue.CurrentFilePath != nextPath) return;
         var nextTrack = queue.FirstOrDefault(t => string.Equals(t.FilePath, nextPath, StringComparison.OrdinalIgnoreCase));
         if (nextTrack is not null)
         {
@@ -386,7 +366,7 @@ internal sealed class AudioPlaybackController : IDisposable
 
     private void OnQueueEnded()
     {
-        if (disposed) return;
+        if (disposed || !IsPlaying || engine.Queue.IsPlaying) return;
         if (sleepAfterTrack)
         {
             sleepAfterTrack = false;
@@ -405,31 +385,6 @@ internal sealed class AudioPlaybackController : IDisposable
             return;
         }
         Step(1);
-    }
-
-    private void Step(int dir)
-    {
-        if (queue.Count == 0) return;
-        if (playMode == AudioPlayMode.Shuffle)
-        {
-            PlayRandom();
-            return;
-        }
-        int idx = CurrentTrack is null ? 0 : FindQueueIndex(CurrentTrack.FilePath);
-        int nextIdx = (idx + dir + queue.Count) % queue.Count;
-        PlayTrack(queue[nextIdx]);
-    }
-
-    private int FindQueueIndex(string filePath)
-    {
-        for (int i = 0; i < queue.Count; i++)
-        {
-            if (string.Equals(queue[i].FilePath, filePath, StringComparison.OrdinalIgnoreCase))
-            {
-                return i;
-            }
-        }
-        return 0;
     }
 
     private void OnTick()

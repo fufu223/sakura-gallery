@@ -10,6 +10,8 @@ internal enum AudioPlayMode
     Shuffle,
 }
 
+internal sealed record LyricCue(TimeSpan Time, int Start);
+
 /// <summary>单行同步歌词，支持日文原文、罗马音与中文译词。</summary>
 /// <param name="Time">该行对应的起播时间戳。</param>
 /// <param name="Primary">主歌词行（通常为原文）。</param>
@@ -17,6 +19,8 @@ internal enum AudioPlayMode
 /// <param name="Translation">可选的中文译词。</param>
 internal sealed record AudioLyricLine(TimeSpan Time, string Primary, string Secondary = "", string Translation = "")
 {
+    internal IReadOnlyList<LyricCue> Cues { get; init; } = [];
+    internal TimeSpan RepeatShift { get; init; }
     public string TimeLabel => FormatDuration(Time);
 
     public static string FormatDuration(TimeSpan duration)
@@ -104,6 +108,7 @@ internal sealed class AudioCollection
     {
         Albums = albums;
         Tracks = tracks;
+        byPath = tracks.ToDictionary(t => t.FilePath, StringComparer.OrdinalIgnoreCase);
         Composers = composers;
     }
 
@@ -114,8 +119,13 @@ internal sealed class AudioCollection
     public AudioAlbum? FindAlbum(string? albumId) =>
         Albums.FirstOrDefault(album => string.Equals(album.Id, albumId, StringComparison.OrdinalIgnoreCase));
 
-    public AudioTrack? FindTrack(string? filePath) =>
-        Tracks.FirstOrDefault(track => string.Equals(track.FilePath, filePath, StringComparison.OrdinalIgnoreCase));
+    private readonly Dictionary<string, AudioTrack> byPath;
+
+    /// <summary>按本地路径查找曲目，未入库时返回空。</summary>
+    public AudioTrack? FindTrack(string? filePath) => filePath is null ? null : byPath.GetValueOrDefault(filePath);
+
+    /// <summary>按保存顺序解析库内条目，不访问外部路径。</summary>
+    internal List<AudioTrack> Resolve(IEnumerable<string> paths) => paths.Select(FindTrack).OfType<AudioTrack>().ToList();
 }
 
 /// <summary>单路氛围白噪音的开关与音量配置。</summary>
@@ -123,6 +133,15 @@ internal sealed class AmbientChannelConfig
 {
     public bool Enabled { get; set; }
     public int Volume { get; set; } = 40;
+}
+
+/// <summary>歌单以稳定标识关联曲目路径，源目录离线时仍保留顺序。</summary>
+internal sealed class AudioPlaylist
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "";
+    public List<string> Paths { get; set; } = [];
+    public long CreatedAt { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 }
 
 /// <summary>持久化在 <c>atelier.json</c> 中的原声模块偏好（向后兼容追加字段）。</summary>
@@ -133,6 +152,10 @@ internal sealed class AudioPreferences
     public bool Muted { get; set; }
     public AudioPlayMode PlayMode { get; set; } = AudioPlayMode.Loop;
     public List<string> FavoritePaths { get; set; } = [];
+    public List<AudioPlaylist> Playlists { get; set; } = [];
+    public List<string> RecentPaths { get; set; } = [];
+    public Dictionary<string, int> LyricOffsetsMs { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string>? QueuePaths { get; set; }
     public string? LastTrackPath { get; set; }
     public double LastPositionSeconds { get; set; }
     public string OutputDeviceId { get; set; } = "";
@@ -162,6 +185,12 @@ internal sealed class AudioPreferences
         }
         EqBands = normalizedEq;
 
+        Playlists ??= [];
+        Playlists.RemoveAll(p => p is null || string.IsNullOrWhiteSpace(p.Name));
+        foreach (var list in Playlists) list.Paths ??= [];
+        RecentPaths ??= [];
+        LyricOffsetsMs ??= new(StringComparer.OrdinalIgnoreCase);
+        if (!double.IsFinite(LastPositionSeconds) || LastPositionSeconds is < 0 or > 8640000) LastPositionSeconds = 0;
         FavoritePaths = (FavoritePaths ?? [])
             .Where(path => !string.IsNullOrWhiteSpace(path))
             .Distinct(StringComparer.OrdinalIgnoreCase)

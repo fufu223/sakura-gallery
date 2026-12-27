@@ -48,10 +48,6 @@ internal static class AudioMetadataReader
     private const int MaxCoverBytes = 8 * 1024 * 1024;
     private const int MaxTextBytes = 2 * 1024 * 1024;
 
-    private static readonly Regex LrcTimestampRegex = new(
-        @"\[(?<min>\d{1,3}):(?<sec>\d{1,2})(?:[.:](?<frac>\d{1,3}))?\]",
-        RegexOptions.Compiled);
-
     private static readonly string[] CoverNames = ["cover", "folder", "front", "jacket", "album", "disc"];
     private static readonly string[] CoverExtensions = [".jpg", ".jpeg", ".png", ".webp", ".bmp"];
 
@@ -107,15 +103,7 @@ internal static class AudioMetadataReader
     internal static IReadOnlyList<AudioLyricLine> LoadSidecarLyrics(string filePath)
     {
         string lrcPath = Path.ChangeExtension(filePath, ".lrc");
-        if (!File.Exists(lrcPath)) return [];
-        try
-        {
-            return ParseLrc(File.ReadAllText(lrcPath, Encoding.UTF8));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
+        return Engine.LyricsParser.Read(lrcPath);
     }
 
     /// <summary>将内嵌封面字节缓存到个人数据目录并返回路径，失败时返回 null。</summary>
@@ -203,54 +191,7 @@ internal static class AudioMetadataReader
     }
 
     /// <summary>解析 LRC 文本，相同时间戳的连续行自动合并为三语（原文 / 罗马音 / 中文）。</summary>
-    public static IReadOnlyList<AudioLyricLine> ParseLrc(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return [];
-
-        var entries = new List<(TimeSpan Time, string Text)>();
-        foreach (string rawLine in text.Replace("\r\n", "\n").Split('\n'))
-        {
-            string line = rawLine.Trim();
-            if (line.Length == 0) continue;
-            var matches = LrcTimestampRegex.Matches(line);
-            if (matches.Count == 0) continue;
-            string content = LrcTimestampRegex.Replace(line, "").Trim();
-            if (content.Length == 0) continue;
-
-            foreach (Match m in matches)
-            {
-                int min = int.Parse(m.Groups["min"].Value);
-                int sec = int.Parse(m.Groups["sec"].Value);
-                int ms = 0;
-                string frac = m.Groups["frac"].Value;
-                if (frac.Length == 1) ms = int.Parse(frac) * 100;
-                else if (frac.Length == 2) ms = int.Parse(frac) * 10;
-                else if (frac.Length >= 3) ms = int.Parse(frac[..3]);
-                entries.Add((new TimeSpan(0, 0, min, sec, ms), content));
-            }
-        }
-
-        if (entries.Count == 0)
-        {
-            var plain = text.Replace("\r\n", "\n").Split('\n')
-                .Select(l => l.Trim())
-                .Where(l => l.Length > 0 && !l.StartsWith('['))
-                .Take(80)
-                .ToList();
-            return plain.Select((l, i) => new AudioLyricLine(TimeSpan.FromSeconds(i * 6), l)).ToList();
-        }
-
-        var grouped = new List<AudioLyricLine>();
-        foreach (var group in entries.GroupBy(e => Math.Round(e.Time.TotalMilliseconds / 50)).OrderBy(g => g.Key))
-        {
-            var texts = group.Select(x => x.Text).Distinct().ToList();
-            var time = group.First().Time;
-            if (texts.Count >= 3) grouped.Add(new AudioLyricLine(time, texts[0], texts[1], texts[2]));
-            else if (texts.Count == 2) grouped.Add(new AudioLyricLine(time, texts[0], "", texts[1]));
-            else grouped.Add(new AudioLyricLine(time, texts[0]));
-        }
-        return grouped;
-    }
+    public static IReadOnlyList<AudioLyricLine> ParseLrc(string text) => Engine.LyricsParser.Parse(text);
 
     /// <summary>依据流派、标题与目录关键词归纳伴读情绪磁带标签，确保每张唱片均可筛选。</summary>
     public static IReadOnlyList<string> InferMoods(string title, string genre, string folderName, int indexSeed)

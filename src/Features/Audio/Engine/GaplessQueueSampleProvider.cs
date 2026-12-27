@@ -405,7 +405,8 @@ internal sealed class GaplessQueueSampleProvider : ISampleProvider, IDisposable
             lock (gate)
             {
                 preloadInFlight = false;
-                if (disposed || current is null || !string.Equals(current.FilePath, fromPath, StringComparison.OrdinalIgnoreCase))
+                // 预加载期间重新排序、切歌或清空后，不允许旧请求覆盖新的顺序。
+                if (disposed || nextRequestedForPath != fromPath || current?.FilePath != fromPath)
                 {
                     discard = true;
                 }
