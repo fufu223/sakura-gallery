@@ -1,6 +1,6 @@
 # 映集 · 业务索引
 
-本分支仅维护 **V008 · 赛璐璐影棚**画集艺术室与轻小说文库。每个分支对应一个版本。设计契约见 [DESIGN.md](../DESIGN.md)，当前归档见[设计索引](../design/README.md)。
+本分支设计契约已演进至 **V009 · 雅集流光**，设计图档与实机证据已迁至 `V009-atelier-flow`。参见[设计契约](../DESIGN.md) · [V009 PRD](../docs/V009-PRD.md) · [架构拆分方案](../docs/V009-ARCHITECTURE.md) · [设计索引](../design/README.md)。
 
 | 业务编号 | 用这些词定位需求 |
 | --- | --- |
@@ -13,26 +13,28 @@
 
 ## BIZ-LAUNCH
 
-**构建、发布与默认启动**
+**构建、发布、窗口壳体与配置防损**
 
 - Windows x64 单文件发布物统一输出至 `dist/atelier/映集.exe`。脚本默认先发布再启动，`-Build` 仅发布，`-NoBuild` 复用已有产物，`-Dir` 指定只读图源。[构建脚本](../scripts/gallery.ps1) · [应用入口](../src/App.xaml.cs)
+- 声明 `PerMonitorV2` DPI 清单，移除 `AllowsTransparency` 改用原生 `WindowChrome`、`HTMAXBUTTON`（Win11 Snap Layouts）、`WM_GETMINMAXINFO` 任务栏防遮挡与多屏安全位置记忆（`WindowPlacement`）。[DPI 清单](../src/app.manifest) · [窗口服务](../src/Core/Platform/WindowChromeService.cs)
 - 无参启动直接进入画集艺术室；支持 `--empty`、`--dir`、`--width`、`--height` 与环境变量 `PRISMSHELF_ATELIER_DIR`、`PRISMSHELF_DATA`、`PRISMSHELF_SOFTWARE_RENDER`。
-- 验收需核验发布退出码 `0`、产物非空，并验证无参启动进入 `AtelierWindow`。
+- 全局异常与滚动文件日志写入 `logs\app-*.log`（保留 14 天）；统一 SQLite WAL 索引库 `prism.db`（`src/Core/Storage/AppDatabase.cs`）按 `(Size, MtimeUtc)` 缓存三馆派生元数据，遇库损坏自动隔离为 `prism.corrupt.*.db` 并重建；`atelier.json` 写盘加互斥锁并轮转 `.bak`，遇损坏 JSON 隔离为 `atelier.corrupt.*.json` 并尝试从 `.bak` 恢复。[日志](../src/Core/Diagnostics/AppLogger.cs) · [SQLite 索引](../src/Core/Storage/AppDatabase.cs) · [存储](../src/Features/Atelier/AtelierStore.cs)
+- 验收需核验发布退出码 `0`、产物非空、日志落盘、损坏配置隔离恢复及无参启动进入 `AtelierWindow`。
 
 ## BIZ-ATELIER-GALLERY
 
 **画集艺术室主壳体、四路由与双外观**
 
-- 采用右侧 `62px` 竖排折页索引栏与 `56px` 硬边通栏页眉，画布为 `18px` 点阵，`2px` 墨线与实色错位硬阴影；画集区关闭旧全窗大模糊玻璃。样式 Token 由 `AtelierStyles.xaml` 定义并随 `AtelierWindow.ApplyTheme` 切换晴空 / 星夜。[窗口](../src/Features/Atelier/AtelierWindow.xaml.cs) · [样式](../src/Features/Atelier/AtelierStyles.xaml)
-- 四路由：展厅（40/60 Hero 扉页、策展主题带、分镜拼贴墙 / 斜切透卡墙、随机换展）、典藏目录（类型筛选、三图拼贴卡、系列详情钻取）、我的收藏（实时计数、三大默认展架）、灵感探索（画师索引、双层标签与重置）。全站按钮与导轨统一接入 `src/Features/Atelier/Motion/` 下的初音未来 Fufu 物理弹簧动效（`FufuMotion`）、无阻塞 `DrawingVisual` 辉光粒子层（`FufuParticleLayer`）与基于 `SkiaSharp.Skottie` 的标准 Lottie 矢量加载动画（`RES-006`，`fufu-loading.json` / `fufu-follow-burst.json` / `fufu-unfollow.json`）。[Hero](../src/Features/Atelier/AtelierHero.cs) · [布局](../src/Features/Atelier/AtelierLayout.cs) · [卡片](../src/Features/Atelier/AtelierCards.cs) · [动效引擎](../src/Features/Atelier/Motion/FufuMotion.cs)
-- `Ctrl+K` 打开实时下拉搜索，`Ctrl+O` 打开空间与图源抽屉（切换目录、重新扫描、分级过滤、番剧 / 原声规划提示）。个人数据原子写入 `atelier.json`，源图目录全程只读。[搜索](../src/Features/Atelier/AtelierWindow.Search.cs) · [存储](../src/Features/Atelier/AtelierStore.cs)
+- 采用 V009 左侧 `82px` 浮岛导轨与 `54px` 通栏无框页眉，温润宣纸 / 星夜暗房双外观、`1px` 发丝线与柔和圆角；补齐 6 枚语义状态 Token、`AtelierFocusVisual` 键盘焦点环与窗口级统一 `ToastHost`。`AtelierWindow.xaml` 已瘦身至纯壳体（`324` 行），四路由、搜索下拉与空间抽屉拆至 `src/Features/Atelier/Gallery/` 独立控件。[窗口](../src/Features/Atelier/AtelierWindow.xaml.cs) · [样式](../src/Features/Atelier/AtelierStyles.xaml) · [Toast 宿主](../src/Core/Ui/ToastHost.xaml.cs)
+- 四路由：展厅（40/60 Hero 扉页、策展主题带、`Recycling` 虚拟化分镜墙 / 斜切透卡墙、`PageStep=56` 增量追加、随机换展）、典藏目录（`VirtualizingWrapPanel` 三图并行拼贴卡、系列详情钻取）、我的收藏（实时计数、三大默认展架 + 自定义展架 CRUD 与单图多展架归属）、灵感探索（排序、比例/4K+/格式筛选、画师索引与双层标签）。画片支持统一右键菜单、拖拽文件夹入站/拖图出站、`SmoothScroll`、`Alt+←/→`/鼠标侧键、`Home/End` 与 `F1`/`?` 速查；缩略图按 `360 / 720 / 1280` 三档解码并支持 SkiaSharp 现代格式降级、`2 GiB` LRU。[右键与壁纸](../src/Features/Atelier/AtelierPieceActions.cs) · [元信息与降级](../src/Features/Atelier/AtelierImageMeta.cs) · [缩略图](../src/Features/Atelier/AtelierThumbs.cs)
+- `Ctrl+K` 打开 120ms 防抖实时下拉搜索，`Ctrl+O` 打开空间与图源抽屉；画集扫描接入 `prism.db`（`gallery_items`）并行解码增量缓存与 `500ms` 防抖 `DirectoryWatchService` 实时监听，源图目录全程只读。[搜索](../src/Features/Atelier/AtelierWindow.Search.cs) · [目录监听](../src/Core/Storage/DirectoryWatchService.cs) · [存储](../src/Features/Atelier/AtelierStore.cs)
 - 验收：`verify-atelier.ps1 -Dataset <图库>` 覆盖 1280×800 四路由、搜索直达、双外观与 1920×1080 宽屏。[桌面验收](../verify/verify-atelier.ps1)
 
 ## BIZ-ATELIER-LIGHTBOX
 
 **嵌入式壁纸详情与同组画作缩略带**
 
-- 详情页嵌入主窗口内容区，顶栏与右侧竖排索引栏常驻，不遮盖整窗；支持 `←/→` 翻图、`Z` 原像素缩放拖拽、`I` 切换信息卡、`F` 收藏、收录评分、标签跳探索、展架切换、定位文件与设为文库壁纸。[详情页](../src/Features/Atelier/AtelierLightbox.xaml) · [交互](../src/Features/Atelier/AtelierLightbox.xaml.cs)
+- 详情页嵌入主窗口内容区，顶栏与左轨常驻；支持 `MatrixTransform` 光标居中无级缩放（`0.25×–8×`）、`Z`/双击真 1:1 原像素、`R` 旋转、`H` 水平镜像、`Space` 5s 幻灯片、`←/→` 翻图、`I` 信息栏、`F` 收藏、多展架切换、GIF 动图真播放（`XamlAnimatedGif`）、PNG AI Prompt（SD/ComfyUI/NovelAI）与 EXIF 读取复制、真实文件名展示、文库/桌面壁纸及右键菜单。[详情页](../src/Features/Atelier/AtelierLightbox.xaml) · [变换逻辑](../src/Features/Atelier/AtelierLightbox.Transform.cs) · [桌面壁纸](../src/Core/Platform/DesktopWallpaperService.cs)
 - 底部同组画作缩略带每组最多 5 张，点选同步主图、序号与信息卡；单张作品自动隐藏翻页入口和缩略带。返回来源页恢复原滚动位置。[缩略带](../src/Features/Atelier/AtelierFilmstrip.xaml)
 - 验收：核验从作品墙与搜索直达详情、缩略带翻组联动、信息卡收起与返回来源。[桌面验收](../verify/verify-atelier.ps1)
 
@@ -40,19 +42,19 @@
 
 **轻小说文库与流式虚拟化阅读**
 
-- 「书海」合并托管目录（`novels/epub`，SHA-256 去重）与自选只读目录顶层 EPUB，支持书名 / 作者筛选。壳体跟随画集晴空 / 星夜双外观；文库壁纸在顶部 `116px` 窗景档案横幅内清晰呈现，并在阅读器下作柔和底衬，可在铃铛或横幅中切换历史或默认图。最近阅读取最多 12 本，切选封面展开手风琴续读卡，缺时间戳记录排末尾。馆藏支持「封面精装墙 / 书脊目录表」双视图切换。[壁纸](../src/Features/Atelier/AtelierWindow.NovelWallpaper.cs) · [最近阅读](../src/Features/Novels/NovelRecentStrip.xaml)
-- 「珍藏」支持分组筛选胶囊并按自定义分组排列大封面，留空归入「未分组」。支持本地 EPUB 复制与轻之国度单本书籍页公开 `.epub` 直链导入，失败或取消不留半成品。[原档导入](../src/Features/Novels/NativeNovelImport.cs) · [文本导入](../src/Features/Novels/NovelImport.cs)
-- 阅读器外框随全局晴空 / 星夜双外观同步，按书脊流式解析（`EpubReaderChapter`，XHTML 上限 32 MiB），视口复用控件并按需载入插画。支持目录、左右键切章、插画放大、专注、字号 / 行距，以及独立于艺术室的晴空纸页 / 星夜深读外观（`NovelReaderSettings.NightMode` 默认 `false` 兼容旧配置）。[章节核心](../src/Features/Reading/EpubReaderChapter.cs) · [阅读器](../src/Features/Novels/NovelReaderView.xaml.cs)
+- 书架独立为 `NovelShelfView`（通过回调契约与主窗解耦）。「书海」通过 `NovelShelf.ScanMerged` 并行扫描托管目录（`novels/epub`）与自选只读目录顶层 EPUB，复用 `prism.db`（`novel_books`）元数据与 `novels/covers/<sha256>.jpg` 缩略封面缓存并接入 `500ms` 防抖监听，按 SHA-256 去重（托管优先、同名异版补文件名区分），进度与珍藏键优先按 `sha256:<hash>` 存储并兼容旧路径。封面墙（`VirtualizingWrapPanel`）与书脊表均启用 `Recycling` 虚拟化；支持 150ms 防抖筛选、两行书名截断、释放隐藏 `ItemsSource`、最近阅读（`Shift+滚轮` 横向切书）与窗景横幅壁纸。[书架视图](../src/Features/Novels/NovelShelfView.xaml.cs) · [书架核心](../src/Features/Novels/NovelShelf.cs) · [壁纸](../src/Features/Atelier/AtelierWindow.NovelWallpaper.cs) · [最近阅读](../src/Features/Novels/NovelRecentStrip.xaml)
+- 「珍藏」支持分组筛选胶囊并按自定义分组排列大封面，留空归入「未分组」。支持本地 EPUB 复制（允许纯文字/无封面但须含至少 1 个可读章节）与轻之国度单本书籍页公开 `.epub` 直链导入，失败或取消不留半成品。[原档导入](../src/Features/Novels/NativeNovelImport.cs) · [文本导入](../src/Features/Novels/NovelImport.cs)
+- 阅读器外框随全局晴空 / 星夜双外观同步，按书脊流式解析（`EpubReaderChapter`，XHTML 上限 32 MiB），视口复用控件并按需载入插画；单屏可读短章进度计为 `1.0`（文案保留「本章一屏可读」）。支持目录、左右键切章、插画放大、专注、字号 / 行距，以及独立于艺术室的晴空纸页 / 星夜深读外观（`NovelReaderSettings.NightMode` 默认 `false` 兼容旧配置）。[章节核心](../src/Features/Reading/EpubReaderChapter.cs) · [阅读器](../src/Features/Novels/NovelReaderView.xaml.cs)
 - 验收：`-NovelOnly -NovelBooks <目录>` 验证筛选、珍藏分组、切章、独立阅读外观与重启续读；`-NovelOnly -NovelStress` 验证首屏控件数与长章末段恢复。[桌面验收](../verify/verify-atelier.ps1)
 
 ## BIZ-ATELIER-BGM
 
 **原声唱片馆（方案 A · 赛璐璐唱片行）与跨馆伴读**
 
-- 独立组件位于 `src/Features/Audio/`（`CMP-018`），零外部 NuGet 依赖。首次切入右侧 `RailAudioBtn` 时惰性只读扫描 `Audio.Directory`（支持 FLAC / WAV / MP3 / M4A 等与目录封面 / 同名 `.lrc` 三语歌词），全程不改写原目录。[目录扫描](../src/Features/Audio/AudioCatalog.cs) · [标签解析](../src/Features/Audio/AudioMetadataReader.cs)
+- 独立组件位于 `src/Features/Audio/`（`CMP-018`），TFM 升级为 `net8.0-windows10.0.19041.0` 以原生解锁 WinRT SMTC。首次切入 `RailAudioBtn` 时惰性只读扫描 `Audio.Directory`（基于 `ATL.NET` 解析 FLAC / WAV / MP3 / M4A / AAC / OGG / Opus / WMA / ALAC / AIFF，保留 WAV `LIST/INFO` 补充兼容、多碟排序与 ReplayGain/内嵌封面/同名 `.lrc` 三语歌词），复用 `prism.db`（`audio_tracks`）与 `<dataRoot>\audio-covers\` 缓存并接入 `500ms` 防抖实时监听，全程不改写原目录。[目录扫描](../src/Features/Audio/AudioCatalog.cs) · [标签解析](../src/Features/Audio/AudioMetadataReader.cs)
 - 四子路由：唱片架（40/60 CD 侧标 Obi + 旋转唱片盘扉页、伴读情绪磁带条、3 列唱片墙、当前专辑曲目清单与氛围白噪音快捷卡）、专辑库、珍藏歌单（红心曲目）、作曲家索引。[视图](../src/Features/Audio/BgmShelfView.xaml.cs) · [主窗集成](../src/Features/Atelier/AtelierWindow.Bgm.cs)
-- 底部 `68px` 播控条提供播停、上下曲、循环模式、A-B 区间循环、进度跳转、静音音量、三语同步歌词与小册子抽屉（点击歌词跳时）、6 路本地合成氛围白噪音混音器（3 键伴读预设）、播放队列与定时休眠平滑淡出。[播控引擎](../src/Features/Audio/AudioPlaybackController.cs) · [氛围合成](../src/Features/Audio/AmbientAudioEngine.cs)
-- 偏好持久化至 `atelier.json` 的向后兼容节点 `Audio`；切换至画集或文库时原声不中断，窗口底部居中悬浮非阻塞**跨馆伴读灵动胶囊**（`BgmCompanionPill`，在番剧馆内自动隐藏避免遮挡海报）；全屏歌词页柔焦背景与黑胶盘启用 `BitmapCache` 与 30fps 限帧，切离视图时自动暂停旋转动画。
+- 底部 `70px` 播控坞采用统一 **NAudio 48kHz / 2ch / IEEE Float** 单混音图：`GaplessQueueSampleProvider`（后台 ≤5s 预加载、无缝切曲、0–8s 等功率交叉淡入）、`ReplayGain` 防削波、10 段参量 `EQ`（`31Hz–16kHz` ±12dB）、对数音量与 50ms 淡入淡出防爆音、`MixingSampleProvider`、软削波限制器与 `WasapiOut`（Shared/Exclusive 热切换及无声卡虚拟时钟降级）；6 路氛围白噪音改为纯内存 `12.0s` Hann 窗闭环合成（零临时 WAV），休眠归零同步复位开关；集成 Windows SMTC 与任务栏 `ThumbButtonInfo`。[音频引擎](../src/Features/Audio/Engine/NAudioEngine.cs) · [播控器](../src/Features/Audio/AudioPlaybackController.cs) · [氛围混音](../src/Features/Audio/Engine/AmbientMixerProvider.cs) · [SMTC](../src/Features/Audio/Engine/SmtcBridge.cs)
+- 偏好持久化至 `atelier.json` 的向后兼容节点 `Audio`（含设备 ID、独占开关、交叉淡入、ReplayGain 与 10 段 EQ）；切换至画集或文库时原声不中断，窗口底部居中悬浮非阻塞**跨馆伴读灵动胶囊**（`BgmCompanionPill`，在番剧馆内自动隐藏）。
 - 验收：`verify-atelier.ps1 -BgmOnly` 验证空态、WAV `LIST/INFO` 与封面/LRC 解析、原目录只读哈希、A-B 打点、搜索过滤、歌词抽屉、双外观及跨馆伴读胶囊。[桌面验收](../verify/verify-atelier.ps1)
 
 ## BIZ-ATELIER-ANIME

@@ -1,21 +1,25 @@
-using System.Windows.Media;
+using System.Windows;
 using System.Windows.Threading;
+using PrismShelf.Features.Audio.Engine;
 
 namespace PrismShelf.Features.Audio;
 
 /// <summary>
-/// UI 线程原声播放控制器。封装 <see cref="MediaPlayer"/>、A-B 区间循环、定时休眠平滑淡出、
-/// 播放队列与 <see cref="AmbientAudioEngine"/> 联动；在无声卡环境下依然安全降级不崩溃。
+/// UI 线程原声播放控制器。封装 <see cref="NAudioEngine"/>（48kHz 无缝播控、10 段 EQ、
+/// ReplayGain、WASAPI 设备切换与 6 路内存氛围混音）、A-B 区间循环与定时休眠平滑淡出；
+/// 无物理声卡时通过虚拟时钟安全降级。
 /// </summary>
 internal sealed class AudioPlaybackController : IDisposable
 {
-    private readonly MediaPlayer player = new();
+    private readonly NAudioEngine engine = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly Dispatcher dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
     private readonly Random rng = new();
 
     private IReadOnlyList<AudioTrack> queue = [];
     private int volume = 76;
     private bool isMuted;
+    private AudioPlayMode playMode = AudioPlayMode.Loop;
     private DateTimeOffset? sleepDeadline;
     private bool sleepAfterTrack;
     private double fadeFactor = 1.0;
@@ -23,35 +27,49 @@ internal sealed class AudioPlaybackController : IDisposable
 
     public AudioPlaybackController()
     {
-        Ambient = new AmbientAudioEngine();
-        player.MediaOpened += (_, _) =>
+        engine.StatusMessage += (_, msg) => dispatcher.BeginInvoke(() =>
         {
-            if (player.NaturalDuration.HasTimeSpan && CurrentTrack is not null)
-            {
-                Duration = player.NaturalDuration.TimeSpan;
-            }
-            StateChanged?.Invoke(this, EventArgs.Empty);
-        };
-        player.MediaEnded += (_, _) => HandleMediaEnded();
-        player.MediaFailed += (_, e) =>
+            if (!disposed) StatusMessage?.Invoke(this, msg);
+        });
+        engine.Ambient.StateChanged += (_, _) =>
         {
-            StatusMessage?.Invoke(this, $"无法解码当前音轨：{e.ErrorException?.Message ?? "格式不受支持"}");
-            IsPlaying = false;
-            StateChanged?.Invoke(this, EventArgs.Empty);
+            engine.EnsureAmbientOutput();
         };
+        engine.Queue.ResolveNextTrackPath = ResolveNextTrackPath;
+        engine.Queue.TrackTransitioned += (nextPath, actualDur) =>
+            dispatcher.BeginInvoke(() => OnGaplessTransitioned(nextPath, actualDur));
+        engine.Queue.QueueEnded += () =>
+            dispatcher.BeginInvoke(OnQueueEnded);
+
+        ApplyVolume();
         timer.Tick += (_, _) => OnTick();
-        timer.Start();
     }
 
-    public AmbientAudioEngine Ambient { get; }
+    public AmbientMixerProvider Ambient => engine.Ambient;
     public AudioTrack? CurrentTrack { get; private set; }
     public bool IsPlaying { get; private set; }
-    public AudioPlayMode PlayMode { get; set; } = AudioPlayMode.Loop;
     public TimeSpan Position { get; private set; }
     public TimeSpan Duration { get; private set; }
     public TimeSpan? LoopA { get; private set; }
     public TimeSpan? LoopB { get; private set; }
     public bool HasActiveSession => CurrentTrack is not null;
+
+    public AudioPlayMode PlayMode
+    {
+        get => playMode;
+        set
+        {
+            playMode = value;
+            engine.Queue.InvalidatePreload();
+        }
+    }
+
+    public string OutputDeviceId => engine.OutputDeviceId;
+    public bool WasapiExclusive => engine.WasapiExclusive;
+    public double CrossfadeSeconds => engine.Queue.CrossfadeSeconds;
+    public bool ReplayGainEnabled => engine.ReplayGain.Enabled;
+    public bool EqEnabled => engine.Equalizer.Enabled;
+    public double[] EqBands => engine.Equalizer.GetBands();
 
     public int Volume
     {
@@ -91,8 +109,61 @@ internal sealed class AudioPlaybackController : IDisposable
     public event EventHandler? StateChanged;
     public event EventHandler<string>? StatusMessage;
 
+    public IReadOnlyList<AudioOutputDeviceInfo> ListOutputDevices() => NAudioEngine.ListOutputDevices();
+
+    /// <summary>从 <c>atelier.json</c> 恢复音频引擎偏好（音量、输出设备、EQ、交叉淡入与 ReplayGain）。</summary>
+    public void ApplyPreferences(AudioPreferences prefs)
+    {
+        volume = Math.Clamp(prefs.Volume, 0, 100);
+        isMuted = prefs.Muted;
+        playMode = prefs.PlayMode;
+        engine.Queue.CrossfadeSeconds = prefs.CrossfadeSeconds;
+        engine.ReplayGain.Enabled = prefs.ReplayGainEnabled;
+        engine.Equalizer.SetAllBands(prefs.EqBands);
+        engine.Equalizer.Enabled = prefs.EqEnabled;
+        engine.SetOutputDevice(prefs.OutputDeviceId, prefs.WasapiExclusive);
+        engine.Ambient.LoadConfigs(prefs.AmbientChannels, startPlayers: false);
+        ApplyVolume();
+    }
+
+    public void SetOutputDevice(string? deviceId, bool exclusive)
+    {
+        engine.SetOutputDevice(deviceId, exclusive);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetCrossfade(double seconds)
+    {
+        engine.Queue.CrossfadeSeconds = Math.Clamp(seconds, 0, 8);
+        engine.Queue.InvalidatePreload();
+    }
+
+    public void SetReplayGain(bool enabled)
+    {
+        engine.ReplayGain.Enabled = enabled;
+    }
+
+    public void SetEqEnabled(bool enabled)
+    {
+        engine.Equalizer.Enabled = enabled;
+    }
+
+    public void SetEqBand(int index, double gainDb)
+    {
+        engine.Equalizer.SetBand(index, gainDb);
+    }
+
+    public void SetEqAllBands(IReadOnlyList<double> bands)
+    {
+        engine.Equalizer.SetAllBands(bands);
+    }
+
     /// <summary>设置当前播放队列（通常为整张原声馆或当前专辑曲目）。</summary>
-    public void SetQueue(IReadOnlyList<AudioTrack> tracks) => queue = tracks;
+    public void SetQueue(IReadOnlyList<AudioTrack> tracks)
+    {
+        queue = tracks;
+        engine.Queue.InvalidatePreload();
+    }
 
     /// <summary>播放指定专辑的首轨；若正在播放该专辑则切换暂停/继续。</summary>
     public void PlayAlbum(AudioAlbum album)
@@ -104,6 +175,27 @@ internal sealed class AudioPlaybackController : IDisposable
             return;
         }
         PlayTrack(album.Tracks[0]);
+    }
+
+    /// <summary>准备并定位到指定曲目与断点，但保持暂停待播（用于启动断点续播恢复）。</summary>
+    internal void PrepareTrack(AudioTrack track, TimeSpan position)
+    {
+        if (disposed) return;
+        CurrentTrack = track;
+        Duration = track.Duration > TimeSpan.Zero ? track.Duration : TimeSpan.FromMinutes(3);
+        TimeSpan clamped = position < TimeSpan.Zero ? TimeSpan.Zero : position > Duration ? Duration : position;
+        Position = clamped;
+        LoopA = null;
+        LoopB = null;
+        IsPlaying = false;
+        if (engine.LoadTrack(track, clamped, out var actualDur, out _) && actualDur > TimeSpan.Zero)
+        {
+            Duration = actualDur;
+            if (Position > Duration) Position = Duration;
+        }
+        ApplyVolume();
+        SyncTimer();
+        StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>立即加载并播放指定曲目。</summary>
@@ -118,18 +210,20 @@ internal sealed class AudioPlaybackController : IDisposable
         fadeFactor = 1.0;
         Ambient.SetFadeFactor(1.0);
 
-        try
-        {
-            player.Open(new Uri(track.FilePath));
-            ApplyVolume();
-            player.Play();
-            IsPlaying = true;
-        }
-        catch (Exception ex) when (ex is UriFormatException or InvalidOperationException)
+        if (!engine.LoadTrack(track, TimeSpan.Zero, out var actualDur, out string? error))
         {
             IsPlaying = false;
-            StatusMessage?.Invoke(this, "播放启动失败：" + ex.Message);
+            StatusMessage?.Invoke(this, $"无法解码当前音轨：{error ?? "格式不受支持"}");
+            SyncTimer();
+            StateChanged?.Invoke(this, EventArgs.Empty);
+            return;
         }
+
+        if (actualDur > TimeSpan.Zero) Duration = actualDur;
+        ApplyVolume();
+        engine.Play();
+        IsPlaying = true;
+        SyncTimer();
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -142,24 +236,32 @@ internal sealed class AudioPlaybackController : IDisposable
             if (queue.Count > 0) PlayTrack(queue[0]);
             return;
         }
-        try
+        if (IsPlaying) Pause();
+        else Resume();
+    }
+
+    public void Pause()
+    {
+        if (disposed || !IsPlaying) return;
+        engine.Pause();
+        IsPlaying = false;
+        Position = engine.Position;
+        SyncTimer();
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Resume()
+    {
+        if (disposed || CurrentTrack is null) return;
+        if (!engine.Queue.HasStream)
         {
-            if (IsPlaying)
-            {
-                player.Pause();
-                IsPlaying = false;
-            }
-            else
-            {
-                ApplyVolume();
-                player.Play();
-                IsPlaying = true;
-            }
+            PlayTrack(CurrentTrack);
+            return;
         }
-        catch (InvalidOperationException)
-        {
-            IsPlaying = false;
-        }
+        ApplyVolume();
+        engine.Play();
+        IsPlaying = true;
+        SyncTimer();
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -193,20 +295,14 @@ internal sealed class AudioPlaybackController : IDisposable
         if (CurrentTrack is null) return;
         var clamped = position < TimeSpan.Zero ? TimeSpan.Zero : position > Duration ? Duration : position;
         Position = clamped;
-        try
-        {
-            player.Position = clamped;
-        }
-        catch (InvalidOperationException)
-        {
-        }
+        engine.Seek(clamped);
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>循环切换播放模式（列表循环 → 单曲循环 → 随机漫游）。</summary>
     public void CyclePlayMode()
     {
-        PlayMode = PlayMode switch
+        PlayMode = playMode switch
         {
             AudioPlayMode.Loop => AudioPlayMode.Single,
             AudioPlayMode.Single => AudioPlayMode.Shuffle,
@@ -248,16 +344,73 @@ internal sealed class AudioPlaybackController : IDisposable
         sleepDeadline = minutes is > 0 ? DateTimeOffset.UtcNow.AddMinutes(minutes.Value) : null;
         fadeFactor = 1.0;
         Ambient.SetFadeFactor(1.0);
+        engine.Queue.InvalidatePreload();
         ApplyVolume();
         StatusMessage?.Invoke(this, afterCurrentTrack ? "已设定：本曲结束后休眠" :
             minutes is > 0 ? $"已设定：{minutes} 分钟后平滑淡出休眠" : "已关闭定时休眠");
+        SyncTimer();
         StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private string? ResolveNextTrackPath(string fromPath)
+    {
+        if (sleepAfterTrack || queue.Count == 0) return null;
+        if (playMode == AudioPlayMode.Single) return fromPath;
+        if (playMode == AudioPlayMode.Shuffle && queue.Count > 1)
+        {
+            int cur = FindQueueIndex(fromPath);
+            int idx = cur;
+            for (int t = 0; t < 5 && idx == cur; t++) idx = rng.Next(queue.Count);
+            return queue[idx].FilePath;
+        }
+        int curIdx = FindQueueIndex(fromPath);
+        int nextIdx = (curIdx + 1) % queue.Count;
+        return queue[nextIdx].FilePath;
+    }
+
+    private void OnGaplessTransitioned(string nextPath, TimeSpan actualDuration)
+    {
+        if (disposed) return;
+        var nextTrack = queue.FirstOrDefault(t => string.Equals(t.FilePath, nextPath, StringComparison.OrdinalIgnoreCase));
+        if (nextTrack is not null)
+        {
+            CurrentTrack = nextTrack;
+            engine.ReplayGain.SetTrackGain(nextTrack.ReplayGainTrackDb, nextTrack.ReplayGainTrackPeak);
+        }
+        Duration = actualDuration > TimeSpan.Zero ? actualDuration : (nextTrack?.Duration ?? Duration);
+        Position = engine.Position;
+        LoopA = null;
+        LoopB = null;
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnQueueEnded()
+    {
+        if (disposed) return;
+        if (sleepAfterTrack)
+        {
+            sleepAfterTrack = false;
+            IsPlaying = false;
+            engine.Pause();
+            Ambient.PauseAll();
+            SyncTimer();
+            StatusMessage?.Invoke(this, "本曲已结束，原声与氛围声已休眠。");
+            StateChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+        if (playMode == AudioPlayMode.Single && CurrentTrack is not null)
+        {
+            Seek(TimeSpan.Zero);
+            Resume();
+            return;
+        }
+        Step(1);
     }
 
     private void Step(int dir)
     {
         if (queue.Count == 0) return;
-        if (PlayMode == AudioPlayMode.Shuffle)
+        if (playMode == AudioPlayMode.Shuffle)
         {
             PlayRandom();
             return;
@@ -279,42 +432,14 @@ internal sealed class AudioPlaybackController : IDisposable
         return 0;
     }
 
-    private void HandleMediaEnded()
-    {
-        if (sleepAfterTrack)
-        {
-            sleepAfterTrack = false;
-            IsPlaying = false;
-            Ambient.PauseAll();
-            StatusMessage?.Invoke(this, "本曲已结束，原声与氛围声已休眠。");
-            StateChanged?.Invoke(this, EventArgs.Empty);
-            return;
-        }
-        if (PlayMode == AudioPlayMode.Single && CurrentTrack is not null)
-        {
-            Seek(TimeSpan.Zero);
-            player.Play();
-            return;
-        }
-        Step(1);
-    }
-
     private void OnTick()
     {
         bool changed = false;
         if (IsPlaying && CurrentTrack is not null)
         {
-            try
-            {
-                Position = player.Position;
-                if (player.NaturalDuration.HasTimeSpan && player.NaturalDuration.TimeSpan > TimeSpan.Zero)
-                {
-                    Duration = player.NaturalDuration.TimeSpan;
-                }
-            }
-            catch (InvalidOperationException)
-            {
-            }
+            Position = engine.Position;
+            var dur = engine.Duration;
+            if (dur > TimeSpan.Zero) Duration = dur;
 
             if (LoopA is { } a && LoopB is { } b && Position >= b)
             {
@@ -330,11 +455,12 @@ internal sealed class AudioPlaybackController : IDisposable
             {
                 sleepDeadline = null;
                 fadeFactor = 1.0;
-                player.Pause();
                 IsPlaying = false;
+                engine.Pause();
                 Ambient.PauseAll();
                 Ambient.SetFadeFactor(1.0);
                 ApplyVolume();
+                SyncTimer();
                 StatusMessage?.Invoke(this, "定时休眠已触发，晚安。");
                 changed = true;
             }
@@ -353,9 +479,24 @@ internal sealed class AudioPlaybackController : IDisposable
         }
     }
 
+    private void SyncTimer()
+    {
+        bool shouldTick = !disposed && (IsPlaying || sleepDeadline is not null);
+        if (shouldTick)
+        {
+            if (!timer.IsEnabled) timer.Start();
+        }
+        else if (timer.IsEnabled)
+        {
+            timer.Stop();
+        }
+    }
+
     private void ApplyVolume()
     {
-        player.Volume = isMuted ? 0 : (volume / 100.0) * fadeFactor;
+        engine.Volume.Volume01 = volume / 100f;
+        engine.Volume.Muted = isMuted;
+        engine.Volume.FadeFactor = (float)fadeFactor;
     }
 
     public void Dispose()
@@ -363,14 +504,6 @@ internal sealed class AudioPlaybackController : IDisposable
         if (disposed) return;
         disposed = true;
         timer.Stop();
-        Ambient.Dispose();
-        try
-        {
-            player.Stop();
-            player.Close();
-        }
-        catch (InvalidOperationException)
-        {
-        }
+        engine.Dispose();
     }
 }

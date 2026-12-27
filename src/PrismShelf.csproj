@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -10,15 +10,24 @@
     <Version>5.0.0</Version>
     <Description>映集 · 画集艺术室、轻小说文库、原声唱片馆与在线番剧放映馆</Description>
     <ApplicationIcon>Assets\SakuraGallery.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>embedded</DebugType>
     <NuGetAudit>false</NuGetAudit>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <RestoreSources>https://api.nuget.org/v3/index.json;$(MSBuildThisFileDirectory)</RestoreSources>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
+    <PackageReference Include="Serilog" Version="4.2.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
     <PackageReference Include="SkiaSharp.Skottie" Version="2.88.9" />
     <PackageReference Include="SkiaSharp.Views.WPF" Version="2.88.9" />
+    <PackageReference Include="VirtualizingWrapPanel" Version="2.1.0" />
+    <PackageReference Include="XamlAnimatedGif" Version="2.3.1" />
+    <PackageReference Include="z440.atl.core" Version="6.14.0" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\SakuraGallery.ico" />

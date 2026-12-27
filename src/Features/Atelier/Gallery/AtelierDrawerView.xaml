@@ -1,0 +1,80 @@
+<UserControl x:Class="PrismShelf.Atelier.Gallery.AtelierDrawerView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  WindowChrome.IsHitTestVisibleInChrome="True"
+  AutomationProperties.AutomationId="AtelierDrawer"
+  Visibility="Collapsed" Opacity="0">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="388"/>
+    </Grid.ColumnDefinitions>
+    <Border Grid.Column="0" Background="{DynamicResource ScrimBackdropBrush}" MouseLeftButtonDown="BackdropMouseDown"/>
+    <Border Grid.Column="1" Background="{DynamicResource DrawerBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1,0,0,0" Padding="24,22">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+          <Button x:Name="DrawerCloseBtn" DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierDrawerClose" AutomationProperties.Name="关闭收藏空间" Style="{DynamicResource GhostIconButton}" Click="CloseClick"/>
+          <TextBlock Text="收藏空间与图源" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="本地图片目录全程只读；收藏展架、偏好与缩略缓存独立保存在个人数据目录。" FontSize="11.5" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" Margin="0,16,0,0"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <TextBlock Text="当前画集图源" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,8"/>
+            <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock x:Name="DrawerSourceName" Text="尚未选择目录" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,4"/>
+                <TextBlock x:Name="DrawerSourcePath" Text="请选择本地图片文件夹" FontSize="12" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+            <Grid Margin="0,0,0,24">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <Button Grid.Column="0" AutomationProperties.AutomationId="AtelierDrawerPick" Content="选择图片目录" Style="{DynamicResource PrimaryActionButton}" Padding="14,9" Click="PickFolderClick"/>
+              <Button Grid.Column="2" AutomationProperties.AutomationId="AtelierDrawerRescan" Content="重新扫描" Padding="16,9" Click="RescanClick"/>
+            </Grid>
+
+            <Border Height="1" Background="{DynamicResource Hairline}" Margin="0,0,0,20"/>
+            <TextBlock Text="展品分级过滤" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,10"/>
+            <Grid Margin="0,0,0,24">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Button x:Name="RatingSafeBtn" AutomationProperties.AutomationId="AtelierRatingSafe" Grid.Column="0" Content="全年龄精选" Style="{DynamicResource SegmentChipButton}" Padding="12,9" Click="RatingSafeClick"/>
+              <Button x:Name="RatingAllBtn" AutomationProperties.AutomationId="AtelierRatingAll" Grid.Column="2" Content="全部收录" Style="{DynamicResource SegmentChipButton}" Padding="12,9" Click="RatingAllClick"/>
+            </Grid>
+
+            <Border Height="1" Background="{DynamicResource Hairline}" Margin="0,0,0,20"/>
+            <TextBlock Text="其他馆藏" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,10"/>
+            <StackPanel>
+              <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,8">
+                <StackPanel>
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="进入放映馆" Style="{DynamicResource SegmentChipButton}" Padding="9,3" FontSize="11" Click="AnimeOpenClick"/>
+                    <TextBlock Text="在线番剧放映馆" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
+                  </DockPanel>
+                  <TextBlock x:Name="DrawerAnimeStatus" Text="Bangumi 目录已就绪" FontSize="11" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" Margin="0,6,0,8"/>
+                  <Button Content="管理开源规则源" Padding="10,5" FontSize="11.5" HorizontalAlignment="Left" Click="AnimeSourcesClick"/>
+                </StackPanel>
+              </Border>
+              <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="14,12">
+                <StackPanel>
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="进入唱片馆" Style="{DynamicResource SegmentChipButton}" Padding="9,3" FontSize="11" Click="AudioOpenClick"/>
+                    <TextBlock Text="原声唱片馆" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
+                  </DockPanel>
+                  <TextBlock x:Name="DrawerAudioPath" Text="尚未选择原声目录" FontSize="11" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" Margin="0,6,0,8"/>
+                  <Button Content="选择原声目录" Padding="10,5" FontSize="11.5" HorizontalAlignment="Left" Click="AudioPickClick"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

@@ -150,11 +150,12 @@ internal sealed record AnimeStreamLine(
     bool IsWebPage = false,
     IReadOnlyDictionary<string, string>? Headers = null);
 
-/// <summary>轻量滚动弹幕条目。</summary>
+/// <summary>轻量滚动/固定弹幕条目（mode: 1=滚动, 4=底部, 5=顶部）。</summary>
 internal sealed record AnimeDanmakuItem(
     double TimeSeconds,
     string Text,
-    string ColorHex = "#FFFFFF");
+    string ColorHex = "#FFFFFF",
+    int Mode = 1);
 
 /// <summary>单部番剧的在线观看断点与偏好源记录。</summary>
 internal sealed class AnimeWatchRecord
@@ -391,6 +392,9 @@ internal sealed class AnimePreferences
     public string UpscaleMode { get; set; } = "off";
     public string AspectMode { get; set; } = "contain";
     public string? PreferredSourceId { get; set; }
+    public string DanmakuApiBase { get; set; } = "";
+    public string DanmakuAppId { get; set; } = "";
+    public string DanmakuAppSecret { get; set; } = "";
 
     /// <summary>补全缺失字段并裁剪非法数值，兼容旧版 JSON 存档。</summary>
     public AnimePreferences Normalize()

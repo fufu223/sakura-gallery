@@ -69,7 +69,7 @@ internal static partial class NativeNovelImport
         {
             throw new InvalidDataException("EPUB 文件超过 512 MiB。");
         }
-        return await PublishAsync(stream, folder, true, null, token).ConfigureAwait(false);
+        return await PublishAsync(stream, folder, requireIllustrated: false, null, token).ConfigureAwait(false);
     }
 
     private static bool IsSite(Uri address) => address.IsAbsoluteUri && address.Scheme == Uri.UriSchemeHttps &&
@@ -127,6 +127,10 @@ internal static partial class NativeNovelImport
                 if (requireIllustrated)
                 {
                     opened.ValidateCompleteIllustrated(token);
+                }
+                else if (opened.Chapters.Count == 0)
+                {
+                    throw new InvalidDataException("该 EPUB 不包含可读章节，未收入书架。");
                 }
                 return opened;
             }, token).ConfigureAwait(false);

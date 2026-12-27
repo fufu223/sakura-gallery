@@ -103,6 +103,7 @@ internal sealed class CollectionCardModel
     public required AtelierPiece Lead { get; init; }
     public AtelierPiece? Sub1 { get; init; }
     public AtelierPiece? Sub2 { get; init; }
+    public double CardWidth { get; init; } = 320;
     public string CountLabel => $"{Chapter.Pieces.Count} 幅";
 }
 
@@ -152,10 +153,28 @@ internal static class AtelierWallBuilder
         bool chamfered,
         int displayLimit)
     {
-        var items = new List<FlowItem>();
-        if (pieces.Count == 0) return items;
+        if (pieces.Count == 0) return [];
+        int count = Math.Min(pieces.Count, displayLimit);
+        return BuildWallSlice(pieces, 0, count, inner, margin, chamfered, pieces.Count > count);
+    }
 
-        var shown = pieces.Count > displayLimit ? pieces.Take(displayLimit).ToList() : pieces;
+    /// <summary>生成指定区间的展墙行序列，用于「继续展开更多」增量追加而不重置整表。</summary>
+    public static List<FlowItem> BuildWallSlice(
+        IReadOnlyList<AtelierPiece> pieces,
+        int startIndex,
+        int takeCount,
+        double inner,
+        double margin,
+        bool chamfered,
+        bool hasMore)
+    {
+        var items = new List<FlowItem>();
+        if (startIndex >= pieces.Count || takeCount <= 0) return items;
+
+        int end = Math.Min(pieces.Count, startIndex + takeCount);
+        var shown = startIndex == 0 && end == pieces.Count
+            ? pieces
+            : pieces.Skip(startIndex).Take(end - startIndex).ToList();
         if (shown.Count < 4)
         {
             BuildSmall(shown, inner, margin, chamfered, items);
@@ -165,13 +184,13 @@ internal static class AtelierWallBuilder
             BuildBentoModules(shown, inner, margin, chamfered, items);
         }
 
-        if (pieces.Count > displayLimit)
+        if (hasMore)
         {
             items.Add(new WallMoreItem
             {
                 Height = 76,
                 Margin = margin,
-                Label = $"继续展开更多展品（已展 {shown.Count} / {pieces.Count} 幅）",
+                Label = $"继续展开更多展品（已展 {end} / {pieces.Count} 幅）",
             });
         }
 
@@ -198,9 +217,9 @@ internal static class AtelierWallBuilder
                 Margin = margin,
                 Tiles =
                 [
-                    new TileSlot(pieces[0], 0, 0, leadW, leadH, AtelierThumbs.Large, chamfered, BadgeOf(pieces[0])),
-                    new TileSlot(pieces[1], leadW + Gap, 0, sideW, sideH, AtelierThumbs.Small, chamfered, BadgeOf(pieces[1])),
-                    new TileSlot(pieces[2], leadW + Gap, sideH + Gap, sideW, sideH, AtelierThumbs.Small, chamfered, BadgeOf(pieces[2])),
+                    new TileSlot(pieces[0], 0, 0, leadW, leadH, AtelierThumbs.TierFor(leadW, leadH), chamfered, BadgeOf(pieces[0])),
+                    new TileSlot(pieces[1], leadW + Gap, 0, sideW, sideH, AtelierThumbs.TierFor(sideW, sideH), chamfered, BadgeOf(pieces[1])),
+                    new TileSlot(pieces[2], leadW + Gap, sideH + Gap, sideW, sideH, AtelierThumbs.TierFor(sideW, sideH), chamfered, BadgeOf(pieces[2])),
                 ],
             });
             index = 3;
@@ -264,19 +283,23 @@ internal static class AtelierWallBuilder
         double y2 = (rowH + Gap) * 2;
         var quad = new[] { pieces[start], pieces[start + 1], pieces[start + 2], pieces[start + 3], pieces[start + 4], pieces[start + 5], pieces[start + 6] };
 
+        double leadEdge = rowH * 2 + Gap;
+        int tierSmall = AtelierThumbs.TierFor(colW, rowH);
+        int tierWide = AtelierThumbs.TierFor(w2, rowH);
+        int tierLead = AtelierThumbs.TierFor(w2, leadEdge);
         return new TilesItem
         {
             Height = rowH * 3 + Gap * 3,
             Margin = margin,
             Tiles =
             [
-                new TileSlot(quad[0], 0, 0, w2, rowH * 2 + Gap, AtelierThumbs.Large, chamfered, BadgeOf(quad[0])),
-                new TileSlot(quad[1], x2, 0, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[1])),
-                new TileSlot(quad[2], x3, 0, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[2])),
-                new TileSlot(quad[3], x2, y1, w2, rowH, AtelierThumbs.Large, chamfered, BadgeOf(quad[3])),
-                new TileSlot(quad[4], 0, y2, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[4])),
-                new TileSlot(quad[5], colW + Gap, y2, w2, rowH, AtelierThumbs.Large, chamfered, BadgeOf(quad[5])),
-                new TileSlot(quad[6], x3, y2, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[6])),
+                new TileSlot(quad[0], 0, 0, w2, leadEdge, tierLead, chamfered, BadgeOf(quad[0])),
+                new TileSlot(quad[1], x2, 0, colW, rowH, tierSmall, chamfered, BadgeOf(quad[1])),
+                new TileSlot(quad[2], x3, 0, colW, rowH, tierSmall, chamfered, BadgeOf(quad[2])),
+                new TileSlot(quad[3], x2, y1, w2, rowH, tierWide, chamfered, BadgeOf(quad[3])),
+                new TileSlot(quad[4], 0, y2, colW, rowH, tierSmall, chamfered, BadgeOf(quad[4])),
+                new TileSlot(quad[5], colW + Gap, y2, w2, rowH, tierWide, chamfered, BadgeOf(quad[5])),
+                new TileSlot(quad[6], x3, y2, colW, rowH, tierSmall, chamfered, BadgeOf(quad[6])),
             ],
         };
     }
@@ -295,16 +318,20 @@ internal static class AtelierWallBuilder
         double y1 = rowH + Gap;
         var quad = new[] { pieces[start], pieces[start + 1], pieces[start + 2], pieces[start + 3] };
 
+        double leadEdge = rowH * 2 + Gap;
+        int tierSmall = AtelierThumbs.TierFor(colW, rowH);
+        int tierWide = AtelierThumbs.TierFor(w2, rowH);
+        int tierLead = AtelierThumbs.TierFor(w2, leadEdge);
         return new TilesItem
         {
             Height = rowH * 2 + Gap * 2,
             Margin = margin,
             Tiles =
             [
-                new TileSlot(quad[0], 0, 0, w2, rowH * 2 + Gap, AtelierThumbs.Large, chamfered, BadgeOf(quad[0])),
-                new TileSlot(quad[1], x2, 0, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[1])),
-                new TileSlot(quad[2], x3, 0, colW, rowH, AtelierThumbs.Small, chamfered, BadgeOf(quad[2])),
-                new TileSlot(quad[3], x2, y1, w2, rowH, AtelierThumbs.Large, chamfered, BadgeOf(quad[3])),
+                new TileSlot(quad[0], 0, 0, w2, leadEdge, tierLead, chamfered, BadgeOf(quad[0])),
+                new TileSlot(quad[1], x2, 0, colW, rowH, tierSmall, chamfered, BadgeOf(quad[1])),
+                new TileSlot(quad[2], x3, 0, colW, rowH, tierSmall, chamfered, BadgeOf(quad[2])),
+                new TileSlot(quad[3], x2, y1, w2, rowH, tierWide, chamfered, BadgeOf(quad[3])),
             ],
         };
     }
@@ -324,7 +351,7 @@ internal static class AtelierWallBuilder
             var piece = pieces[row.Start + i];
             double width = Math.Round(piece.Aspect * row.Height);
             if (row.Filled && i == row.Count - 1) width = Math.Max(1, inner - left);
-            int edge = height > 320 || width > 560 ? AtelierThumbs.Large : AtelierThumbs.Small;
+            int edge = AtelierThumbs.TierFor(width, height);
             tiles.Add(new TileSlot(piece, left, 0, width, height, edge, chamfered, BadgeOf(piece)));
             left += width + Gap;
         }

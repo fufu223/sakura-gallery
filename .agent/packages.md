@@ -18,7 +18,7 @@
 
 ## 一个方案、一页、一次修订
 
-设计档案使用 `design/versions/VNNN-slug/PNN-slug/rNN/screen.png`。例如 `V008/P01/r01` 定位到当前版展厅首页主图。[首页主图](../design/versions/V008-atelier-cel/P01-exhibition/r01/screen.png) · [设计档案入口](../design/README.md)
+设计档案使用 `design/versions/VNNN-slug/PNN-slug/rNN/screen.png`。例如 `V009/P01/r01` 定位到当前版展厅首页主图。[首页主图](../design/versions/V009-atelier-flow/P01-exhibition/r01/screen.png) · [设计档案入口](../design/README.md)
 
 - 每个分支的文件树只保留一个当前设计版本及对应证据。更新设计版本时，旧版留在历史分支或 Git 历史中。版本目录独立存放 `README.md` 与 `manifest.tsv`。
 - 页号在版本内唯一，修订号从 `r01` 起。每个修订目录有且仅有一张主图（`screen.png` 或 `screen.jpg`）。

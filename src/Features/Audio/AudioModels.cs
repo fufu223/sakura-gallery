@@ -45,7 +45,13 @@ internal sealed record AudioTrack(
     string FormatLabel,
     TimeSpan Duration,
     IReadOnlyList<AudioLyricLine> Lyrics,
-    IReadOnlyList<string> Moods)
+    IReadOnlyList<string> Moods,
+    int DiscNumber = 1,
+    int SampleRate = 0,
+    int BitDepth = 0,
+    int BitrateKbps = 0,
+    double? ReplayGainTrackDb = null,
+    double? ReplayGainTrackPeak = null)
 {
     public string DurationLabel => AudioLyricLine.FormatDuration(Duration);
 }
@@ -128,13 +134,34 @@ internal sealed class AudioPreferences
     public AudioPlayMode PlayMode { get; set; } = AudioPlayMode.Loop;
     public List<string> FavoritePaths { get; set; } = [];
     public string? LastTrackPath { get; set; }
+    public double LastPositionSeconds { get; set; }
+    public string OutputDeviceId { get; set; } = "";
+    public bool WasapiExclusive { get; set; }
+    public double CrossfadeSeconds { get; set; }
+    public bool ReplayGainEnabled { get; set; } = true;
+    public bool EqEnabled { get; set; }
+    public double[] EqBands { get; set; } = new double[10];
     public Dictionary<string, AmbientChannelConfig> AmbientChannels { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>补全缺失字段与 6 路默认环境声，兼容旧版或不完整的 JSON 存档。</summary>
+    /// <summary>补全缺失字段、10 段 EQ 与 6 路默认环境声，兼容旧版或不完整的 JSON 存档。</summary>
     public AudioPreferences Normalize()
     {
         Directory ??= "";
+        OutputDeviceId ??= "";
         Volume = Math.Clamp(Volume, 0, 100);
+        CrossfadeSeconds = double.IsFinite(CrossfadeSeconds) ? Math.Clamp(CrossfadeSeconds, 0, 8) : 0;
+
+        var normalizedEq = new double[10];
+        if (EqBands is { Length: > 0 })
+        {
+            for (int i = 0; i < Math.Min(10, EqBands.Length); i++)
+            {
+                double v = EqBands[i];
+                normalizedEq[i] = double.IsFinite(v) ? Math.Clamp(v, -12, 12) : 0;
+            }
+        }
+        EqBands = normalizedEq;
+
         FavoritePaths = (FavoritePaths ?? [])
             .Where(path => !string.IsNullOrWhiteSpace(path))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -143,7 +170,7 @@ internal sealed class AudioPreferences
             AmbientChannels ?? [],
             StringComparer.OrdinalIgnoreCase);
 
-        foreach (var (key, defaultVolume) in AmbientAudioEngine.DefaultVolumes)
+        foreach (var (key, defaultVolume) in Engine.AmbientMixerProvider.DefaultVolumes)
         {
             if (!AmbientChannels.TryGetValue(key, out var cfg) || cfg is null)
             {

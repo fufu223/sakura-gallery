@@ -9,6 +9,8 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using PrismShelf.Atelier;
+using PrismShelf.Core.Storage;
+using PrismShelf.Features.Audio.Engine;
 
 namespace PrismShelf.Features.Audio;
 
@@ -51,8 +53,15 @@ internal sealed record BgmTrackRowItem(
 /// </summary>
 public partial class BgmShelfView : UserControl
 {
+    private static readonly HashSet<string> AudioWatchExtensions = new(
+        AudioMetadataReader.SupportedExtensions.Append(".lrc"),
+        StringComparer.OrdinalIgnoreCase);
+
     private readonly AudioPlaybackController controller = new();
+    private readonly DirectoryWatchService audioWatcher = new();
+    private readonly SmtcBridge smtc;
     private readonly DispatcherTimer statusTimer = new() { Interval = TimeSpan.FromSeconds(3.5) };
+    private readonly DispatcherTimer prefSaveDebounce = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly DoubleAnimation spinAnimation = new(0, 360, TimeSpan.FromSeconds(18))
     {
         RepeatBehavior = RepeatBehavior.Forever,
@@ -80,20 +89,49 @@ public partial class BgmShelfView : UserControl
     public BgmShelfView()
     {
         InitializeComponent();
+        smtc = new SmtcBridge(Dispatcher);
+        smtc.PlayRequested += () => controller.Resume();
+        smtc.PauseRequested += () => controller.Pause();
+        smtc.NextRequested += () => controller.Next();
+        smtc.PreviousRequested += () => controller.Previous();
+        smtc.SeekRequested += pos => controller.Seek(pos);
         Timeline.SetDesiredFrameRate(spinAnimation, 30);
         InitIcons();
         IsVisibleChanged += (_, _) => UpdateDiscAnimations();
         controller.StateChanged += (_, _) => OnPlaybackStateChanged();
+        controller.Ambient.StateChanged += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            if (store is null) return;
+            RenderQuickAmbientPills();
+            RenderLyricsAmbientChips();
+            UpdatePlayerBar();
+            PlaybackChanged?.Invoke(this, EventArgs.Empty);
+        });
         controller.StatusMessage += (_, message) => ShowStatus(message);
         statusTimer.Tick += (_, _) =>
         {
             statusTimer.Stop();
             BgmProgressCapsule.Visibility = Visibility.Collapsed;
         };
+        prefSaveDebounce.Tick += (_, _) =>
+        {
+            prefSaveDebounce.Stop();
+            SaveAudioPreferences();
+        };
         ProgressTrack.SizeChanged += (_, _) => UpdateProgressBars();
         LyricsProgressTrack.SizeChanged += (_, _) => UpdateProgressBars();
-        HeroSleeveFrame.SizeChanged += (_, e) => HeroSleeveFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 10, 10);
-        LyricsSleeveFrame.SizeChanged += (_, e) => LyricsSleeveFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
+        HeroSleeveFrame.SizeChanged += (_, e) =>
+        {
+            var clip = new RectangleGeometry(new Rect(e.NewSize), 10, 10);
+            clip.Freeze();
+            HeroSleeveFrame.Clip = clip;
+        };
+        LyricsSleeveFrame.SizeChanged += (_, e) =>
+        {
+            var clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
+            clip.Freeze();
+            LyricsSleeveFrame.Clip = clip;
+        };
     }
 
     /// <summary>顶部状态胶囊文字变化时通知宿主窗口同步。</summary>
@@ -144,6 +182,9 @@ public partial class BgmShelfView : UserControl
         "SearchBg", "KeycapBg", "DropdownBg",
     ];
 
+    /// <summary>绑定宿主窗口 HWND 以启用 Windows SMTC 系统媒体传输控件。</summary>
+    internal void AttachWindowHost(Window hostWindow) => smtc.AttachWindow(hostWindow);
+
     /// <summary>注入主窗口存储并恢复音频偏好与 6 路环境声状态。</summary>
     internal void Initialize(AtelierStore atelierStore)
     {
@@ -153,10 +194,7 @@ public partial class BgmShelfView : UserControl
         BarVolumeSlider.Value = prefs.Muted ? 0 : prefs.Volume;
         LyricsVolumeSlider.Value = prefs.Muted ? 0 : prefs.Volume;
         syncSliderGuard = false;
-        controller.Volume = prefs.Volume;
-        controller.IsMuted = prefs.Muted;
-        controller.PlayMode = prefs.PlayMode;
-        controller.Ambient.LoadConfigs(prefs.AmbientChannels, startPlayers: false);
+        controller.ApplyPreferences(prefs);
         EmitSummary();
     }
 
@@ -275,19 +313,33 @@ public partial class BgmShelfView : UserControl
     internal void PlayPrevious() => controller.Previous();
     internal void PlayNext() => controller.Next();
 
-    /// <summary>按 Esc 分层收起：优先子抽屉与休眠弹窗，再收起沉浸歌词页。</summary>
-    internal bool CloseOverlays()
+    /// <summary>仅当休眠弹窗打开时关闭并返回 true。</summary>
+    internal bool CloseModalIfOpen()
     {
         if (BgmSleepOverlay.Visibility == Visibility.Visible)
         {
             BgmSleepOverlay.Visibility = Visibility.Collapsed;
             return true;
         }
+        return false;
+    }
+
+    /// <summary>仅当混音或队列抽屉打开时关闭并返回 true。</summary>
+    internal bool CloseDrawerIfOpen()
+    {
         if (BgmDrawerOverlay.Visibility == Visibility.Visible)
         {
             BgmDrawerOverlay.Visibility = Visibility.Collapsed;
             return true;
         }
+        return false;
+    }
+
+    /// <summary>按 Esc 分层收起：优先子抽屉与休眠弹窗，再收起沉浸歌词页。</summary>
+    internal bool CloseOverlays()
+    {
+        if (CloseModalIfOpen()) return true;
+        if (CloseDrawerIfOpen()) return true;
         if (BgmLyricsSheet.Visibility == Visibility.Visible)
         {
             CloseLyricsSheet();
@@ -296,11 +348,15 @@ public partial class BgmShelfView : UserControl
         return false;
     }
 
-    /// <summary>释放音频播放器与后台扫描令牌。</summary>
+    /// <summary>释放音频播放器与后台扫描令牌，并立即刷盘播放断点。</summary>
     internal void Shutdown()
     {
+        prefSaveDebounce.Stop();
+        statusTimer.Stop();
+        audioWatcher.Dispose();
         CancelScan();
         SaveAudioPreferences();
+        smtc.Dispose();
         controller.Dispose();
     }
 
@@ -338,6 +394,7 @@ public partial class BgmShelfView : UserControl
         CancelScan();
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
         {
+            audioWatcher.Stop();
             collection = AudioCollection.Empty;
             selectedAlbumId = null;
             controller.SetQueue([]);
@@ -365,10 +422,31 @@ public partial class BgmShelfView : UserControl
             collection = result;
             selectedAlbumId = collection.Albums.FirstOrDefault()?.Id;
             controller.SetQueue(collection.Tracks);
+            if (!controller.HasActiveSession && store?.AudioSettings is { LastTrackPath: { Length: > 0 } lastPath } prefs)
+            {
+                if (collection.FindTrack(lastPath) is { } resumeTrack)
+                {
+                    selectedAlbumId = resumeTrack.AlbumId;
+                    controller.PrepareTrack(resumeTrack, TimeSpan.FromSeconds(Math.Max(0, prefs.LastPositionSeconds)));
+                }
+            }
             isScanning = false;
             BgmProgressCapsule.Visibility = Visibility.Collapsed;
             RenderAll();
             EmitSummary();
+            string watched = directory;
+            audioWatcher.Watch(
+                watched,
+                includeSubdirectories: true,
+                AudioWatchExtensions,
+                () => Dispatcher.BeginInvoke(() =>
+                {
+                    if (!isScanning && string.Equals(store?.AudioDirectory, watched, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ = ReloadDirectoryAsync(watched);
+                    }
+                }),
+                debounceMilliseconds: 500);
         }
         catch (OperationCanceledException)
         {
@@ -515,7 +593,7 @@ public partial class BgmShelfView : UserControl
         int activeCount = controller.Ambient.ActiveCount;
         QuickMixerBtn.Content = $"6 路调音 ({activeCount})";
 
-        foreach (var ch in AmbientAudioEngine.Channels)
+        foreach (var ch in AmbientMixerProvider.Channels)
         {
             string key = ch.Key;
             bool on = controller.Ambient.GetChannel(key).Enabled;
@@ -545,7 +623,7 @@ public partial class BgmShelfView : UserControl
     private void RenderLyricsAmbientChips()
     {
         LyricsAmbientChips.Children.Clear();
-        foreach (var ch in AmbientAudioEngine.Channels.Take(3))
+        foreach (var ch in AmbientMixerProvider.Channels.Take(3))
         {
             string key = ch.Key;
             bool on = controller.Ambient.GetChannel(key).Enabled;
@@ -918,6 +996,9 @@ public partial class BgmShelfView : UserControl
         }
         UpdatePlayerBar();
         EmitSummary();
+        smtc.UpdateMetadata(controller.CurrentTrack, CurrentAlbum?.Cover);
+        smtc.UpdatePlaybackState(controller.IsPlaying, controller.HasActiveSession);
+        smtc.UpdateTimeline(controller.Position, controller.Duration);
         PlaybackChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -1021,6 +1102,12 @@ public partial class BgmShelfView : UserControl
             : $"{collection.Albums.Count} 张原声辑 · {collection.Tracks.Count} 首精选");
     }
 
+    private void ScheduleSaveAudioPreferences()
+    {
+        prefSaveDebounce.Stop();
+        prefSaveDebounce.Start();
+    }
+
     private void SaveAudioPreferences()
     {
         if (store is null) return;
@@ -1029,6 +1116,13 @@ public partial class BgmShelfView : UserControl
         prefs.Muted = controller.IsMuted;
         prefs.PlayMode = controller.PlayMode;
         prefs.LastTrackPath = controller.CurrentTrack?.FilePath;
+        prefs.LastPositionSeconds = Math.Max(0, controller.Position.TotalSeconds);
+        prefs.OutputDeviceId = controller.OutputDeviceId;
+        prefs.WasapiExclusive = controller.WasapiExclusive;
+        prefs.CrossfadeSeconds = controller.CrossfadeSeconds;
+        prefs.ReplayGainEnabled = controller.ReplayGainEnabled;
+        prefs.EqEnabled = controller.EqEnabled;
+        prefs.EqBands = controller.EqBands;
         prefs.AmbientChannels = controller.Ambient.ExportConfigs();
         store.SaveAudioSettings(prefs);
     }
@@ -1183,7 +1277,7 @@ public partial class BgmShelfView : UserControl
         syncSliderGuard = true;
         LyricsVolumeSlider.Value = e.NewValue;
         syncSliderGuard = false;
-        SaveAudioPreferences();
+        ScheduleSaveAudioPreferences();
     }
 
     private void LyricsVolumeSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -1193,7 +1287,7 @@ public partial class BgmShelfView : UserControl
         syncSliderGuard = true;
         BarVolumeSlider.Value = e.NewValue;
         syncSliderGuard = false;
-        SaveAudioPreferences();
+        ScheduleSaveAudioPreferences();
     }
 
     private void ProgressTrackClick(object sender, MouseButtonEventArgs e)
@@ -1233,89 +1327,18 @@ public partial class BgmShelfView : UserControl
 
     private void OpenMixerClick(object sender, RoutedEventArgs e)
     {
-        BgmDrawerTitle.Text = "6 路氛围白噪音混音器";
-        var stack = new StackPanel();
-        var presetRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-        foreach (var (key, label) in new[] { ("read", "雨夜读轻小说"), ("gallery", "午后逛画集"), ("focus", "深夜专注") })
-        {
-            string captured = key;
-            var pBtn = new Button
+        BgmDrawerTitle.Text = "混音、设备与均衡器";
+        BgmDrawerContent.Content = BgmMixerDrawerBuilder.Build(
+            controller,
+            SaveAudioPreferences,
+            ScheduleSaveAudioPreferences,
+            () =>
             {
-                Content = label,
-                Style = (Style)Application.Current.MainWindow.Resources["SegmentChipButton"],
-                Padding = new Thickness(11, 5, 11, 5),
-                FontSize = 11.5,
-                Margin = new Thickness(0, 0, 7, 7),
-            };
-            pBtn.Click += (_, _) =>
-            {
-                controller.Ambient.ApplyPreset(captured);
-                SaveAudioPreferences();
                 RenderQuickAmbientPills();
                 RenderLyricsAmbientChips();
                 UpdatePlayerBar();
-                OpenMixerClick(sender, e);
-            };
-            presetRow.Children.Add(pBtn);
-        }
-        stack.Children.Add(presetRow);
-
-        var grid = new UniformGrid { Columns = 2 };
-        foreach (var ch in AmbientAudioEngine.Channels)
-        {
-            string key = ch.Key;
-            var cfg = controller.Ambient.GetChannel(key);
-            var box = new Border
-            {
-                CornerRadius = new CornerRadius(12),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(12, 10, 12, 10),
-                Margin = new Thickness(0, 0, 8, 8),
-            };
-            box.SetResourceReference(Border.BackgroundProperty, cfg.Enabled ? "BrandTint" : "CardSoftBg");
-            box.SetResourceReference(Border.BorderBrushProperty, cfg.Enabled ? "BrandBlue" : "Hairline");
-            var inner = new StackPanel();
-            var top = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            var volLabel = new TextBlock { Text = cfg.Enabled ? $"{cfg.Volume}%" : "OFF", FontFamily = new FontFamily("Consolas"), FontSize = 10, FontWeight = FontWeights.SemiBold };
-            volLabel.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
-            DockPanel.SetDock(volLabel, Dock.Right);
-            top.Children.Add(volLabel);
-            var toggle = new Button
-            {
-                Content = ch.Label,
-                Style = (Style)Application.Current.MainWindow.Resources["BareButton"],
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-            };
-            toggle.SetResourceReference(Control.ForegroundProperty, "InkPrimary");
-            toggle.Click += (_, _) =>
-            {
-                controller.Ambient.ToggleChannel(key);
-                SaveAudioPreferences();
-                RenderQuickAmbientPills();
-                RenderLyricsAmbientChips();
-                UpdatePlayerBar();
-                OpenMixerClick(sender, e);
-            };
-            top.Children.Add(toggle);
-            inner.Children.Add(top);
-
-            var slider = new Slider { Minimum = 0, Maximum = 100, Value = cfg.Volume };
-            slider.ValueChanged += (_, args) =>
-            {
-                controller.Ambient.SetChannelVolume(key, (int)Math.Round(args.NewValue));
-                volLabel.Text = controller.Ambient.GetChannel(key).Enabled ? $"{(int)Math.Round(args.NewValue)}%" : "OFF";
-                SaveAudioPreferences();
-                RenderQuickAmbientPills();
-                RenderLyricsAmbientChips();
-                UpdatePlayerBar();
-            };
-            inner.Children.Add(slider);
-            box.Child = inner;
-            grid.Children.Add(box);
-        }
-        stack.Children.Add(grid);
-        BgmDrawerContent.Content = stack;
+            },
+            () => OpenMixerClick(sender, e));
         BgmDrawerOverlay.Visibility = Visibility.Visible;
     }
 

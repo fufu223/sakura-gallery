@@ -1,0 +1,55 @@
+<UserControl x:Class="PrismShelf.Atelier.Gallery.GalleryExhibitionView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:local="clr-namespace:PrismShelf.Atelier"
+  xmlns:ui="clr-namespace:PrismShelf.Core.Ui">
+  <ListBox x:Name="ExhibitionList" ui:SmoothScroll.IsEnabled="True" AutomationProperties.AutomationId="AtelierExhibitionList" Style="{DynamicResource AtelierFlowList}">
+    <ListBox.Resources>
+      <DataTemplate DataType="{x:Type local:HeroFlowItem}">
+        <Grid Height="{Binding Height}" Margin="{Binding SideMargin}">
+          <local:AtelierHero x:Name="HeroControl" Item="{Binding}" Margin="0,8,0,14"/>
+        </Grid>
+      </DataTemplate>
+      <DataTemplate DataType="{x:Type local:ThemeStripItem}">
+        <StackPanel Margin="{Binding SideMargin}">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,10">
+            <Border Width="4" Height="18" Background="{DynamicResource BrandBlue}" Margin="0,0,9,0"/>
+            <TextBlock Text="策展主题" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+          </StackPanel>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Padding="0,0,0,6">
+            <ItemsControl ItemsSource="{Binding Cards}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button AutomationProperties.AutomationId="{Binding AutomationId}" Tag="{Binding Id}" Style="{DynamicResource BareButton}" Click="ThemeCardClick" Margin="0,0,12,0">
+                    <local:AtelierThemeCard ThemeData="{Binding}" IsSelected="{Binding IsSelected}"/>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+      </DataTemplate>
+      <DataTemplate DataType="{x:Type local:WallToolbarItem}">
+        <DockPanel Height="{Binding Height}" Margin="{Binding SideMargin}">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button AutomationProperties.AutomationId="WallModeBento" Tag="{Binding BentoTag}" Style="{DynamicResource SegmentChipButton}" Content="交错画框墙" Click="WallModeBentoClick"/>
+            <Button AutomationProperties.AutomationId="WallModeCel" Tag="{Binding CelTag}" Style="{DynamicResource SegmentChipButton}" Content="斜切透卡墙" Click="WallModeCelClick" Margin="8,0,0,0"/>
+            <Button AutomationProperties.AutomationId="AtelierShuffleBtn" Content="随机换展" Style="{DynamicResource SegmentChipButton}" Click="ShuffleClick" Margin="8,0,0,0"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Border Width="4" Height="18" Background="{DynamicResource BrandBlue}" Margin="0,0,9,0"/>
+            <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" VerticalAlignment="Center"/>
+            <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" Padding="9,2" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock Text="{Binding CountText}" FontSize="11" Foreground="{DynamicResource CelYellowInk}" FontWeight="SemiBold"/>
+            </Border>
+          </StackPanel>
+        </DockPanel>
+      </DataTemplate>
+    </ListBox.Resources>
+  </ListBox>
+</UserControl>

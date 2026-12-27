@@ -884,7 +884,7 @@
             <Path x:Name="EmptyDiscIcon" Width="26" Height="26" Stretch="Uniform" Stroke="{DynamicResource BrandBlue}" StrokeThickness="1.7" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <TextBlock Text="原声唱片架还是空的" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" HorizontalAlignment="Center"/>
-          <TextBlock x:Name="EmptyHintText" Text="选择本地只读音乐目录（支持 FLAC / WAV / MP3 / M4A、内嵌封面与同名 .lrc 歌词），映集不会改写你的原文件。"
+          <TextBlock x:Name="EmptyHintText" Text="选择本地只读音乐目录（支持 FLAC / WAV / MP3 / M4A / OGG / Opus、内嵌封面与同名 .lrc 歌词），映集不会改写你的原文件。"
                      FontSize="12.5" LineHeight="21" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,20"/>
           <Button AutomationProperties.AutomationId="AtelierBgmPickFolder" Style="{StaticResource PrimaryActionButton}" Content="选择原声目录" Padding="18,8" HorizontalAlignment="Center" Click="PickFolderClick"/>
         </StackPanel>

@@ -253,9 +253,12 @@ public partial class NovelReaderView : UserControl
         }
     }
 
-    private double CurrentFraction() => readingScroll is { ScrollableHeight: > 0 } scroll
-        ? Math.Clamp(scroll.VerticalOffset / scroll.ScrollableHeight, 0, 1)
-        : 0;
+    private double CurrentFraction() => readingScroll switch
+    {
+        { ScrollableHeight: > 0 } scroll => Math.Clamp(scroll.VerticalOffset / scroll.ScrollableHeight, 0, 1),
+        not null when displayedRows is { Rows.Count: > 0 } => 1.0,
+        _ => 0,
+    };
 
     private void UpdateChapterPercent()
     {
@@ -555,23 +558,39 @@ public partial class NovelReaderView : UserControl
         zoomReturnFocus = null;
     }
 
+    /// <summary>若插画放大灯箱处于打开态则关闭并归还焦点。</summary>
+    internal bool CloseZoomIfOpen()
+    {
+        if (ImageOverlay.Visibility == Visibility.Visible)
+        {
+            CloseZoom();
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>按插画灯箱 → 设置面板 → 返回书架的顺序逐层处理 Esc。</summary>
+    internal bool HandleEscape()
+    {
+        if (CloseZoomIfOpen())
+        {
+            return true;
+        }
+        if (SettingsPanel.Visibility == Visibility.Visible)
+        {
+            SettingsPanel.Visibility = Visibility.Collapsed;
+            SettingsButton.Focus();
+            return true;
+        }
+        back();
+        return true;
+    }
+
     private void ReaderKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
         {
-            if (ImageOverlay.Visibility == Visibility.Visible)
-            {
-                CloseZoom();
-            }
-            else if (SettingsPanel.Visibility == Visibility.Visible)
-            {
-                SettingsPanel.Visibility = Visibility.Collapsed;
-                SettingsButton.Focus();
-            }
-            else
-            {
-                back();
-            }
+            HandleEscape();
             e.Handled = true;
         }
         else if (Keyboard.Modifiers == ModifierKeys.None && ImageOverlay.Visibility != Visibility.Visible &&

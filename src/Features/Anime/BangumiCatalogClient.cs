@@ -16,6 +16,10 @@ internal sealed class BangumiCatalogClient
 {
     private const int MaxResponseBytes = 8 * 1024 * 1024;
     private const int MaxImageBytes = 6 * 1024 * 1024;
+    private const int MaxMemoryImages = 150;
+    private const long MaxDiskCacheBytes = 200L * 1024 * 1024;
+    private const long TargetDiskCacheBytes = 160L * 1024 * 1024;
+    private static readonly TimeSpan MaxDiskCacheAge = TimeSpan.FromDays(14);
 
     private static readonly HttpClient Http = new(new HttpClientHandler { AutomaticDecompression = System.Net.DecompressionMethods.All })
     {
@@ -29,9 +33,10 @@ internal sealed class BangumiCatalogClient
     };
 
     private readonly string apiBase;
-    private readonly string danmakuBase;
     private readonly string cacheDir;
-    private readonly ConcurrentDictionary<string, BitmapSource> memoryImages = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object lruLock = new();
+    private readonly Dictionary<string, LinkedListNode<(string Key, BitmapSource Bitmap)>> lruMap = new(StringComparer.OrdinalIgnoreCase);
+    private readonly LinkedList<(string Key, BitmapSource Bitmap)> lruList = new();
     private readonly ConcurrentDictionary<string, Task<BitmapSource?>> inflightImages = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim imageThrottle = new(6, 6);
 
@@ -45,8 +50,7 @@ internal sealed class BangumiCatalogClient
         cacheDir = cacheDirectory;
         string? customApi = Environment.GetEnvironmentVariable("PRISMSHELF_ANIME_API_BASE");
         apiBase = !string.IsNullOrWhiteSpace(customApi) ? customApi.TrimEnd('/') : "https://api.bgm.tv";
-        string? customDm = Environment.GetEnvironmentVariable("PRISMSHELF_ANIME_DANMAKU_BASE");
-        danmakuBase = !string.IsNullOrWhiteSpace(customDm) ? customDm.TrimEnd('/') : "https://api.dandanplay.net";
+        _ = Task.Run(() => PruneDiskCache(cacheDir));
     }
 
     /// <summary>获取周一至周日每日放送番剧列表（失败时返回空列表或缓存）。</summary>
@@ -251,77 +255,70 @@ internal sealed class BangumiCatalogClient
         return result.OrderBy(e => e.IsSpecial).ThenBy(e => e.Index).ToList();
     }
 
-    /// <summary>拉取轻量弹幕（兼容弹弹play 开放格式或测试端点），失败静默降级返回空列表。</summary>
-    public async Task<IReadOnlyList<AnimeDanmakuItem>> FetchDanmakuAsync(string title, int episode, CancellationToken token)
-    {
-        try
-        {
-            string url = $"{danmakuBase}/api/v2/comment/search?keyword={Uri.EscapeDataString(title)}&ep={episode}";
-            using var resp = await Http.GetAsync(url, token).ConfigureAwait(false);
-            if (!resp.IsSuccessStatusCode) return [];
-            string json = await resp.Content.ReadAsStringAsync(token).ConfigureAwait(false);
-            using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("comments", out var comments) || comments.ValueKind != JsonValueKind.Array)
-            {
-                return [];
-            }
+    /// <summary>委托 <see cref="DandanPlayClient"/> 执行真实两步匹配拉取弹幕，失败静默降级返回空列表。</summary>
+    public Task<IReadOnlyList<AnimeDanmakuItem>> FetchDanmakuAsync(
+        string title,
+        int episode,
+        string? customBase,
+        string? appId,
+        string? appSecret,
+        CancellationToken token) =>
+        DandanPlayClient.FetchDanmakuAsync(Http, customBase, appId, appSecret, title, episode, token);
 
-            var list = new List<AnimeDanmakuItem>();
-            foreach (var c in comments.EnumerateArray().Take(200))
-            {
-                string text = GetString(c, "m");
-                if (string.IsNullOrWhiteSpace(text)) continue;
-                double time = 0;
-                string p = GetString(c, "p");
-                if (!string.IsNullOrWhiteSpace(p))
-                {
-                    string[] parts = p.Split(',');
-                    if (parts.Length > 0) double.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out time);
-                }
-                else if (c.TryGetProperty("t", out var tEl) && tEl.TryGetDouble(out double td))
-                {
-                    time = td;
-                }
-                string color = GetString(c, "color");
-                list.Add(new AnimeDanmakuItem(time, text, string.IsNullOrWhiteSpace(color) ? "#FFFFFF" : color));
-            }
-            return list;
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
-        {
-            return [];
-        }
-    }
-
-    /// <summary>同步查询内存图片缓存（命中时零延迟渲染）。</summary>
-    public BitmapSource? TryGetCachedImage(string? url)
+    /// <summary>同步查询定容 LRU 内存图片缓存（命中时零延迟渲染）。</summary>
+    public BitmapSource? TryGetCachedImage(string? url, int decodeWidth = 240)
     {
         string normalized = NormalizeImageUrl(url);
-        return normalized.Length > 0 && memoryImages.TryGetValue(normalized, out var bmp) ? bmp : null;
+        if (normalized.Length == 0) return null;
+        string cacheKey = $"{normalized}@{decodeWidth}";
+        lock (lruLock)
+        {
+            if (lruMap.TryGetValue(cacheKey, out var node))
+            {
+                lruList.Remove(node);
+                lruList.AddFirst(node);
+                return node.Value.Bitmap;
+            }
+        }
+        return null;
     }
 
-    /// <summary>并发节流加载并缓存海报/剧照图片（内存 + 磁盘 + 请求去重），失败返回 null 由排版占位兜底。</summary>
-    public Task<BitmapSource?> LoadImageAsync(string? url, CancellationToken token)
+    /// <summary>
+    /// 并发节流加载并缓存海报/剧照图片（定容 LRU 150 张 + 磁盘 + 请求去重）。
+    /// 共享下载使用独立超时令牌，调用方取消仅中断自身等待而不传染其他可见卡片。
+    /// </summary>
+    public async Task<BitmapSource?> LoadImageAsync(string? url, CancellationToken token, int decodeWidth = 240)
     {
         string normalized = NormalizeImageUrl(url);
         if (normalized.Length == 0 || !Uri.TryCreate(normalized, UriKind.Absolute, out _))
         {
-            return Task.FromResult<BitmapSource?>(null);
+            return null;
         }
-        if (memoryImages.TryGetValue(normalized, out var cached))
+        if (TryGetCachedImage(normalized, decodeWidth) is { } cached)
         {
-            return Task.FromResult<BitmapSource?>(cached);
+            return cached;
         }
 
-        return inflightImages.GetOrAdd(normalized, key => LoadImageCoreAsync(key, token));
+        string cacheKey = $"{normalized}@{decodeWidth}";
+        Task<BitmapSource?> sharedTask = inflightImages.GetOrAdd(cacheKey, _ => LoadImageCoreAsync(normalized, cacheKey, decodeWidth));
+        try
+        {
+            return await sharedTask.WaitAsync(token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
     }
 
-    private async Task<BitmapSource?> LoadImageCoreAsync(string url, CancellationToken token)
+    private async Task<BitmapSource?> LoadImageCoreAsync(string url, string cacheKey, int decodeWidth)
     {
+        using var innerCts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var innerToken = innerCts.Token;
         bool acquired = false;
         try
         {
-            await imageThrottle.WaitAsync(token).ConfigureAwait(false);
+            await imageThrottle.WaitAsync(innerToken).ConfigureAwait(false);
             acquired = true;
 
             string imgDir = Path.Combine(cacheDir, "img");
@@ -332,22 +329,22 @@ internal sealed class BangumiCatalogClient
             byte[]? bytes = null;
             if (File.Exists(filePath))
             {
-                bytes = await File.ReadAllBytesAsync(filePath, token).ConfigureAwait(false);
+                bytes = await File.ReadAllBytesAsync(filePath, innerToken).ConfigureAwait(false);
             }
             else
             {
-                using var resp = await Http.GetAsync(url, token).ConfigureAwait(false);
+                using var resp = await Http.GetAsync(url, innerToken).ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode) return null;
                 if (resp.Content.Headers.ContentLength > MaxImageBytes) return null;
-                bytes = await resp.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
+                bytes = await resp.Content.ReadAsByteArrayAsync(innerToken).ConfigureAwait(false);
                 if (bytes.Length == 0 || bytes.Length > MaxImageBytes) return null;
-                await File.WriteAllBytesAsync(filePath, bytes, token).ConfigureAwait(false);
+                await File.WriteAllBytesAsync(filePath, bytes, innerToken).ConfigureAwait(false);
             }
 
-            var bmp = DecodeFrozen(bytes);
+            BitmapSource? bmp = DecodeFrozen(bytes, decodeWidth);
             if (bmp is not null)
             {
-                memoryImages[url] = bmp;
+                PutLruImage(cacheKey, bmp);
             }
             return bmp;
         }
@@ -358,7 +355,80 @@ internal sealed class BangumiCatalogClient
         finally
         {
             if (acquired) imageThrottle.Release();
-            inflightImages.TryRemove(url, out _);
+            inflightImages.TryRemove(cacheKey, out _);
+        }
+    }
+
+    private void PutLruImage(string cacheKey, BitmapSource bmp)
+    {
+        lock (lruLock)
+        {
+            if (lruMap.TryGetValue(cacheKey, out var existing))
+            {
+                lruList.Remove(existing);
+                existing.Value = (cacheKey, bmp);
+                lruList.AddFirst(existing);
+                return;
+            }
+            var node = lruList.AddFirst((cacheKey, bmp));
+            lruMap[cacheKey] = node;
+            while (lruList.Count > MaxMemoryImages && lruList.Last is { } oldest)
+            {
+                lruList.RemoveLast();
+                lruMap.Remove(oldest.Value.Key);
+            }
+        }
+    }
+
+    private static void PruneDiskCache(string rootDir)
+    {
+        try
+        {
+            if (!Directory.Exists(rootDir)) return;
+            DateTime cutoff = DateTime.UtcNow - MaxDiskCacheAge;
+            var entries = new List<FileInfo>();
+            long totalBytes = 0;
+
+            foreach (string file in Directory.EnumerateFiles(rootDir, "*", SearchOption.AllDirectories))
+            {
+                // 跳过播放壳页目录，避免清理正在使用的离线脚本。
+                if (file.Contains(Path.DirectorySeparatorChar + "player-shell" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                try
+                {
+                    var info = new FileInfo(file);
+                    if (info.LastWriteTimeUtc < cutoff)
+                    {
+                        info.Delete();
+                        continue;
+                    }
+                    entries.Add(info);
+                    totalBytes += info.Length;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+
+            if (totalBytes <= MaxDiskCacheBytes) return;
+            foreach (FileInfo old in entries.OrderBy(f => f.LastWriteTimeUtc))
+            {
+                if (totalBytes <= TargetDiskCacheBytes) break;
+                try
+                {
+                    long size = old.Length;
+                    old.Delete();
+                    totalBytes -= size;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
         }
     }
 
@@ -646,7 +716,7 @@ internal sealed class BangumiCatalogClient
         return trimmed;
     }
 
-    private static BitmapSource? DecodeFrozen(byte[] bytes)
+    private static BitmapSource? DecodeFrozen(byte[] bytes, int decodeWidth)
     {
         try
         {
@@ -654,7 +724,7 @@ internal sealed class BangumiCatalogClient
             var bmp = new BitmapImage();
             bmp.BeginInit();
             bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.DecodePixelWidth = 360;
+            bmp.DecodePixelWidth = Math.Clamp(decodeWidth, 120, 1080);
             bmp.StreamSource = ms;
             bmp.EndInit();
             bmp.Freeze();

@@ -8,7 +8,7 @@ using System.Windows.Media.Animation;
 
 namespace PrismShelf.Atelier;
 
-/// <summary>方案 E 策展视觉主题卡：2px 墨线 + 3px 硬阴影 + 右上角黑底数字角标，选中态切樱绯。</summary>
+/// <summary>V009 策展视觉主题卡：1px 发丝线 + 圆角封面 + 右上角数字角标，选中态切主题蓝。</summary>
 public sealed class AtelierThemeCard : Border
 {
     public static readonly DependencyProperty ThemeDataProperty = DependencyProperty.Register(
@@ -17,7 +17,6 @@ public sealed class AtelierThemeCard : Border
     public static readonly DependencyProperty IsSelectedProperty = DependencyProperty.Register(
         nameof(IsSelected), typeof(bool), typeof(AtelierThemeCard), new PropertyMetadata(false, (d, _) => ((AtelierThemeCard)d).UpdateSelection()));
 
-    private readonly Border shadow = new() { CornerRadius = new CornerRadius(4) };
     private readonly Border cardFrame = new();
     private readonly Image cover = new() { Stretch = Stretch.UniformToFill, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5) };
     private readonly ScaleTransform zoom = new(1, 1);
@@ -67,12 +66,17 @@ public sealed class AtelierThemeCard : Border
 
         cardFrame.CornerRadius = new CornerRadius(10);
         cardFrame.BorderThickness = new Thickness(1.5);
-        cardFrame.Background = Frozen(Color.FromRgb(0x16, 0x20, 0x35));
+        cardFrame.SetResourceReference(Border.BackgroundProperty, "PlaceholderSurfaceBrush");
         cardFrame.ClipToBounds = true;
         cardFrame.RenderTransform = lift;
         cardFrame.Margin = new Thickness(0);
         cardFrame.Child = new Grid { Children = { cover, scrim, countPill, titleText } };
-        cardFrame.SizeChanged += (_, e) => cardFrame.Clip = new RectangleGeometry(new Rect(e.NewSize), 10, 10);
+        cardFrame.SizeChanged += (_, e) =>
+        {
+            var clip = new RectangleGeometry(new Rect(e.NewSize), 10, 10);
+            clip.Freeze();
+            cardFrame.Clip = clip;
+        };
         cardFrame.SetResourceReference(Border.BorderBrushProperty, "Hairline");
 
         Child = cardFrame;
@@ -183,13 +187,12 @@ internal sealed record AtelierThemeCardModel(
     public string AutomationId => $"ThemeCard_{Id}";
 }
 
-/// <summary>典藏目录三联拼贴封面卡：2px 墨线 + 4px 硬阴影，Hover 左上抬起 2px 且阴影切电光蓝。</summary>
+/// <summary>典藏目录三联拼贴封面卡：1px 发丝线 + 14px 圆角，Hover 轻抬且边框切主题蓝。</summary>
 public sealed class AtelierCollectionCard : Border
 {
     public static readonly DependencyProperty ModelProperty = DependencyProperty.Register(
         nameof(Model), typeof(object), typeof(AtelierCollectionCard), new PropertyMetadata(null, (d, _) => ((AtelierCollectionCard)d).Reload()));
 
-    private readonly Border shadow = new() { CornerRadius = new CornerRadius(5) };
     private readonly Border frame = new();
     private readonly Image leadImg = new() { Stretch = Stretch.UniformToFill, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5) };
     private readonly Image sub1Img = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
@@ -225,15 +228,18 @@ public sealed class AtelierCollectionCard : Border
         collage.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2) });
         collage.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var leadBox = new Border { Background = Frozen(Color.FromRgb(0x16, 0x20, 0x35)), ClipToBounds = true, Child = leadImg };
+        var leadBox = new Border { ClipToBounds = true, Child = leadImg };
+        leadBox.SetResourceReference(Border.BackgroundProperty, "PlaceholderSurfaceBrush");
         Grid.SetColumn(leadBox, 0);
 
         var sideGrid = new Grid();
         sideGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         sideGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2) });
         sideGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        var sub1Box = new Border { Background = Frozen(Color.FromRgb(0x1A, 0x25, 0x3C)), ClipToBounds = true, Child = sub1Img };
-        var sub2Box = new Border { Background = Frozen(Color.FromRgb(0x1E, 0x2A, 0x44)), ClipToBounds = true, Child = sub2Img };
+        var sub1Box = new Border { ClipToBounds = true, Child = sub1Img };
+        var sub2Box = new Border { ClipToBounds = true, Child = sub2Img };
+        sub1Box.SetResourceReference(Border.BackgroundProperty, "PlaceholderSurfaceBrush");
+        sub2Box.SetResourceReference(Border.BackgroundProperty, "PlaceholderSurfaceBrush");
         Grid.SetRow(sub1Box, 0);
         Grid.SetRow(sub2Box, 2);
         sideGrid.Children.Add(sub1Box);
@@ -293,7 +299,12 @@ public sealed class AtelierCollectionCard : Border
         frame.Child = stack;
         frame.SetResourceReference(Border.BackgroundProperty, "CardBg");
         frame.SetResourceReference(Border.BorderBrushProperty, "Hairline");
-        frame.SizeChanged += (_, e) => frame.Clip = new RectangleGeometry(new Rect(e.NewSize), 14, 14);
+        frame.SizeChanged += (_, e) =>
+        {
+            var clip = new RectangleGeometry(new Rect(e.NewSize), 14, 14);
+            clip.Freeze();
+            frame.Clip = clip;
+        };
 
         Child = frame;
 
@@ -331,9 +342,10 @@ public sealed class AtelierCollectionCard : Border
         sub1Img.Opacity = 0;
         sub2Img.Opacity = 0;
 
-        await LoadThumb(leadImg, card.Lead, AtelierThumbs.Small, token);
-        if (card.Sub1 is not null) await LoadThumb(sub1Img, card.Sub1, AtelierThumbs.Small, token);
-        if (card.Sub2 is not null) await LoadThumb(sub2Img, card.Sub2, AtelierThumbs.Small, token);
+        var tasks = new List<Task>(3) { LoadThumb(leadImg, card.Lead, AtelierThumbs.Small, token) };
+        if (card.Sub1 is not null) tasks.Add(LoadThumb(sub1Img, card.Sub1, AtelierThumbs.Small, token));
+        if (card.Sub2 is not null) tasks.Add(LoadThumb(sub2Img, card.Sub2, AtelierThumbs.Small, token));
+        await Task.WhenAll(tasks);
     }
 
     private static async Task LoadThumb(Image target, AtelierPiece piece, int edge, CancellationToken token)
@@ -394,13 +406,18 @@ public sealed class AtelierArtistAvatar : Border
         Width = 36;
         Height = 36;
         CornerRadius = new CornerRadius(18);
-        BorderThickness = new Thickness(2);
-        SetResourceReference(BorderBrushProperty, "CelBorderBrush");
-        SetResourceReference(BackgroundProperty, "CardSoftBg");
+        BorderThickness = new Thickness(1);
+        SetResourceReference(BorderBrushProperty, "Hairline");
+        SetResourceReference(BackgroundProperty, "PlaceholderSurfaceBrush");
         ClipToBounds = true;
         RenderOptions.SetBitmapScalingMode(avatar, BitmapScalingMode.HighQuality);
         Child = avatar;
-        SizeChanged += (_, e) => Clip = new EllipseGeometry(new Point(e.NewSize.Width / 2, e.NewSize.Height / 2), e.NewSize.Width / 2, e.NewSize.Height / 2);
+        SizeChanged += (_, e) =>
+        {
+            var clip = new EllipseGeometry(new Point(e.NewSize.Width / 2, e.NewSize.Height / 2), e.NewSize.Width / 2, e.NewSize.Height / 2);
+            clip.Freeze();
+            Clip = clip;
+        };
         Loaded += (_, _) => Reload();
         Unloaded += (_, _) => Cancel();
     }

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="referrer" content="no-referrer" />
+<link rel="stylesheet" href="player.css" />
+<script src="hls.min.js"></script>
+<script src="player.js" defer></script>
+</head>
+<body>
+<div id="stage">
+  <video id="v" autoplay playsinline crossorigin="anonymous" referrerpolicy="no-referrer"></video>
+  <canvas id="glCanvas"></canvas>
+  <iframe id="web" sandbox="allow-scripts allow-same-origin allow-forms" allowfullscreen allow="autoplay; fullscreen; encrypted-media" referrerpolicy="no-referrer"></iframe>
+  <canvas id="dmCanvas"></canvas>
+  <div id="loader">
+    <svg class="fufu-loader" viewBox="0 0 100 100" fill="none">
+      <g class="fufu-tail-l"><path d="M24 24 C10 28 6 58 12 78 C20 74 28 54 28 32 Z" fill="#39C5BB" stroke="#1E5250" stroke-width="2.5"/></g>
+      <g class="fufu-tail-r"><path d="M76 24 C90 28 94 58 88 78 C80 74 72 54 72 32 Z" fill="#39C5BB" stroke="#1E5250" stroke-width="2.5"/></g>
+      <ellipse cx="50" cy="48" rx="28" ry="26" fill="#39C5BB" stroke="#1E5250" stroke-width="2.5"/>
+      <rect x="38" y="68" width="24" height="18" rx="7" fill="#EBF1F7" stroke="#2C2538" stroke-width="2.4"/>
+      <polygon points="48,70 52,70 54,81 50,85 46,81" fill="#39C5BB"/>
+      <ellipse cx="50" cy="52" rx="23" ry="19" fill="#FFF2E8" stroke="#2C2538" stroke-width="2.4"/>
+      <ellipse cx="40" cy="51" rx="5.5" ry="6.8" fill="#1D4B54"/><circle cx="38.5" cy="48.5" r="2.1" fill="#FFF"/>
+      <ellipse cx="60" cy="51" rx="5.5" ry="6.8" fill="#1D4B54"/><circle cx="58.5" cy="48.5" r="2.1" fill="#FFF"/>
+      <ellipse cx="33" cy="58" rx="4.5" ry="2.4" fill="#FF9AB3" opacity="0.7"/>
+      <ellipse cx="67" cy="58" rx="4.5" ry="2.4" fill="#FF9AB3" opacity="0.7"/>
+      <path d="M46 60 Q48 63 50 60.5 Q52 63 54 60" stroke="#9D5B6B" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M26 42 Q28 22 50 20 Q72 22 74 42 Q66 36 58 43 Q50 35 42 43 Q34 36 26 42 Z" fill="#46DFD4" stroke="#1E5250" stroke-width="2.4"/>
+      <rect x="20" y="21" width="10" height="10" rx="2.5" transform="rotate(-18 25 26)" fill="#232A38" stroke="#FF4D79" stroke-width="2.1"/>
+      <rect x="70" y="21" width="10" height="10" rx="2.5" transform="rotate(18 75 26)" fill="#232A38" stroke="#FF4D79" stroke-width="2.1"/>
+    </svg>
+    <div id="loader-msg">正在连接播放线路…</div>
+  </div>
+  <div id="speedHold">▶▶ 2.0x 倍速快进中</div>
+  <div id="osd"></div>
+
+  <div id="controls">
+    <div id="progWrap">
+      <div id="progTrack">
+        <div id="progBuf"></div>
+        <div id="progFill"></div>
+        <div id="progKnob"></div>
+      </div>
+      <div id="progTip">00:00</div>
+    </div>
+    <div id="bar">
+      <div class="grp">
+        <button class="ctl" id="playBtn" title="播放 / 暂停 (Space)">
+          <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button class="ctl" id="rewBtn" title="快退 10 秒 (←)">
+          <svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/><text x="12" y="16" font-size="7.5" font-weight="700" text-anchor="middle" font-family="Segoe UI,sans-serif">10</text></svg>
+        </button>
+        <button class="ctl" id="fwdBtn" title="快进 10 秒 (→ / 长按2x)">
+          <svg viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7c3.31 0 6 2.69 6 6s-2.69 6 6 6 6-2.69 6-6h2c0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8z"/><text x="12" y="16" font-size="7.5" font-weight="700" text-anchor="middle" font-family="Segoe UI,sans-serif">10</text></svg>
+        </button>
+        <button class="ctl" id="nextBtn" title="下一集 (N)">
+          <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+        <span class="ctl-time" id="timeText">00:00 / 00:00</span>
+      </div>
+
+      <div class="grp">
+        <div style="position:relative;">
+          <button class="ctl" id="qualityBtn">自动</button>
+          <div class="menu" id="qualityMenu"></div>
+        </div>
+        <div style="position:relative;">
+          <button class="ctl" id="upscaleBtn">超分</button>
+          <div class="menu" id="upscaleMenu">
+            <div class="m-title">GPU WebGL2 超分辨率</div>
+            <button class="m-item" data-up="off">关闭（原画）</button>
+            <button class="m-item" data-up="cas">锐化（AMD CAS）</button>
+            <button class="m-item" data-up="anime_balanced">动漫超分 · 均衡</button>
+            <button class="m-item" data-up="anime_ultra">动漫超分 · 极致</button>
+          </div>
+        </div>
+        <div style="position:relative;">
+          <button class="ctl" id="speedBtn">倍速</button>
+          <div class="menu" id="speedMenu">
+            <button class="m-item" data-sp="0.5">0.5x</button>
+            <button class="m-item" data-sp="0.75">0.75x</button>
+            <button class="m-item" data-sp="1">1.0x 正常</button>
+            <button class="m-item" data-sp="1.25">1.25x</button>
+            <button class="m-item" data-sp="1.5">1.5x</button>
+            <button class="m-item" data-sp="2">2.0x</button>
+          </div>
+        </div>
+        <div style="position:relative;">
+          <button class="ctl" id="aspectBtn">比例</button>
+          <div class="menu" id="aspectMenu">
+            <button class="m-item" data-asp="contain">自适应</button>
+            <button class="m-item" data-asp="cover">铺满无黑边</button>
+            <button class="m-item" data-asp="16:9">16:9</button>
+            <button class="m-item" data-asp="4:3">4:3</button>
+          </div>
+        </div>
+        <div style="position:relative;">
+          <button class="ctl active" id="dmBtn">弹幕</button>
+          <div class="menu" id="dmMenu" style="min-width:190px;">
+            <div class="m-title">弹幕设置</div>
+            <button class="m-item" id="dmToggleItem">弹幕显示：开</button>
+            <div class="m-row"><span>不透明度</span><input id="dmOpacity" type="range" min="30" max="100" value="90"/></div>
+            <div class="m-row"><span>字号</span><input id="dmFont" type="range" min="14" max="28" value="20"/></div>
+            <div class="m-row"><span>区域</span><span style="display:flex;gap:4px;">
+              <button class="m-item" style="padding:2px 6px;" data-area="28">1/4</button>
+              <button class="m-item active" style="padding:2px 6px;" data-area="52">半屏</button>
+              <button class="m-item" style="padding:2px 6px;" data-area="88">全屏</button>
+            </span></div>
+          </div>
+        </div>
+        <button class="ctl" id="shotBtn" title="高清截图 (S)">
+          <svg viewBox="0 0 24 24"><path d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+        </button>
+        <div class="volWrap">
+          <button class="ctl" id="muteBtn" title="静音">
+            <svg id="volIcon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+          </button>
+          <input id="volSlider" type="range" min="0" max="100" value="100"/>
+        </div>
+        <button class="ctl" id="fsBtn" title="影院全屏 (F)">
+          <svg id="fsIcon" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

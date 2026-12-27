@@ -37,6 +37,12 @@
   <SolidColorBrush x:Key="BrandInk" Color="#FFFFFF"/>
   <SolidColorBrush x:Key="SakuraPink" Color="#D1496B"/>
   <SolidColorBrush x:Key="SakuraSoft" Color="#FBEBF0"/>
+  <SolidColorBrush x:Key="SuccessBrush" Color="#1F8A5B"/>
+  <SolidColorBrush x:Key="WarningBrush" Color="#C97A16"/>
+  <SolidColorBrush x:Key="DangerBrush" Color="#D13B4B"/>
+  <SolidColorBrush x:Key="FocusRingBrush" Color="#2F5CE0"/>
+  <SolidColorBrush x:Key="ScrimBackdropBrush" Color="#66141926"/>
+  <SolidColorBrush x:Key="PlaceholderSurfaceBrush" Color="#E9E5DC"/>
   <SolidColorBrush x:Key="CelYellow" Color="#EFECE4"/>
   <SolidColorBrush x:Key="CelYellowInk" Color="#524B43"/>
   <SolidColorBrush x:Key="IslandBg" Color="#E81C1917"/>
@@ -56,12 +62,24 @@
   <Color x:Key="BottomMistStartColor">#00F6F4EF</Color>
   <Color x:Key="BottomMistMidColor">#00F6F4EF</Color>
 
+  <Style x:Key="AtelierFocusVisual">
+    <Setter Property="Control.Template">
+      <Setter.Value>
+        <ControlTemplate>
+          <Border Margin="-2" CornerRadius="12" BorderThickness="2"
+            BorderBrush="{DynamicResource FocusRingBrush}"
+            SnapsToDevicePixels="True" IsHitTestVisible="False"/>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="BareButton" TargetType="Button">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource AtelierFocusVisual}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -81,7 +99,7 @@
     <Setter Property="FontSize" Value="12.5"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource AtelierFocusVisual}"/>
     <Setter Property="motion:FufuMotion.Effect" Value="Squish"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -115,7 +133,7 @@
     <Setter Property="FontSize" Value="12.5"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource AtelierFocusVisual}"/>
     <Setter Property="motion:FufuMotion.Effect" Value="Primary"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -157,7 +175,7 @@
     <Setter Property="FontSize" Value="12.5"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource AtelierFocusVisual}"/>
     <Setter Property="motion:FufuMotion.Effect" Value="Squish"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -192,7 +210,7 @@
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource AtelierFocusVisual}"/>
     <Setter Property="motion:FufuMotion.Effect" Value="Squish"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -231,7 +249,7 @@
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="FontWeight" Value="Medium"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource AtelierFocusVisual}"/>
     <Setter Property="motion:FufuMotion.Effect" Value="Squish"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -269,7 +287,7 @@
     <Setter Property="FontSize" Value="10.5"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource AtelierFocusVisual}"/>
     <Setter Property="motion:FufuMotion.Effect" Value="Squish"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -301,7 +319,7 @@
     <Setter Property="Height" Value="38"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource AtelierFocusVisual}"/>
     <Setter Property="motion:FufuMotion.Effect" Value="Squish"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -331,7 +349,7 @@
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Padding" Value="9,7"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource AtelierFocusVisual}"/>
     <Setter Property="motion:FufuMotion.Effect" Value="Squish"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -341,6 +359,10 @@
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Hit" Property="Background" Value="{DynamicResource HoverSurface}"/>
+              <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+            </Trigger>
+            <Trigger Property="Tag" Value="nc-hover">
               <Setter TargetName="Hit" Property="Background" Value="{DynamicResource HoverSurface}"/>
               <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
             </Trigger>
@@ -357,7 +379,7 @@
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Padding" Value="9,7"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource AtelierFocusVisual}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -546,7 +568,7 @@
     <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
     <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
     <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel"/>
-    <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard"/>
+    <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
     <Setter Property="ItemContainerStyle">
       <Setter.Value>
         <Style TargetType="ListBoxItem">
@@ -562,6 +584,57 @@
             </Setter.Value>
           </Setter>
         </Style>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="NovelTab" TargetType="Button" BasedOn="{StaticResource RouteTabButton}"/>
+
+  <Style x:Key="AnimePlayerFollowButton" TargetType="Button">
+    <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+    <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+    <Setter Property="Padding" Value="11,4"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource AtelierFocusVisual}"/>
+    <Setter Property="motion:FufuMotion.Effect" Value="Squish"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Pill" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="13" Padding="{TemplateBinding Padding}">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Path x:Name="Heart" Width="12" Height="12" Stretch="Uniform" Margin="0,0,5,0"
+                    Data="M 12,20.2 C 12,20.2 3.8,14.8 3.8,8.7 C 3.8,6.0 5.9,4.0 8.4,4.0 C 10.0,4.0 11.4,4.9 12,6.2 C 12.6,4.9 14.0,4.0 15.6,4.0 C 18.1,4.0 20.2,6.0 20.2,8.7 C 20.2,14.8 12,20.2 12,20.2 Z"
+                    Stroke="{TemplateBinding Foreground}" Fill="Transparent" StrokeThickness="1.8" VerticalAlignment="Center"/>
+              <TextBlock x:Name="Label" Text="追番" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="Tag" Value="active">
+              <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SakuraSoft}"/>
+              <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource SakuraPink}"/>
+              <Setter Property="Foreground" Value="{DynamicResource SakuraPink}"/>
+              <Setter TargetName="Heart" Property="Fill" Value="{DynamicResource SakuraPink}"/>
+              <Setter TargetName="Label" Property="Text" Value="已追番"/>
+            </Trigger>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="Tag" Value="active"/>
+                <Condition Property="IsMouseOver" Value="True"/>
+              </MultiTrigger.Conditions>
+              <Setter TargetName="Label" Property="Text" Value="取消追番"/>
+            </MultiTrigger>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="Tag" Value="{x:Null}"/>
+                <Condition Property="IsMouseOver" Value="True"/>
+              </MultiTrigger.Conditions>
+              <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource SakuraPink}"/>
+              <Setter Property="Foreground" Value="{DynamicResource SakuraPink}"/>
+            </MultiTrigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
       </Setter.Value>
     </Setter>
   </Style>

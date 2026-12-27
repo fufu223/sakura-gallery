@@ -1,0 +1,52 @@
+<UserControl x:Class="PrismShelf.Core.Ui.ToastHost"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  AutomationProperties.AutomationId="AtelierToastHost"
+  WindowChrome.IsHitTestVisibleInChrome="True"
+  Visibility="Collapsed" IsHitTestVisible="True" UseLayoutRounding="True">
+  <Border x:Name="ToastCard" MaxWidth="560" MinWidth="220" CornerRadius="16"
+    Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}"
+    BorderThickness="1" Padding="14,9,10,9">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <DockPanel LastChildFill="True">
+        <Ellipse x:Name="LevelDot" DockPanel.Dock="Left" Width="8" Height="8"
+          Fill="{DynamicResource BrandBlue}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+        <Button x:Name="CloseBtn" DockPanel.Dock="Right" Width="22" Height="22" Padding="0"
+          Margin="6,0,0,0" Background="Transparent" BorderThickness="0" Cursor="Hand"
+          ToolTip="关闭提示" AutomationProperties.Name="关闭提示" Click="CloseClick">
+          <Path Data="M 1,1 L 7,7 M 7,1 L 1,7" Width="8" Height="8" Stretch="Uniform"
+            Stroke="#C8D2E8" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        </Button>
+        <Button x:Name="ActionBtn" DockPanel.Dock="Right" Visibility="Collapsed"
+          AutomationProperties.AutomationId="AtelierToastUndoBtn"
+          Padding="10,3" Margin="10,0,0,0" FontSize="11.5" FontWeight="SemiBold"
+          Foreground="{DynamicResource BrandInk}" Background="{DynamicResource BrandBlue}"
+          BorderThickness="0" Cursor="Hand" Click="ActionClick">
+          <Button.Template>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="Pill" CornerRadius="11" Background="{TemplateBinding Background}"
+                Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Pill" Property="Opacity" Value="0.88"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Button.Template>
+        </Button>
+        <TextBlock x:Name="MessageText" FontSize="12" FontWeight="SemiBold" Foreground="#F3F7FF"
+          TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </DockPanel>
+      <ProgressBar x:Name="ProgressLine" Grid.Row="1" Height="3" Margin="0,7,0,0"
+        Minimum="0" Maximum="1" Visibility="Collapsed"
+        Background="{DynamicResource IslandBarBg}" Foreground="{DynamicResource IslandBarFill}"
+        BorderThickness="0"/>
+    </Grid>
+  </Border>
+</UserControl>

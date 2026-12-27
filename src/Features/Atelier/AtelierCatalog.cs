@@ -1,7 +1,10 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows.Media.Imaging;
+using PrismShelf.Core.Diagnostics;
+using PrismShelf.Core.Storage;
 
 namespace PrismShelf.Atelier;
 
@@ -98,7 +101,7 @@ internal static class AtelierCatalog
 {
     private const int MinChapter = 4;
     private const string LooseGroup = "\u0000loose";
-    private static readonly string[] Extensions = [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"];
+    private static readonly string[] Extensions = [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".avif", ".heic"];
 
     private static readonly HashSet<string> ScenicTags = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -135,18 +138,44 @@ internal static class AtelierCatalog
     /// <summary>包含全部分级（s / q / e）与无分级图片。</summary>
     public static IReadOnlySet<string> AllRatings { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "s", "q", "e" };
 
-    /// <summary>在后台线程读取目录并编章。</summary>
+    /// <summary>在后台线程读取目录并编章（利用 <c>prism.db</c> 增量缓存与并行图片头解码）。</summary>
     /// <param name="root">图片根目录，只读访问。</param>
     /// <param name="ratings">允许展示的清单分级，例如 <c>s</c>。没有分级的文件不受限制。</param>
     /// <returns>目录不存在时返回空集合。</returns>
     /// <exception cref="OperationCanceledException">令牌取消时抛出。</exception>
     public static Task<AtelierCollection> LoadAsync(string root, IReadOnlySet<string> ratings, CancellationToken token) =>
-        Task.Run(() => Load(root, ratings, token), token);
+        LoadAsync(root, ratings, token, progress: null);
 
-    private static AtelierCollection Load(string root, IReadOnlySet<string> ratings, CancellationToken token)
+    /// <summary>在后台线程读取目录并编章，可选阶段进度回调。</summary>
+    public static Task<AtelierCollection> LoadAsync(
+        string root,
+        IReadOnlySet<string> ratings,
+        CancellationToken token,
+        IProgress<string>? progress) =>
+        Task.Run(() => Load(root, ratings, token, progress), token);
+
+    private static AtelierCollection Load(
+        string root,
+        IReadOnlySet<string> ratings,
+        CancellationToken token,
+        IProgress<string>? progress)
     {
         if (!Directory.Exists(root)) return AtelierCollection.Empty;
         root = Path.GetFullPath(root);
+
+        Dictionary<string, GalleryIndexRow> cachedRows;
+        bool dbAvailable = true;
+        try
+        {
+            cachedRows = AppDatabase.Shared.LoadGalleryRows(root);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLogger.Warn("读取画集 SQLite 索引失败，降级为直接扫描", ex);
+            cachedRows = new(StringComparer.OrdinalIgnoreCase);
+            dbAvailable = false;
+        }
+
         var manifestRoots = new List<string>();
         var listed = new Dictionary<string, AtelierPiece?>(StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -159,23 +188,133 @@ internal static class AtelierCatalog
         }
 
         var pieces = new List<AtelierPiece>();
+        var uncachedFiles = new List<(string File, long Size, long MtimeUtc)>();
+        var presentPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var upserts = new ConcurrentBag<GalleryIndexRow>();
+
         foreach (string file in SafeEnumerate(root, "*"))
         {
             token.ThrowIfCancellationRequested();
             if (!Extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)) continue;
+            presentPaths.Add(file);
+
             if (listed.TryGetValue(file, out var known))
             {
-                if (known is not null) pieces.Add(known);
+                if (known is not null)
+                {
+                    pieces.Add(known);
+                    if (dbAvailable && TryStat(file, out long sz, out long mt) &&
+                        (!cachedRows.TryGetValue(file, out var row) || row.Size != sz || row.MtimeUtc != mt))
+                    {
+                        upserts.Add(ToIndexRow(known, sz, mt));
+                    }
+                }
                 continue;
             }
 
             // 清单所在子树视为已整理数据集，清单外的文件来源与分级未知，不展示。
             if (manifestRoots.Any(m => file.StartsWith(m, StringComparison.OrdinalIgnoreCase))) continue;
-            if (ReadHeader(file) is { } piece) pieces.Add(piece with { Group = FolderGroup(root, file) });
+
+            if (TryStat(file, out long size, out long mtime))
+            {
+                if (cachedRows.TryGetValue(file, out var cached) &&
+                    cached.Size == size && cached.MtimeUtc == mtime &&
+                    cached.Width > 0 && cached.Height > 0)
+                {
+                    pieces.Add(new AtelierPiece(file, cached.Width, cached.Height, "", [], 0, FolderGroup(root, file)));
+                    continue;
+                }
+                uncachedFiles.Add((file, size, mtime));
+            }
+            else
+            {
+                uncachedFiles.Add((file, 0, 0));
+            }
+        }
+
+        if (uncachedFiles.Count > 0)
+        {
+            var decoded = new ConcurrentBag<AtelierPiece>();
+            int total = uncachedFiles.Count;
+            int done = 0;
+            int step = Math.Max(1, Math.Min(64, total / 20));
+            var options = new ParallelOptions
+            {
+                CancellationToken = token,
+                MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount, 2, 8),
+            };
+            Parallel.ForEach(uncachedFiles, options, item =>
+            {
+                if (ReadHeader(item.File) is { } piece)
+                {
+                    var grouped = piece with { Group = FolderGroup(root, item.File) };
+                    decoded.Add(grouped);
+                    if (dbAvailable && item.Size > 0)
+                    {
+                        upserts.Add(ToIndexRow(grouped, item.Size, item.MtimeUtc));
+                    }
+                }
+                int current = Interlocked.Increment(ref done);
+                if (progress is not null && (current == 1 || current % step == 0 || current == total))
+                {
+                    progress.Report($"已扫描 {current} / {total} 幅…");
+                }
+            });
+            pieces.AddRange(decoded);
+        }
+
+        if (dbAvailable)
+        {
+            var removed = cachedRows.Keys.Where(p => !presentPaths.Contains(p)).ToList();
+            if (!upserts.IsEmpty || removed.Count > 0)
+            {
+                try
+                {
+                    AppDatabase.Shared.SyncGalleryRows(upserts.ToList(), removed);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    AppLogger.Warn("写入画集 SQLite 索引失败", ex);
+                }
+            }
         }
 
         return Compose(pieces);
     }
+
+    private static bool TryStat(string path, out long size, out long mtimeUtcTicks)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            size = info.Length;
+            mtimeUtcTicks = info.LastWriteTimeUtc.Ticks;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            size = 0;
+            mtimeUtcTicks = 0;
+            return false;
+        }
+    }
+
+    private static GalleryIndexRow ToIndexRow(AtelierPiece piece, long size, long mtimeUtcTicks) =>
+        new(
+            piece.FilePath,
+            size,
+            mtimeUtcTicks,
+            piece.Width,
+            piece.Height,
+            Path.GetExtension(piece.FilePath).TrimStart('.').ToLowerInvariant(),
+            DominantRgb: null,
+            Phash: null,
+            ExifJson: null,
+            PngPrompt: null,
+            Score: piece.Score,
+            TagsJson: piece.Tags.Count > 0 ? JsonSerializer.Serialize(piece.Tags) : null,
+            Author: piece.Author.Length > 0 ? piece.Author : null,
+            Series: piece.Group == LooseGroup ? null : piece.Group);
 
     private static void ReadManifest(
         string manifest,
@@ -243,7 +382,15 @@ internal static class AtelierCatalog
             var frame = decoder.Frames[0];
             return new AtelierPiece(file, frame.PixelWidth, frame.PixelHeight, "", [], 0, LooseGroup);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException or ArgumentException or InvalidOperationException)
+        catch (Exception error) when (error is NotSupportedException or FileFormatException)
+        {
+            if (AtelierImageMeta.TryReadSizeViaSkia(file, out int w, out int h))
+            {
+                return new AtelierPiece(file, w, h, "", [], 0, LooseGroup);
+            }
+            return null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
             return null;
         }

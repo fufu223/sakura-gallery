@@ -1,0 +1,493 @@
+<UserControl x:Class="PrismShelf.Features.Novels.NovelShelfView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:novels="clr-namespace:PrismShelf.Features.Novels"
+  xmlns:motion="clr-namespace:PrismShelf.Atelier.Motion"
+  xmlns:vwp="clr-namespace:WpfToolkit.Controls;assembly=VirtualizingWrapPanel"
+  Background="Transparent">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="pack://application:,,,/Features/Novels/NovelShelfVisuals.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
+      <ItemsPanelTemplate x:Key="NovelWrap"><WrapPanel/></ItemsPanelTemplate>
+      <Style x:Key="NovelSectionTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="pack://application:,,,/Assets/Fonts/#Noto Serif SC"/>
+        <Setter Property="FontSize" Value="20"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+      </Style>
+      <!-- 出版物精装封装卡（上方展示台 + 书封 + 左上角 CH 贴纸 + 右上角独立星标；下方铭牌 + 进度） -->
+      <DataTemplate x:Key="NovelBookCard">
+        <Grid x:Name="CardShell" Width="228" Margin="0,0,14,16">
+          <Border x:Name="CardFrame" CornerRadius="12" Background="{DynamicResource CardBg}"
+                  BorderBrush="{DynamicResource Hairline}" BorderThickness="1" ClipToBounds="True">
+            <Grid>
+              <Button x:Name="OpenBook" Style="{DynamicResource BareButton}" Click="NovelCardClick" ToolTip="{Binding Title}"
+                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                      AutomationProperties.Name="{Binding Title}" AutomationProperties.AutomationId="{Binding BookAutomationId}">
+                <Grid>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                  </Grid.RowDefinitions>
+                  <Border x:Name="CoverStage" Grid.Row="0" Background="{DynamicResource CardSoftBg}"
+                          BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="10,10,10,0">
+                    <Grid>
+                      <Border x:Name="CoverFrame" Width="154" Height="206" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                              BorderBrush="{DynamicResource Hairline}" BorderThickness="1,1,1,0" CornerRadius="4,6,0,0" ClipToBounds="True">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource NovelJacket}"/>
+                      </Border>
+                      <Border HorizontalAlignment="Left" VerticalAlignment="Top"
+                              Background="#E6141926" BorderBrush="#FFFFFF" BorderThickness="1" CornerRadius="2" Padding="6,2">
+                        <TextBlock Text="{Binding ChapterBadge}" FontFamily="Consolas" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF"/>
+                      </Border>
+                    </Grid>
+                  </Border>
+                  <StackPanel Grid.Row="1" Margin="12,10,12,12">
+                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource InkPrimary}"
+                               FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"
+                               FontSize="14.5" FontWeight="Bold"
+                               TextWrapping="Wrap" MaxHeight="42" LineHeight="20"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Meta}" Foreground="{DynamicResource InkMuted}" FontSize="11.5"
+                               Margin="0,3,0,8" TextTrimming="CharacterEllipsis"/>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <ProgressBar Style="{StaticResource NovelSlimProgress}" Minimum="0" Maximum="1"
+                                   Value="{Binding ReadFraction, Mode=OneWay}" VerticalAlignment="Center"
+                                   AutomationProperties.Name="全书阅读进度" ToolTip="{Binding ReadFraction, StringFormat=已读 {0:P0}}"/>
+                      <TextBlock x:Name="ProgressLabel" Grid.Column="1" Text="{Binding ProgressText}"
+                                 FontFamily="Consolas" FontSize="11" FontWeight="Bold"
+                                 Foreground="{DynamicResource InkMuted}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    </Grid>
+                  </StackPanel>
+                </Grid>
+              </Button>
+              <Button x:Name="EditFavorite" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0"
+                      Content="☆" ToolTip="加入珍藏" Style="{StaticResource NovelStarButton}"
+                      Click="NovelFavoriteEditClick" AutomationProperties.Name="{Binding Title, StringFormat='管理珍藏：{0}'}"
+                      AutomationProperties.AutomationId="AtelierNovelFavoriteEdit"/>
+            </Grid>
+          </Border>
+        </Grid>
+        <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding OnFavoriteWall}" Value="True">
+            <Setter TargetName="CardShell" Property="Width" Value="296"/>
+            <Setter TargetName="CoverFrame" Property="Width" Value="188"/>
+            <Setter TargetName="CoverFrame" Property="Height" Value="254"/>
+          </DataTrigger>
+          <DataTrigger Binding="{Binding HasProgress}" Value="True">
+            <Setter TargetName="ProgressLabel" Property="Foreground" Value="{DynamicResource BrandBlue}"/>
+          </DataTrigger>
+          <DataTrigger Binding="{Binding Favorite}" Value="True">
+            <Setter TargetName="EditFavorite" Property="Content" Value="★"/>
+            <Setter TargetName="EditFavorite" Property="Tag" Value="fav"/>
+            <Setter TargetName="EditFavorite" Property="ToolTip" Value="管理分组或移出珍藏"/>
+          </DataTrigger>
+          <Trigger SourceName="CardShell" Property="IsMouseOver" Value="True">
+            <Setter TargetName="CardFrame" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+            <Setter TargetName="CardFrame" Property="RenderTransform">
+              <Setter.Value>
+                <TranslateTransform Y="-3"/>
+              </Setter.Value>
+            </Setter>
+          </Trigger>
+          <Trigger SourceName="OpenBook" Property="IsMouseOver" Value="True">
+            <Setter TargetName="CardFrame" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+          </Trigger>
+          <Trigger SourceName="OpenBook" Property="IsKeyboardFocused" Value="True">
+            <Setter TargetName="CardFrame" Property="BorderBrush" Value="{DynamicResource BrandBlue}"/>
+          </Trigger>
+        </DataTemplate.Triggers>
+      </DataTemplate>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <!-- 可折叠导入抽屉 -->
+    <Grid x:Name="NovelImportBar" Grid.Row="0" Visibility="Collapsed" Margin="22,10,22,0">
+      <Border CornerRadius="12" Padding="12,10" Background="{DynamicResource CardBg}"
+              BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
+        <DockPanel>
+          <Button x:Name="NovelFileBtn" AutomationProperties.AutomationId="AtelierNovelLocalImport" Content="本地 EPUB" Style="{DynamicResource PrimaryActionButton}" Padding="14,7" FontSize="12" Click="NovelFileClick"/>
+          <Button x:Name="NovelFolderBtn" AutomationProperties.AutomationId="AtelierNovelFolder" Content="选择目录" Style="{DynamicResource SegmentChipButton}" Padding="12,7" FontSize="12" Click="NovelFolderClick" Margin="8,0,0,0"/>
+          <Button AutomationProperties.AutomationId="AtelierNovelRefresh" Content="刷新" Style="{DynamicResource SegmentChipButton}" Padding="12,7" FontSize="12" Click="NovelRefreshClick" Margin="8,0,0,0"/>
+          <Button x:Name="NovelFetchBtn" DockPanel.Dock="Right" AutomationProperties.AutomationId="AtelierNovelFetch" Content="从链接导入"
+                  Style="{DynamicResource SegmentChipButton}" Background="{DynamicResource CelYellow}" Foreground="{DynamicResource CelYellowInk}" Padding="14,7" FontSize="12" Click="NovelFetchClick"/>
+          <Grid Margin="10,0">
+            <TextBox x:Name="NovelAddressBox" AutomationProperties.AutomationId="AtelierNovelAddress" AutomationProperties.Name="书籍页或 EPUB 直链"
+                     Padding="10,6" FontSize="12" VerticalContentAlignment="Center"/>
+            <TextBlock Text="粘贴轻之国度书籍页或公开 .epub 直链…" Foreground="{DynamicResource InkMuted}" Margin="12,0,0,0"
+                       FontSize="12" IsHitTestVisible="False" VerticalAlignment="Center">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Setter Property="Visibility" Value="Collapsed"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding Text, ElementName=NovelAddressBox}" Value="">
+                      <Setter Property="Visibility" Value="Visible"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+          </Grid>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- 主内容区：顶部横幅/最近阅读/栏头（Auto）+ 下方真虚拟化滚动列表（*） -->
+    <Grid Grid.Row="1">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+
+      <StackPanel Grid.Row="0" Margin="22,12,18,0">
+        <!-- 顶部窗景档案横幅（清晰承载文库壁纸） -->
+        <Grid x:Name="NovelArchiveBanner" Height="100" Margin="0,0,0,12">
+          <Border CornerRadius="14" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Background="#141926" ClipToBounds="True">
+            <Grid>
+              <Image x:Name="NovelWallpaperImage" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+              <Border Background="{StaticResource NovelBannerScrim}"/>
+              <DockPanel Margin="22,0,20,0" VerticalAlignment="Center">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                  <Button x:Name="NovelBannerWallpaperBtn" Style="{StaticResource NovelBannerButton}" Click="BannerWallpaperClick" Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                      <Path Data="M 3,15 C 5,13 5,12 5,9 C 5,2 15,2 15,9 C 15,12 15,13 17,15 L 17,16 L 3,16 Z M 8,19 C 9,21 11,21 12,19 M 10,2 L 10,3"
+                            Width="12" Height="12" Stretch="Uniform" Stroke="#FFFFFF" StrokeThickness="1.8" VerticalAlignment="Center"/>
+                      <TextBlock Text="切换壁纸" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Style="{StaticResource NovelBannerYellowButton}" Content="导入 EPUB" Click="BannerImportClick"/>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="NovelBannerTitle" Text="轻小说档案库" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"
+                               FontSize="22" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                    <Border x:Name="NovelBannerBadge" Background="#28FFFFFF" BorderBrush="#44FFFFFF" BorderThickness="1" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                      <TextBlock x:Name="NovelBannerBadgeText" Text="LOCAL SHELF" FontFamily="Consolas" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                    </Border>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <TextBlock x:Name="NovelBannerStats" Text="正在扫描书架…" FontSize="12" Foreground="#E6EEF8FF" VerticalAlignment="Center"/>
+                    <TextBlock Text="　·　当前壁纸：" FontSize="12" Foreground="#CCDCE6FB" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="NovelBannerWallpaperName" Text="默认壁纸" FontSize="12" FontWeight="SemiBold" Foreground="#FFC72C" VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                </StackPanel>
+              </DockPanel>
+            </Grid>
+          </Border>
+        </Grid>
+
+        <!-- 最近阅读手风琴带 -->
+        <StackPanel x:Name="NovelRecentSection" Margin="0,0,0,12">
+          <DockPanel Margin="0,0,0,8">
+            <TextBlock DockPanel.Dock="Right" Text="点击或悬停封面展开续读卡 · 最多 12 本" Foreground="{DynamicResource InkMuted}" FontSize="11.5" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal">
+              <ContentControl Content="最近阅读" Style="{StaticResource NovelSectionHeading}" VerticalAlignment="Center"/>
+              <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" Padding="8,1" Margin="10,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="NovelRecentCountText" Text="0" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource CelYellowInk}"/>
+              </Border>
+            </StackPanel>
+          </DockPanel>
+          <novels:NovelRecentStrip x:Name="NovelRecentBooks"/>
+          <Border x:Name="NovelNoHistory" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1"
+                  CornerRadius="12" Padding="16,10" Margin="0,2,0,0">
+            <StackPanel Orientation="Horizontal">
+              <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource BrandBlue}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+              <TextBlock Text="还没有阅读记录。点开任意一本书后，这里会自动生成手风琴续读卡。" Foreground="{DynamicResource InkSecondary}" FontSize="12.5" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- 出版物馆藏标题与视图切换 -->
+        <DockPanel x:Name="NovelAllSection" Margin="0,0,0,10">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="NovelViewCoverBtn" AutomationProperties.AutomationId="AtelierNovelViewCover" Tag="active"
+                    Style="{DynamicResource SegmentChipButton}" Click="NovelViewModeClick" Margin="0,0,8,0">
+              <StackPanel Orientation="Horizontal">
+                <Path Data="M3,3 L10,3 L10,10 L3,10 Z M14,3 L21,3 L21,10 L14,10 Z M3,14 L10,14 L10,21 L3,21 Z M14,14 L21,14 L21,21 L14,21 Z"
+                      Width="12" Height="12" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"/>
+                <TextBlock Text="封面精装墙" Margin="6,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NovelViewTableBtn" AutomationProperties.AutomationId="AtelierNovelViewTable"
+                    Style="{DynamicResource SegmentChipButton}" Click="NovelViewModeClick">
+              <StackPanel Orientation="Horizontal">
+                <Path Data="M8,6 L21,6 M8,12 L21,12 M8,18 L21,18 M3,6 L4,6 M3,12 L4,12 M3,18 L4,18"
+                      Width="12" Height="12" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8" StrokeStartLineCap="Round"/>
+                <TextBlock Text="书脊目录表" Margin="6,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <ContentControl Content="出版物馆藏" Style="{StaticResource NovelSectionHeading}" VerticalAlignment="Center"/>
+            <Border Background="{DynamicResource CelYellow}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" Padding="8,1" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="NovelAllCountText" Text="0 本" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource CelYellowInk}"/>
+            </Border>
+          </StackPanel>
+        </DockPanel>
+
+        <!-- 珍藏分组标题与筛选胶囊 -->
+        <DockPanel x:Name="NovelFavoriteSection" Visibility="Collapsed" Margin="0,0,0,10">
+          <ItemsControl x:Name="NovelFavFilterChips" DockPanel.Dock="Right" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Border Width="4" Height="18" Background="{DynamicResource SakuraPink}" Margin="0,0,9,0"/>
+            <TextBlock Text="我的珍藏分组" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+          </StackPanel>
+        </DockPanel>
+      </StackPanel>
+
+      <!-- 书海虚拟化封面精装墙 -->
+      <ListBox x:Name="NovelShelfList" Grid.Row="1" AutomationProperties.AutomationId="AtelierNovelShelf"
+               Background="Transparent" BorderThickness="0" Padding="22,0,8,20"
+               ItemTemplate="{StaticResource NovelBookCard}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               ScrollViewer.VerticalScrollBarVisibility="Auto"
+               ScrollViewer.CanContentScroll="True"
+               VirtualizingPanel.IsVirtualizing="True"
+               VirtualizingPanel.VirtualizationMode="Recycling"
+               VirtualizingPanel.ScrollUnit="Pixel">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <vwp:VirtualizingWrapPanel Orientation="Horizontal"/>
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                  <ContentPresenter/>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+          </Style>
+        </ListBox.ItemContainerStyle>
+      </ListBox>
+
+      <!-- 书脊目录表视图（虚拟化 ListBox） -->
+      <Grid x:Name="NovelSpineTable" Grid.Row="1" Visibility="Collapsed" Margin="22,0,18,16">
+        <Border CornerRadius="12" Background="{DynamicResource CardBg}"
+                BorderBrush="{DynamicResource Hairline}" BorderThickness="1" ClipToBounds="True">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="14,10">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="46"/>
+                  <ColumnDefinition Width="52"/>
+                  <ColumnDefinition Width="2*"/>
+                  <ColumnDefinition Width="1.1*"/>
+                  <ColumnDefinition Width="120"/>
+                  <ColumnDefinition Width="170"/>
+                  <ColumnDefinition Width="64"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="NO." FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource InkMuted}"/>
+                <TextBlock Grid.Column="1" Text="封面" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource InkMuted}"/>
+                <TextBlock Grid.Column="2" Text="书名" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource InkMuted}"/>
+                <TextBlock Grid.Column="3" Text="作者" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource InkMuted}"/>
+                <TextBlock Grid.Column="4" Text="分组" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource InkMuted}"/>
+                <TextBlock Grid.Column="5" Text="进度" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource InkMuted}"/>
+                <TextBlock Grid.Column="6" Text="珍藏" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource InkMuted}" HorizontalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <ListBox x:Name="NovelSpineList" Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     ScrollViewer.CanContentScroll="True"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Pixel">
+              <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                  <Setter Property="Padding" Value="0"/>
+                  <Setter Property="Margin" Value="0"/>
+                  <Setter Property="Focusable" Value="False"/>
+                  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                  <Setter Property="Template">
+                    <Setter.Value>
+                      <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter/>
+                      </ControlTemplate>
+                    </Setter.Value>
+                  </Setter>
+                </Style>
+              </ListBox.ItemContainerStyle>
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Border x:Name="RowBg" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" Padding="14,9" Background="Transparent">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="64"/>
+                      </Grid.ColumnDefinitions>
+                      <Button Style="{DynamicResource BareButton}" Click="NovelCardClick" HorizontalContentAlignment="Stretch"
+                              AutomationProperties.Name="{Binding Title}" AutomationProperties.AutomationId="{Binding BookAutomationId}">
+                        <Grid VerticalAlignment="Center">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="46"/>
+                            <ColumnDefinition Width="52"/>
+                            <ColumnDefinition Width="2*"/>
+                            <ColumnDefinition Width="1.1*"/>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="170"/>
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Text="{Binding IndexLabel}" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                          <Border Grid.Column="1" Width="34" Height="46" HorizontalAlignment="Left" CornerRadius="6" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" ClipToBounds="True">
+                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource NovelJacketCompact}"/>
+                          </Border>
+                          <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="{Binding Title}" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding ChapterBadge}" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource InkMuted}" Margin="0,2,0,0"/>
+                          </StackPanel>
+                          <TextBlock Grid.Column="3" Text="{Binding Author}" FontSize="12.5" Foreground="{DynamicResource InkSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                          <Border x:Name="GroupTag" Grid.Column="4" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="8" Padding="7,2"
+                                  Background="{DynamicResource CardSoftBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
+                            <TextBlock x:Name="GroupTagText" Text="{Binding GroupDisplay}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource InkSecondary}"/>
+                          </Border>
+                          <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,14,0">
+                            <DockPanel Margin="0,0,0,4">
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" FontFamily="Consolas" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource BrandBlue}"/>
+                              <TextBlock Text="{Binding StateLabel}" FontSize="10.5" Foreground="{DynamicResource InkMuted}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <ProgressBar Style="{StaticResource NovelSlimProgress}" Minimum="0" Maximum="1" Value="{Binding ReadFraction, Mode=OneWay}"/>
+                          </StackPanel>
+                        </Grid>
+                      </Button>
+                      <Button x:Name="RowStar" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Content="☆" ToolTip="加入珍藏" Style="{StaticResource NovelStarButton}"
+                              Click="NovelFavoriteEditClick" AutomationProperties.Name="{Binding Title, StringFormat='管理珍藏：{0}'}"
+                              AutomationProperties.AutomationId="AtelierNovelFavoriteEdit"/>
+                    </Grid>
+                  </Border>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Favorite}" Value="True">
+                      <Setter TargetName="RowStar" Property="Content" Value="★"/>
+                      <Setter TargetName="RowStar" Property="Tag" Value="fav"/>
+                      <Setter TargetName="GroupTag" Property="Background" Value="{DynamicResource SakuraPink}"/>
+                      <Setter TargetName="GroupTagText" Property="Foreground" Value="#FFFFFF"/>
+                    </DataTrigger>
+                    <Trigger SourceName="RowBg" Property="IsMouseOver" Value="True">
+                      <Setter TargetName="RowBg" Property="Background" Value="{DynamicResource BrandTint}"/>
+                    </Trigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <!-- 珍藏分组滚动墙 -->
+      <ScrollViewer x:Name="NovelFavoriteScroll" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="22,0,18,24">
+        <ItemsControl x:Name="NovelFavoriteWall" AutomationProperties.AutomationId="AtelierNovelFavoriteWall">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Margin="0,0,0,16">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                  <Border Background="{DynamicResource SakuraPink}" BorderThickness="0" CornerRadius="8" Padding="9,3">
+                    <TextBlock Text="{Binding Title}" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold"
+                               AutomationProperties.AutomationId="AtelierNovelGroupTitle" MaxWidth="520" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                  </Border>
+                  <TextBlock Text="{Binding Books.Count, StringFormat={}{0} 本}" VerticalAlignment="Center" FontFamily="Consolas" FontWeight="Bold"
+                             FontSize="12" Foreground="{DynamicResource InkMuted}" Margin="10,0,0,0"/>
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Books}" ItemsPanel="{StaticResource NovelWrap}" ItemTemplate="{StaticResource NovelBookCard}"/>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <!-- 单一居中引导空态卡 -->
+      <Grid x:Name="NovelEmpty" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
+        <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="16" Padding="38,30" MaxWidth="460">
+          <StackPanel HorizontalAlignment="Center">
+            <Border Width="52" Height="52" CornerRadius="14" Background="{DynamicResource BrandTint}" HorizontalAlignment="Center" Margin="0,0,0,14">
+              <Path Data="M4,19.5 A2.5,2.5 0 0 1 6.5,17 L20,17 M6.5,2 L20,2 L20,22 L6.5,22 A2.5,2.5 0 0 1 4,19.5 L4,4.5 A2.5,2.5 0 0 1 6.5,2 Z"
+                    Width="24" Height="24" Stretch="Uniform" Stroke="{DynamicResource BrandBlue}" StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock x:Name="NovelEmptyTitle" Foreground="{DynamicResource InkPrimary}" Style="{StaticResource NovelSectionTitle}" HorizontalAlignment="Center"/>
+            <TextBlock x:Name="NovelEmptyHint" Foreground="{DynamicResource InkMuted}" FontSize="12.5" Margin="0,8,0,18" TextAlignment="Center" TextWrapping="Wrap"/>
+            <Button x:Name="NovelEmptyAction" Style="{DynamicResource PrimaryActionButton}" HorizontalAlignment="Center" Click="NovelEmptyClick" AutomationProperties.AutomationId="AtelierNovelEmptyAction"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <!-- 非阻塞灵动状态胶囊 -->
+    <Border x:Name="NovelProgressCapsule" WindowChrome.IsHitTestVisibleInChrome="True" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="30"
+            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" MinWidth="320" MaxWidth="480"
+            Background="{DynamicResource IslandBg}" BorderBrush="{DynamicResource IslandBorder}" BorderThickness="1" CornerRadius="20" Padding="14,10,12,12">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <motion:FufuLottieView Width="32" Height="32" VerticalAlignment="Center" SourceUri="pack://application:,,,/Assets/Motion/fufu-loading.json"/>
+        <TextBlock x:Name="NovelProgressText" Grid.Column="1" Margin="10,0,12,0" FontSize="12.5" FontWeight="SemiBold" Foreground="#F3F7FF" TextWrapping="Wrap" VerticalAlignment="Center"
+                   AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="AtelierNovelProgress"/>
+        <Button x:Name="NovelCancelBtn" Grid.Column="2" AutomationProperties.AutomationId="AtelierNovelCancel" Content="取消" Click="NovelCancelClick" Visibility="Collapsed"
+                Style="{DynamicResource GhostTagChip}" Padding="10,3" FontSize="11.5"/>
+        <ProgressBar x:Name="NovelProgressBar" Grid.ColumnSpan="3" Height="3" Margin="0,8,0,-4" VerticalAlignment="Bottom" IsIndeterminate="True"
+                     Style="{DynamicResource IslandProgress}" Visibility="Collapsed"/>
+      </Grid>
+    </Border>
+
+    <!-- 珍藏分组编辑弹层 -->
+    <Grid x:Name="NovelGroupOverlay" WindowChrome.IsHitTestVisibleInChrome="True" Visibility="Collapsed" Grid.RowSpan="2" Panel.ZIndex="40"
+          KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="NovelGroupKeyDown">
+      <Border Background="{DynamicResource ScrimBackdropBrush}" MouseLeftButtonDown="NovelGroupBackdropClick"/>
+      <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="420" MaxHeight="420" Padding="22,20" CornerRadius="14"
+              BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Background="{DynamicResource DrawerBg}">
+        <StackPanel>
+          <TextBlock x:Name="NovelGroupBookTitle" Style="{StaticResource NovelSectionTitle}" FontSize="19" TextTrimming="CharacterEllipsis"/>
+          <Label Content="珍藏分组" Foreground="{DynamicResource InkSecondary}" FontWeight="Bold" FontSize="12" Padding="0" Margin="0,12,0,6" Target="{Binding ElementName=NovelGroupInput}"/>
+          <TextBox x:Name="NovelGroupInput" AutomationProperties.AutomationId="AtelierNovelGroupInput" AutomationProperties.Name="珍藏分组"
+                   Padding="9,6" Foreground="{DynamicResource InkPrimary}" Background="{DynamicResource InputBg}" CaretBrush="{DynamicResource InkPrimary}"
+                   BorderBrush="{DynamicResource Hairline}" BorderThickness="1"/>
+          <TextBlock Text="选择已有分组，或输入新名称。留空即为未分组。" FontSize="11.5" Foreground="{DynamicResource InkMuted}" Margin="0,5,0,8"/>
+          <ScrollViewer MaxHeight="108" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="NovelGroupOptions" ItemsPanel="{StaticResource NovelWrap}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Content="{Binding}" MaxWidth="264" Margin="0,0,6,6" Padding="9,4" Style="{DynamicResource SegmentChipButton}"
+                          Click="NovelGroupOptionClick" AutomationProperties.AutomationId="AtelierNovelGroupOption"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <DockPanel Margin="0,14,0,0">
+            <Button x:Name="NovelFavoriteRemove" DockPanel.Dock="Left" Content="移出珍藏" Style="{DynamicResource GhostTagChip}" Click="NovelFavoriteRemoveClick"
+                    AutomationProperties.AutomationId="AtelierNovelFavoriteRemove"/>
+            <Button DockPanel.Dock="Right" Content="保存" Style="{DynamicResource PrimaryActionButton}" Padding="16,7" Click="NovelFavoriteSaveClick" AutomationProperties.AutomationId="AtelierNovelFavoriteSave"/>
+            <Button DockPanel.Dock="Right" Content="取消" HorizontalAlignment="Right" Margin="0,0,8,0" Style="{DynamicResource GhostTagChip}" Click="NovelFavoriteCancelClick"/>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

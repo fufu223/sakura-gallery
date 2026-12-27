@@ -51,6 +51,7 @@ public partial class AnimeShelfView : UserControl
 
     private readonly DispatcherTimer statusTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
     private readonly DispatcherTimer searchDebounce = new() { Interval = TimeSpan.FromMilliseconds(320) };
+    private readonly DispatcherTimer idleReclaimTimer = new() { Interval = TimeSpan.FromMinutes(5) };
     private readonly ObservableCollection<AnimePosterCardItem> catalogCards = [];
     private readonly ObservableCollection<AnimePosterCardItem> homePosterCards = [];
     private readonly ObservableCollection<AnimeWideCardItem> homeWideCards = [];
@@ -109,6 +110,11 @@ public partial class AnimeShelfView : UserControl
         {
             searchDebounce.Stop();
             await RunSearchAsync(pendingSearch);
+        };
+        idleReclaimTimer.Tick += (_, _) =>
+        {
+            idleReclaimTimer.Stop();
+            PlayerView.ReclaimWebViewIfIdle();
         };
     }
 
@@ -310,13 +316,26 @@ public partial class AnimeShelfView : UserControl
         await ReloadAllAsync();
     }
 
+    /// <summary>切离番剧路由时立即暂停视频保存断点，并启动 5 分钟 WebView2 空闲回收计时。</summary>
+    internal void OnRouteDeactivated()
+    {
+        PlayerView.PauseAndSaveForRouteSwitch();
+        idleReclaimTimer.Stop();
+        idleReclaimTimer.Start();
+    }
+
+    /// <summary>重新进入番剧路由时取消空闲回收计时。</summary>
+    internal void OnRouteActivated() => idleReclaimTimer.Stop();
+
     /// <summary>切换浏览子路由（自动退出放映室）。</summary>
     internal void SetRoute(AnimeRoute route)
     {
         if (IsInPlayer) ExitPlayer();
         activeRoute = route;
+        bool isCatalog = route == AnimeRoute.Catalog;
+        BrowseScroll.Visibility = isCatalog ? Visibility.Collapsed : Visibility.Visible;
         HomeRoutePanel.Visibility = route == AnimeRoute.Home ? Visibility.Visible : Visibility.Collapsed;
-        CatalogRoutePanel.Visibility = route == AnimeRoute.Catalog ? Visibility.Visible : Visibility.Collapsed;
+        CatalogRoutePanel.Visibility = isCatalog ? Visibility.Visible : Visibility.Collapsed;
         ScheduleRoutePanel.Visibility = route == AnimeRoute.Schedule ? Visibility.Visible : Visibility.Collapsed;
         FollowRoutePanel.Visibility = route == AnimeRoute.Follow ? Visibility.Visible : Visibility.Collapsed;
         BrowseScroll.ScrollToVerticalOffset(0);
@@ -356,12 +375,22 @@ public partial class AnimeShelfView : UserControl
         RenderFollowRoute();
     }
 
-    internal bool HandleEscape()
+    /// <summary>仅当开源规则源抽屉打开时关闭并返回 true。</summary>
+    internal bool CloseDrawerIfOpen()
     {
         if (SourcesDrawerOverlay.Visibility == Visibility.Visible)
         {
             SourcesDrawerOverlay.Visibility = Visibility.Collapsed;
             SyncPlayerOverlaySuspension();
+            return true;
+        }
+        return false;
+    }
+
+    internal bool HandleEscape()
+    {
+        if (CloseDrawerIfOpen())
+        {
             return true;
         }
         if (IsInPlayer && PlayerView.IsCinemaFullscreen)
@@ -388,6 +417,7 @@ public partial class AnimeShelfView : UserControl
     internal void Shutdown()
     {
         searchDebounce.Stop();
+        idleReclaimTimer.Stop();
         loadCts?.Cancel();
         catalogCts?.Cancel();
         PlayerView.Shutdown();
@@ -701,7 +731,7 @@ public partial class AnimeShelfView : UserControl
             : hero.Subtitle;
 
         string? heroUrl = !string.IsNullOrWhiteSpace(hero.StillUrl) ? hero.StillUrl : hero.PosterUrl;
-        var cached = client?.TryGetCachedImage(heroUrl);
+        var cached = client?.TryGetCachedImage(heroUrl, decodeWidth: 720);
         HeroStillImage.Source = cached;
         HeroStillImage.Visibility = cached is not null ? Visibility.Visible : Visibility.Collapsed;
         HeroStillFallback.Visibility = cached is null ? Visibility.Visible : Visibility.Collapsed;
@@ -747,7 +777,7 @@ public partial class AnimeShelfView : UserControl
     private async Task LoadHeroImageAsync(string url, string expectedHeroId)
     {
         if (client is null) return;
-        var bmp = await client.LoadImageAsync(url, CancellationToken.None);
+        var bmp = await client.LoadImageAsync(url, CancellationToken.None, decodeWidth: 720);
         if (bmp is null) return;
         await Dispatcher.InvokeAsync(() =>
         {
@@ -769,7 +799,7 @@ public partial class AnimeShelfView : UserControl
         var tasks = cards.Select(async card =>
         {
             if (card.Cover is not null || string.IsNullOrWhiteSpace(card.Subject.PosterUrl)) return;
-            var bmp = await client.LoadImageAsync(card.Subject.PosterUrl, token);
+            var bmp = await client.LoadImageAsync(card.Subject.PosterUrl, token, decodeWidth: 240);
             if (bmp is null || token.IsCancellationRequested) return;
             await Dispatcher.InvokeAsync(() => card.Cover = bmp, DispatcherPriority.Background);
         });
@@ -783,7 +813,7 @@ public partial class AnimeShelfView : UserControl
         {
             string url = !string.IsNullOrWhiteSpace(card.Subject.StillUrl) ? card.Subject.StillUrl : card.Subject.PosterUrl;
             if (card.Still is not null || string.IsNullOrWhiteSpace(url)) return;
-            var bmp = await client.LoadImageAsync(url, token);
+            var bmp = await client.LoadImageAsync(url, token, decodeWidth: 720);
             if (bmp is null || token.IsCancellationRequested) return;
             await Dispatcher.InvokeAsync(() => card.Still = bmp, DispatcherPriority.Background);
         });
@@ -1093,7 +1123,7 @@ public partial class AnimeShelfView : UserControl
 
         return new AnimePosterCardItem(
             s.Id, s.Title, subtitle, heat, cornerText, cornerKind, s.Initial,
-            client?.TryGetCachedImage(s.PosterUrl), s,
+            client?.TryGetCachedImage(s.PosterUrl, decodeWidth: 240), s,
             isFollowed: followed,
             followStatus: status,
             watchProgressText: progressText,
@@ -1111,7 +1141,7 @@ public partial class AnimeShelfView : UserControl
         return new AnimeWideCardItem(
             s.Id, s.Title, rec is not null ? $"看到第 {rec.EpisodeIndex} 集" : s.Badge,
             s.Score > 0 ? $"{s.Score:0.0} 分" : "",
-            frac, s.Initial, client?.TryGetCachedImage(url), nextEp, s, followed);
+            frac, s.Initial, client?.TryGetCachedImage(url, decodeWidth: 720), nextEp, s, followed);
     }
 
     private static (string Text, string Kind) PickCornerBadge(AnimeSubject s)
@@ -1185,7 +1215,9 @@ public partial class AnimeShelfView : UserControl
     {
         if (sender is FrameworkElement el && e.NewSize.Width > 0 && e.NewSize.Height > 0)
         {
-            el.Clip = new RectangleGeometry(new Rect(e.NewSize), 8, 8);
+            var clip = new RectangleGeometry(new Rect(e.NewSize), 8, 8);
+            clip.Freeze();
+            el.Clip = clip;
         }
     }
 
@@ -1193,7 +1225,9 @@ public partial class AnimeShelfView : UserControl
     {
         if (sender is FrameworkElement el && e.NewSize.Width > 0 && e.NewSize.Height > 0)
         {
-            el.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height + 10), 10, 10);
+            var clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height + 10), 10, 10);
+            clip.Freeze();
+            el.Clip = clip;
         }
     }
 
@@ -1201,13 +1235,19 @@ public partial class AnimeShelfView : UserControl
     {
         if (sender is FrameworkElement el && e.NewSize.Width > 0 && e.NewSize.Height > 0)
         {
-            el.Clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
+            var clip = new RectangleGeometry(new Rect(e.NewSize), 12, 12);
+            clip.Freeze();
+            el.Clip = clip;
         }
     }
 
     private void BrowseViewportSizeChanged(object sender, SizeChangedEventArgs e) => UpdateResponsiveGridMetrics();
 
-    private async void BrowseScrollChanged(object sender, ScrollChangedEventArgs e)
+    private void BrowseScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+    }
+
+    private async void CatalogScrollChanged(object sender, ScrollChangedEventArgs e)
     {
         if (activeRoute != AnimeRoute.Catalog || !catalogHasMore || isLoadingMore || isLoadingCatalog) return;
         if (e.ExtentHeight > 0 && e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 360)

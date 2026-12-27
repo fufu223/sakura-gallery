@@ -1,45 +1,82 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using PrismShelf.Features.Audio;
 
 namespace PrismShelf.Atelier;
 
 public partial class AtelierWindow
 {
+    private BgmShelfView? bgmView;
     private bool bgmCompanionDismissed;
     private GalleryRoute bgmReturnRoute = GalleryRoute.Novel;
 
+    private DrawingImage? thumbPlayIcon;
+    private DrawingImage? thumbPauseIcon;
+
     private void InitializeBgmModule()
     {
-        BgmView.Initialize(store);
-        BgmView.SummaryChanged += (_, text) =>
+        // 冷启动仅绑定伴读胶囊与任务栏图标，原声视图首次切入时才惰性创建。
+        BgmCompPrevIcon.Data = AtelierIcons.SkipPrev;
+        BgmCompPlayIcon.Data = AtelierIcons.Play;
+        BgmCompNextIcon.Data = AtelierIcons.SkipNext;
+        BgmCompExpandIcon.Data = AtelierIcons.NavMusic;
+        BgmCompCloseIcon.Data = AtelierIcons.CloseCross;
+
+        thumbPlayIcon = BuildThumbIcon(AtelierIcons.Play);
+        thumbPauseIcon = BuildThumbIcon(AtelierIcons.Pause);
+        if (TaskbarPrevBtn is not null) TaskbarPrevBtn.ImageSource = BuildThumbIcon(AtelierIcons.SkipPrev);
+        if (TaskbarPlayBtn is not null) TaskbarPlayBtn.ImageSource = thumbPlayIcon;
+        if (TaskbarNextBtn is not null) TaskbarNextBtn.ImageSource = BuildThumbIcon(AtelierIcons.SkipNext);
+
+        UpdateBgmDrawerStatus();
+    }
+
+    private static DrawingImage BuildThumbIcon(Geometry geometry)
+    {
+        var drawing = new GeometryDrawing(
+            Brushes.White,
+            new Pen(Brushes.White, 1.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round },
+            geometry);
+        var image = new DrawingImage(drawing);
+        image.Freeze();
+        return image;
+    }
+
+    private BgmShelfView EnsureBgmView()
+    {
+        if (bgmView is not null)
+        {
+            return bgmView;
+        }
+        var view = new BgmShelfView();
+        view.Initialize(store);
+        view.AttachWindowHost(this);
+        view.SyncThemeResources(Resources);
+        view.SummaryChanged += (_, text) =>
         {
             if (BgmSummaryText is not null)
             {
                 BgmSummaryText.Text = text;
             }
         };
-        BgmView.FavoriteCountChanged += (_, count) =>
+        view.FavoriteCountChanged += (_, count) =>
         {
             if (BgmFavCountText is not null)
             {
                 BgmFavCountText.Text = count.ToString();
             }
         };
-        BgmView.CompanionRequested += (_, _) =>
+        view.CompanionRequested += (_, _) =>
         {
             bgmCompanionDismissed = false;
             SwitchRoute(bgmReturnRoute == GalleryRoute.Audio ? GalleryRoute.Novel : bgmReturnRoute);
         };
-        BgmView.PlaybackChanged += (_, _) => UpdateBgmCompanionPill();
-
-        BgmCompPrevIcon.Data = AtelierIcons.SkipPrev;
-        BgmCompPlayIcon.Data = AtelierIcons.Play;
-        BgmCompNextIcon.Data = AtelierIcons.SkipNext;
-        BgmCompExpandIcon.Data = AtelierIcons.NavMusic;
-        BgmCompCloseIcon.Data = AtelierIcons.CloseCross;
-        UpdateBgmDrawerStatus();
+        view.PlaybackChanged += (_, _) => UpdateBgmCompanionPill();
+        bgmView = view;
+        BgmViewHost.Content = view;
+        return view;
     }
 
     private void RailAudioClick(object sender, RoutedEventArgs e)
@@ -63,15 +100,15 @@ public partial class AtelierWindow
             : btn == BgmFavoritesTab ? BgmRoute.Favorites
             : btn == BgmComposersTab ? BgmRoute.Composers
             : BgmRoute.Shelf;
-        BgmView.SetRoute(target);
+        EnsureBgmView().SetRoute(target);
     }
 
     private void BgmSearchChanged(object sender, TextChangedEventArgs e) =>
-        BgmView.ApplySearch(BgmSearchBox.Text);
+        bgmView?.ApplySearch(BgmSearchBox.Text);
 
     private void BgmImportBtnClick(object sender, RoutedEventArgs e)
     {
-        BgmView.PromptPickFolder();
+        EnsureBgmView().PromptPickFolder();
         UpdateBgmDrawerStatus();
     }
 
@@ -85,7 +122,7 @@ public partial class AtelierWindow
     {
         CloseDrawer();
         SwitchRoute(GalleryRoute.Audio);
-        BgmView.PromptPickFolder();
+        EnsureBgmView().PromptPickFolder();
         UpdateBgmDrawerStatus();
     }
 
@@ -106,19 +143,21 @@ public partial class AtelierWindow
 
     private async void ShowBgmRoute()
     {
-        ExhibitionList.Visibility = Visibility.Collapsed;
+        ExhibitionView.Visibility = Visibility.Collapsed;
         CollectionsView.Visibility = Visibility.Collapsed;
         FavoritesView.Visibility = Visibility.Collapsed;
         ExploreView.Visibility = Visibility.Collapsed;
-        NovelView.Visibility = Visibility.Collapsed;
+        NovelShelfControl.Visibility = Visibility.Collapsed;
         NovelReaderHost.Content = null;
         EmptyStage.Visibility = Visibility.Collapsed;
         SetNovelHeader(false);
         SetBgmHeader(true);
-        BgmView.Visibility = Visibility.Visible;
+        var view = EnsureBgmView();
+        BgmViewHost.Visibility = Visibility.Visible;
+        view.Visibility = Visibility.Visible;
         bgmCompanionDismissed = false;
         UpdateBgmDrawerStatus();
-        await BgmView.EnsureLoadedAsync();
+        await view.EnsureLoadedAsync();
         UpdateBgmCompanionPill();
     }
 
@@ -126,40 +165,52 @@ public partial class AtelierWindow
     private void UpdateBgmCompanionPill()
     {
         if (BgmCompanionPill is null) return;
-        bool shouldShow = currentRoute != GalleryRoute.Audio
+        bool hasActive = bgmView is not null && bgmView.HasActivePlayback && bgmView.CurrentTrack is not null;
+        if (TaskbarPrevBtn is not null) TaskbarPrevBtn.IsEnabled = hasActive;
+        if (TaskbarNextBtn is not null) TaskbarNextBtn.IsEnabled = hasActive;
+        if (TaskbarPlayBtn is not null)
+        {
+            TaskbarPlayBtn.IsEnabled = hasActive;
+            bool playing = hasActive && bgmView!.IsCurrentlyPlaying;
+            TaskbarPlayBtn.ImageSource = playing ? thumbPauseIcon : thumbPlayIcon;
+            TaskbarPlayBtn.Description = playing ? "暂停" : "播放";
+        }
+
+        bool shouldShow = hasActive
+            && currentRoute != GalleryRoute.Audio
             && currentRoute != GalleryRoute.Anime
-            && !bgmCompanionDismissed
-            && BgmView.HasActivePlayback
-            && BgmView.CurrentTrack is not null;
+            && !bgmCompanionDismissed;
 
         BgmCompanionPill.Visibility = shouldShow ? Visibility.Visible : Visibility.Collapsed;
-        if (!shouldShow || BgmView.CurrentTrack is not { } track) return;
+        if (!shouldShow || bgmView?.CurrentTrack is not { } track) return;
 
         BgmCompTitle.Text = track.Title;
-        int amb = BgmView.ActiveAmbientCount;
+        int amb = bgmView.ActiveAmbientCount;
         BgmCompMeta.Text = amb > 0
-            ? $"{track.Composer} · {BgmView.PlaybackPositionText} · {amb} 路氛围"
-            : $"{track.Composer} · {BgmView.PlaybackPositionText}";
-        BgmCompCover.Source = BgmView.CurrentAlbum?.Cover;
-        BgmCompPlayIcon.Data = BgmView.IsCurrentlyPlaying ? AtelierIcons.Pause : AtelierIcons.Play;
+            ? $"{track.Composer} · {bgmView.PlaybackPositionText} · {amb} 路氛围"
+            : $"{track.Composer} · {bgmView.PlaybackPositionText}";
+        BgmCompCover.Source = bgmView.CurrentAlbum?.Cover;
+        BgmCompPlayIcon.Data = bgmView.IsCurrentlyPlaying ? AtelierIcons.Pause : AtelierIcons.Play;
     }
 
     private void UpdateBgmDrawerStatus()
     {
-        if (DrawerAudioPath is null) return;
         string dir = store.AudioDirectory;
-        DrawerAudioPath.Text = string.IsNullOrWhiteSpace(dir)
+        DrawerView.SetAudioPath(string.IsNullOrWhiteSpace(dir)
             ? "尚未选择原声目录（点击进入唱片馆选择）"
-            : Path.GetFileName(dir.TrimEnd('\\', '/')) is { Length: > 0 } name ? $"{name} · 只读索引" : dir;
+            : Path.GetFileName(dir.TrimEnd('\\', '/')) is { Length: > 0 } name ? $"{name} · 只读索引" : dir);
     }
 
-    private void BgmCompPrevClick(object sender, RoutedEventArgs e) => BgmView.PlayPrevious();
-    private void BgmCompPlayClick(object sender, RoutedEventArgs e) => BgmView.TogglePlay();
-    private void BgmCompNextClick(object sender, RoutedEventArgs e) => BgmView.PlayNext();
+    private void BgmCompPrevClick(object sender, RoutedEventArgs e) => bgmView?.PlayPrevious();
+    private void BgmCompPlayClick(object sender, RoutedEventArgs e) => bgmView?.TogglePlay();
+    private void BgmCompNextClick(object sender, RoutedEventArgs e) => bgmView?.PlayNext();
+    private void TaskbarPrevClick(object sender, EventArgs e) => bgmView?.PlayPrevious();
+    private void TaskbarPlayClick(object sender, EventArgs e) => bgmView?.TogglePlay();
+    private void TaskbarNextClick(object sender, EventArgs e) => bgmView?.PlayNext();
     private void BgmCompLyricsClick(object sender, RoutedEventArgs e)
     {
         SwitchRoute(GalleryRoute.Audio);
-        BgmView.OpenLyricsSheet();
+        EnsureBgmView().OpenLyricsSheet();
     }
     private void BgmCompExpandClick(object sender, RoutedEventArgs e) => SwitchRoute(GalleryRoute.Audio);
     private void BgmCompCloseClick(object sender, RoutedEventArgs e)

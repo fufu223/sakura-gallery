@@ -8,7 +8,7 @@
       <Setter Property="Height" Value="28"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="FocusVisualStyle" Value="{DynamicResource AtelierFocusVisual}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
@@ -33,15 +33,15 @@
       <Setter Property="Margin" Value="3,0"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Background" Value="{DynamicResource CardSoftBg}"/>
-      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="FocusVisualStyle" Value="{DynamicResource AtelierFocusVisual}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Grid Background="Transparent">
-              <Border x:Name="Rim" CornerRadius="8" Background="{TemplateBinding Background}"
-                BorderBrush="{DynamicResource Hairline}" BorderThickness="1.5" RenderOptions.BitmapScalingMode="HighQuality" Opacity="0.72"/>
-              <Border x:Name="FocusRing" Margin="3" CornerRadius="6" BorderThickness="1.5"
-                BorderBrush="{DynamicResource BrandBlue}" Visibility="Collapsed"/>
+              <Border x:Name="Rim" CornerRadius="12" Background="{TemplateBinding Background}"
+                BorderBrush="{DynamicResource Hairline}" BorderThickness="1" RenderOptions.BitmapScalingMode="HighQuality" Opacity="0.72"/>
+              <Border x:Name="FocusRing" Margin="2" CornerRadius="10" BorderThickness="1.5"
+                BorderBrush="{DynamicResource FocusRingBrush}" Visibility="Collapsed"/>
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">

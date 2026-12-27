@@ -1,4 +1,7 @@
 using System.IO;
+using System.Text.Json;
+using PrismShelf.Core.Diagnostics;
+using PrismShelf.Core.Storage;
 
 namespace PrismShelf.Features.Audio;
 
@@ -38,7 +41,25 @@ internal static class AudioCatalog
             return AudioCollection.Empty;
         }
 
+        string coversDir = Path.Combine(AppDatabase.Shared.DataRootDirectory, "audio-covers");
+        Dictionary<string, AudioIndexRow> cachedRows;
+        bool dbAvailable = true;
+        try
+        {
+            cachedRows = AppDatabase.Shared.LoadAudioRows(directory);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLogger.Warn("读取原声 SQLite 索引失败，降级为直接扫描", ex);
+            cachedRows = new(StringComparer.OrdinalIgnoreCase);
+            dbAvailable = false;
+        }
+
+        var presentPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var upserts = new List<AudioIndexRow>();
+        var coverPaths = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         var parsed = new List<ParsedAudioFile>(files.Count);
+
         for (int i = 0; i < files.Count; i++)
         {
             token.ThrowIfCancellationRequested();
@@ -46,7 +67,57 @@ internal static class AudioCatalog
             {
                 progress?.Report($"正在解析音频标签与 LRC 歌词（{i + 1} / {files.Count}）…");
             }
-            parsed.Add(AudioMetadataReader.ReadFile(files[i]));
+            string file = files[i];
+            presentPaths.Add(file);
+
+            long size = 0;
+            long mtime = 0;
+            bool hasStat = false;
+            try
+            {
+                var info = new FileInfo(file);
+                size = info.Length;
+                mtime = info.LastWriteTimeUtc.Ticks;
+                hasStat = true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            if (hasStat && cachedRows.TryGetValue(file, out var cached) &&
+                cached.Size == size && cached.MtimeUtc == mtime)
+            {
+                parsed.Add(RestoreFromIndex(cached));
+                coverPaths[file] = cached.CoverCachePath;
+                continue;
+            }
+
+            var meta = AudioMetadataReader.ReadFile(file);
+            string? coverPath = meta.EmbeddedCover is { Length: > 0 }
+                ? AudioMetadataReader.SaveCachedCover(coversDir, file, meta.EmbeddedCover)
+                : null;
+            coverPaths[file] = coverPath;
+            parsed.Add(meta);
+            if (dbAvailable && hasStat)
+            {
+                upserts.Add(ToIndexRow(meta, size, mtime, coverPath));
+            }
+        }
+
+        if (dbAvailable)
+        {
+            var removed = cachedRows.Keys.Where(p => !presentPaths.Contains(p)).ToList();
+            if (upserts.Count > 0 || removed.Count > 0)
+            {
+                try
+                {
+                    AppDatabase.Shared.SyncAudioRows(upserts, removed);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    AppLogger.Warn("写入原声 SQLite 索引失败", ex);
+                }
+            }
         }
 
         var albumGroups = parsed
@@ -62,7 +133,8 @@ internal static class AudioCatalog
             token.ThrowIfCancellationRequested();
             var group = albumGroups[a];
             var sortedFiles = group
-                .OrderBy(f => f.TrackNumber > 0 ? f.TrackNumber : int.MaxValue)
+                .OrderBy(f => f.DiscNumber > 0 ? f.DiscNumber : 1)
+                .ThenBy(f => f.TrackNumber > 0 ? f.TrackNumber : int.MaxValue)
                 .ThenBy(f => Path.GetFileName(f.FilePath), StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
 
@@ -72,7 +144,9 @@ internal static class AudioCatalog
             string code = $"DISC {a + 1:00}";
             string folderName = Path.GetFileName(folder) ?? "";
 
-            var cover = sortedFiles.Select(f => AudioMetadataReader.DecodeCoverBytes(f.EmbeddedCover))
+            var cover = sortedFiles.Select(f =>
+                    AudioMetadataReader.DecodeCoverBytes(f.EmbeddedCover)
+                    ?? AudioMetadataReader.LoadCachedCover(coverPaths.GetValueOrDefault(f.FilePath)))
                 .FirstOrDefault(bmp => bmp is not null)
                 ?? AudioMetadataReader.LoadFolderCover(folder);
 
@@ -108,7 +182,13 @@ internal static class AudioCatalog
                     FormatLabel: pf.FormatLabel,
                     Duration: pf.Duration > TimeSpan.Zero ? pf.Duration : TimeSpan.FromMinutes(3),
                     Lyrics: pf.Lyrics,
-                    Moods: moods);
+                    Moods: moods,
+                    DiscNumber: pf.DiscNumber > 0 ? pf.DiscNumber : 1,
+                    SampleRate: pf.SampleRate,
+                    BitDepth: pf.BitDepth,
+                    BitrateKbps: pf.BitrateKbps,
+                    ReplayGainTrackDb: pf.ReplayGainTrackDb,
+                    ReplayGainTrackPeak: pf.ReplayGainTrackPeak);
                 tracks.Add(track);
                 allTracks.Add(track);
             }
@@ -177,6 +257,92 @@ internal static class AudioCatalog
         }
         return null;
     }
+
+    private static ParsedAudioFile RestoreFromIndex(AudioIndexRow row)
+    {
+        AudioExtraMeta? extra = null;
+        if (!string.IsNullOrWhiteSpace(row.ExtraJson))
+        {
+            try
+            {
+                extra = JsonSerializer.Deserialize<AudioExtraMeta>(row.ExtraJson);
+            }
+            catch (JsonException)
+            {
+            }
+        }
+        var lyrics = AudioMetadataReader.LoadSidecarLyrics(row.Path);
+        if (lyrics.Count == 0 && !string.IsNullOrWhiteSpace(extra?.EmbeddedLyrics))
+        {
+            lyrics = AudioMetadataReader.ParseLrc(extra.EmbeddedLyrics);
+        }
+        return new ParsedAudioFile
+        {
+            FilePath = row.Path,
+            Title = row.Title,
+            Subtitle = extra?.Subtitle ?? "",
+            Artist = row.Artist ?? "",
+            AlbumArtist = row.AlbumArtist ?? "",
+            Composer = extra?.Composer ?? "",
+            Album = row.Album ?? "",
+            WorkName = extra?.WorkName ?? "",
+            Label = extra?.Label ?? "",
+            CatalogNumber = extra?.CatalogNumber ?? "",
+            Year = row.Year?.ToString() ?? "",
+            Genre = extra?.Genre ?? "",
+            LinerNotes = extra?.LinerNotes ?? "",
+            DiscNumber = row.DiscNo > 0 ? row.DiscNo : 1,
+            TrackNumber = row.TrackNo,
+            SampleRate = row.SampleRate,
+            BitDepth = row.BitDepth,
+            BitrateKbps = row.BitrateKbps,
+            ReplayGainTrackDb = row.ReplayGainTrack,
+            ReplayGainTrackPeak = extra?.ReplayGainTrackPeak,
+            FormatLabel = extra?.FormatLabel ?? Path.GetExtension(row.Path).TrimStart('.').ToUpperInvariant(),
+            Duration = row.DurationMs > 0 ? TimeSpan.FromMilliseconds(row.DurationMs) : TimeSpan.Zero,
+            EmbeddedLyrics = extra?.EmbeddedLyrics ?? "",
+            Lyrics = lyrics,
+        };
+    }
+
+    private static AudioIndexRow ToIndexRow(ParsedAudioFile file, long size, long mtimeUtcTicks, string? coverCachePath)
+    {
+        int? year = int.TryParse(file.Year, out int y) ? y : null;
+        string extraJson = JsonSerializer.Serialize(new AudioExtraMeta(
+            file.Subtitle, file.Composer, file.WorkName, file.Label,
+            file.CatalogNumber, file.Genre, file.LinerNotes, file.FormatLabel, file.EmbeddedLyrics,
+            file.ReplayGainTrackPeak));
+        return new AudioIndexRow(
+            file.FilePath,
+            size,
+            mtimeUtcTicks,
+            file.Title,
+            file.Artist.Length > 0 ? file.Artist : null,
+            file.Album.Length > 0 ? file.Album : null,
+            AlbumArtist: file.AlbumArtist.Length > 0 ? file.AlbumArtist : null,
+            DiscNo: file.DiscNumber > 0 ? file.DiscNumber : 1,
+            TrackNo: file.TrackNumber,
+            Year: year,
+            DurationMs: file.Duration > TimeSpan.Zero ? (int)Math.Min(int.MaxValue, file.Duration.TotalMilliseconds) : 0,
+            SampleRate: file.SampleRate,
+            BitDepth: file.BitDepth,
+            BitrateKbps: file.BitrateKbps,
+            ReplayGainTrack: file.ReplayGainTrackDb,
+            CoverCachePath: coverCachePath,
+            ExtraJson: extraJson);
+    }
+
+    private sealed record AudioExtraMeta(
+        string Subtitle,
+        string Composer,
+        string WorkName,
+        string Label,
+        string CatalogNumber,
+        string Genre,
+        string LinerNotes,
+        string FormatLabel,
+        string EmbeddedLyrics,
+        double? ReplayGainTrackPeak = null);
 
     private static void EnumerateAudioFiles(string directory, List<string> target, CancellationToken token)
     {

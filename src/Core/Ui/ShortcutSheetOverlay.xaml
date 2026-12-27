@@ -1,0 +1,66 @@
+<UserControl x:Class="PrismShelf.Core.Ui.ShortcutSheetOverlay"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  AutomationProperties.AutomationId="AtelierShortcutSheet"
+  WindowChrome.IsHitTestVisibleInChrome="True"
+  Visibility="Collapsed">
+  <Grid>
+    <Border Background="{DynamicResource ScrimBackdropBrush}" MouseLeftButtonDown="BackdropMouseDown"/>
+    <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="680" MaxHeight="560"
+            CornerRadius="14" Background="{DynamicResource DrawerBg}"
+            BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="26,22">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+          <Button DockPanel.Dock="Right" Content="关闭" Padding="12,5" FontSize="12"
+                  Style="{DynamicResource SegmentChipButton}" Click="CloseClick"/>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Border Width="4" Height="20" Background="{DynamicResource BrandBlue}" Margin="0,0,10,0"/>
+            <TextBlock Text="快捷键速查" FontFamily="pack://application:,,,/Assets/Fonts/#Noto Serif SC"
+                       FontSize="20" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+            <TextBlock Text="按 F1 / ? 随时唤起，Esc 关闭" FontSize="11.5"
+                       Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center" Margin="12,2,0,0"/>
+          </StackPanel>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <UniformGrid Columns="2" Margin="0,0,0,4">
+            <StackPanel Margin="0,0,16,14">
+              <TextBlock Text="全局" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource BrandBlue}" Margin="0,0,0,8"/>
+              <TextBlock Text="Ctrl + K　·　聚焦当前馆搜索" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="Ctrl + O　·　打开空间与图源抽屉" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="Alt + ← / →　·　历史后退 / 前进" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="鼠标侧键　·　跨馆后退 / 前进" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="F1 / ?　·　打开或关闭本速查" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="Esc　·　按 7 层 Z-Order 逐层退栈" FontSize="12.5" Foreground="{DynamicResource InkPrimary}"/>
+            </StackPanel>
+
+            <StackPanel Margin="0,0,0,14">
+              <TextBlock Text="画集与壁纸鉴赏" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource BrandBlue}" Margin="0,0,0,8"/>
+              <TextBlock Text="← / →　·　上一幅 / 下一幅" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="Z / 双击　·　切换 1:1 原像素缩放" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="I / F　·　切换信息栏 / 收藏" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="Home / End　·　回到顶部 / 滚动到底" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="右键画片　·　复制 / 设壁纸 / 展架 / 定位" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="拖拽进出　·　拖文件夹入馆，拖图出站" FontSize="12.5" Foreground="{DynamicResource InkPrimary}"/>
+            </StackPanel>
+
+            <StackPanel Margin="0,0,16,8">
+              <TextBlock Text="轻小说文库与阅读器" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource BrandBlue}" Margin="0,0,0,8"/>
+              <TextBlock Text="拖入 .epub　·　直接复制入托管书架" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="Shift + 滚轮　·　横向切换最近阅读" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="← / →　·　阅读器切上一章 / 下一章" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="Esc　·　退插画放大 / 关闭阅读器" FontSize="12.5" Foreground="{DynamicResource InkPrimary}"/>
+            </StackPanel>
+
+            <StackPanel Margin="0,0,0,8">
+              <TextBlock Text="原声唱片馆 / 在线番剧馆" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource BrandBlue}" Margin="0,0,0,8"/>
+              <TextBlock Text="Space　·　原声播放 / 暂停" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="F　·　放映室切换影院全屏" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="S　·　放映室无损 PNG 截图" FontSize="12.5" Foreground="{DynamicResource InkPrimary}" Margin="0,0,0,6"/>
+              <TextBlock Text="← / →（长按 →）　·　快进退 / 2× 倍速" FontSize="12.5" Foreground="{DynamicResource InkPrimary}"/>
+            </StackPanel>
+          </UniformGrid>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

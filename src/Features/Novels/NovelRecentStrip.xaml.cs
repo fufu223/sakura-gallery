@@ -53,6 +53,10 @@ public partial class NovelRecentStrip : UserControl
 
     private void ScrollRecent(object sender, MouseWheelEventArgs e)
     {
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) == 0)
+        {
+            return;
+        }
         if (e.Delta != 0 && SelectIndex(RecentList.SelectedIndex - Math.Sign(e.Delta)))
         {
             hoverPoint = e.GetPosition(RecentList);

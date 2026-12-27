@@ -1,0 +1,51 @@
+<UserControl x:Class="PrismShelf.Atelier.Gallery.GalleryFavoritesView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:ui="clr-namespace:PrismShelf.Core.Ui">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+    <DockPanel Grid.Row="0" Margin="22,16,22,10">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel x:Name="ShelfTabsPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
+        <Button x:Name="AddShelfBtn" AutomationProperties.AutomationId="AtelierAddShelfBtn"
+                Content="+ 新建展架" Style="{DynamicResource GhostTagChip}"
+                Padding="10,5" Margin="8,0,0,0" Click="AddShelfClick"/>
+      </StackPanel>
+      <StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <Border Width="4" Height="22" Background="{DynamicResource SakuraPink}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+          <TextBlock Text="我的珍藏展架" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+        </StackPanel>
+        <TextBlock x:Name="FavoritesSummaryText" FontSize="12.5" Foreground="{DynamicResource InkMuted}" Margin="14,4,0,0"/>
+      </StackPanel>
+    </DockPanel>
+    <Border x:Name="NewShelfBar" Grid.Row="1" Visibility="Collapsed" Margin="22,0,22,12"
+            Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="10" Padding="10,8">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Text="新展架名称：" FontSize="12" Foreground="{DynamicResource InkSecondary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <TextBox x:Name="NewShelfInput" AutomationProperties.AutomationId="AtelierNewShelfInput"
+                 Width="220" Padding="8,4" FontSize="12" KeyDown="NewShelfInputKeyDown"/>
+        <Button AutomationProperties.AutomationId="AtelierNewShelfSave" Content="创建"
+                Style="{DynamicResource PrimaryActionButton}" Padding="14,5" Margin="8,0,0,0" Click="NewShelfSaveClick"/>
+        <Button Content="取消" Style="{DynamicResource GhostTagChip}" Padding="10,5" Margin="6,0,0,0" Click="NewShelfCancelClick"/>
+      </StackPanel>
+    </Border>
+    <ListBox Grid.Row="2" x:Name="FavoritesList" ui:SmoothScroll.IsEnabled="True" AutomationProperties.AutomationId="AtelierFavoritesList" Style="{DynamicResource AtelierFlowList}"/>
+    <Grid x:Name="FavoritesEmpty" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
+      <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" CornerRadius="16" Padding="34,28" MaxWidth="460">
+        <StackPanel HorizontalAlignment="Center">
+          <Border Width="48" Height="48" CornerRadius="12" Background="{DynamicResource SakuraSoft}" HorizontalAlignment="Center">
+            <Path Data="M 12,20.2 C 12,20.2 3.8,14.8 3.8,8.7 C 3.8,6.0 5.9,4.0 8.4,4.0 C 10.0,4.0 11.4,4.9 12,6.2 C 12.6,4.9 14.0,4.0 15.6,4.0 C 18.1,4.0 20.2,6.0 20.2,8.7 C 20.2,14.8 12,20.2 12,20.2 Z" Width="24" Height="24" Stretch="Uniform" Stroke="{DynamicResource SakuraPink}" Fill="{DynamicResource SakuraPink}" StrokeThickness="1.6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <TextBlock Text="当前展架尚无收藏作品" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+          <TextBlock Text="悬停任意画片点击右上角红心，或在鉴赏层选择所属展架" FontSize="12.5" Foreground="{DynamicResource InkMuted}" Margin="0,8,0,16" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+          <Button Content="回到展厅挑选作品" Style="{DynamicResource PrimaryActionButton}" HorizontalAlignment="Center" Click="GoExhibitionClick"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

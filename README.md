@@ -3,11 +3,11 @@
 ![平台](https://img.shields.io/badge/platform-Windows%20x64-0078D6)
 ![.NET](https://img.shields.io/badge/.NET-8.0%20WPF-512BD4)
 ![版本](https://img.shields.io/badge/version-5.0.0-FB7299)
-![设计](https://img.shields.io/badge/design-V008%20Cel%20Studio-1C6BFF)
+![设计](https://img.shields.io/badge/design-V009%20Atelier%20Flow-2F5CE0)
 
-映集是 Windows 桌面上的二次元画集艺术室与轻小说私人文库。当前分支采用 **V008 · 赛璐璐影棚（Cel Studio）** 设计：纸白原画板与暗房蓝黑双外观、`2px` 墨线描边、实色错位硬阴影与极小圆角。项目按分支管理版本，本分支只保留当前版本的代码、设计与回归证据。
+映集是 Windows 桌面上的二次元画集艺术室、轻小说私人文库、原声唱片馆与在线番剧放映馆。当前分支采用 **V009 · 雅集流光（Atelier Flow）** 设计：温润宣纸底与星夜暗房双外观、`1px` 发丝线、`12–18px` 柔和圆角与原生无框 `WindowChrome`。项目按分支管理版本，本分支只保留当前版本的代码、设计与回归证据。
 
-![展厅首页](design/versions/V008-atelier-cel/P01-exhibition/r01/screen.png)
+![展厅首页](design/versions/V009-atelier-flow/P01-exhibition/r01/screen.png)
 
 ## 功能特性
 
@@ -33,11 +33,11 @@
 
 | 典藏目录 | 嵌入式壁纸详情页 |
 | --- | --- |
-| <img src="design/versions/V008-atelier-cel/P03-collections/r01/screen.png" width="420" alt="典藏目录"> | <img src="design/versions/V008-atelier-cel/P07-lightbox/r01/screen.png" width="420" alt="壁纸详情页"> |
+| <img src="design/versions/V009-atelier-flow/P03-collections/r01/screen.png" width="420" alt="典藏目录"> | <img src="design/versions/V009-atelier-flow/P07-lightbox/r01/screen.png" width="420" alt="壁纸详情页"> |
 
-![星夜外观](design/versions/V008-atelier-cel/P08-starlight-theme/r01/screen.png)
+![星夜外观](design/versions/V009-atelier-flow/P08-starlight-theme/r01/screen.png)
 
-更多页面与逐页修订见[V008 设计归档](design/versions/V008-atelier-cel/README.md)，实机回归证据见[R001 证据](verify/evidence/V008-atelier-cel/R001/README.md)。
+更多页面与逐页修订见[V009 设计归档](design/versions/V009-atelier-flow/README.md)，实机回归证据见[R001 证据](verify/evidence/V009-atelier-flow/R001/README.md)。
 
 ## 环境要求
 
@@ -63,7 +63,7 @@
 | `src/Features/Reading/` | EPUB 容器解析、流式章节读取与位图安全解码核心 |
 | `src/Assets/` | 应用图标、思源宋体（OFL）与默认文库壁纸 |
 | `scripts/gallery.ps1` | 唯一构建与启动入口 |
-| `design/` | 当前分支设计版本（`V008-atelier-cel`）与原图清单 |
+| `design/` | 当前分支设计版本（`V009-atelier-flow`）与原图清单 |
 | `verify/` | 自动化桌面回归脚本 `verify-atelier.ps1` 与归档证据 |
 | `dist/atelier/` | Windows x64 发布输出目录（不纳入版本库） |
 

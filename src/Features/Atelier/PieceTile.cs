@@ -28,8 +28,7 @@ internal sealed class AtelierEventArgs(RoutedEvent routedEvent, AtelierPiece? pi
 }
 
 /// <summary>
-/// 方案 E 漫画分镜画片：2px 墨线 + 4px 实色硬阴影 + 左上角黑底白边 #postId 标牌 +
-/// 底部高对比渐变题签 + 右上角圆形收藏红心。斜切透卡模式沿用同一结构并切 45° 斜角。
+/// V009 · 雅集流光画片：1px 发丝线 + 10px 圆角，默认纯净看画，悬停时浮现底部题签与右上收藏红心。
 /// </summary>
 public sealed class PieceTile : Border
 {
@@ -39,13 +38,9 @@ public sealed class PieceTile : Border
 
     internal static Func<string, bool>? FavoriteLookup { get; set; }
 
-    private static readonly Brush Placeholder = Frozen(Color.FromRgb(0x1B, 0x24, 0x3D));
-    private static readonly Brush SakuraPink = Frozen(Color.FromRgb(0xFF, 0x3B, 0x7F));
     private static readonly Brush White = Brushes.White;
 
     private readonly Grid contentHost = new();
-    private readonly Border roundedShadow = new() { CornerRadius = new CornerRadius(10), Visibility = Visibility.Collapsed };
-    private readonly Path chamferShadow = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     private readonly Border roundedRim = new() { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), IsHitTestVisible = false };
     private readonly Path chamferRim = new() { StrokeThickness = 1, IsHitTestVisible = false };
     private readonly Image image = new() { Stretch = Stretch.UniformToFill, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5) };
@@ -54,13 +49,14 @@ public sealed class PieceTile : Border
     private readonly Border caption = new() { VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, Padding = new Thickness(12, 28, 12, 9), Opacity = 0 };
     private readonly TextBlock titleText = new() { Foreground = Brushes.White, FontSize = 12.5, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 2) };
     private readonly TextBlock metaText = new() { Foreground = Frozen(Color.FromRgb(0xDC, 0xE6, 0xF8)), FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock postIdText = new() { Foreground = Brushes.White, FontFamily = new FontFamily("Consolas"), FontSize = 10, FontWeight = FontWeights.Bold };
     private readonly Border heartButton;
     private readonly Path heartPath;
     private readonly ScaleTransform heartScale = new(1, 1);
     private CancellationTokenSource? loading;
     private bool hovered;
     private bool isFavorite;
+    private Point? dragStartPoint;
+    private bool dragInitiated;
 
     public PieceTile()
     {
@@ -69,7 +65,7 @@ public sealed class PieceTile : Border
         ClipToBounds = false;
         Cursor = Cursors.Hand;
         Focusable = true;
-        FocusVisualStyle = null;
+        SetResourceReference(FocusVisualStyleProperty, "AtelierFocusVisual");
         image.RenderTransform = zoom;
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
 
@@ -85,19 +81,6 @@ public sealed class PieceTile : Border
         caption.Child = new StackPanel { Children = { titleText, metaText } };
 
         // 默认零贴纸纯净看画：仅悬停时柔和浮现底部题签。
-        var postBadge = new Border
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(8, 8, 0, 0),
-            Padding = new Thickness(6, 2, 6, 2),
-            CornerRadius = new CornerRadius(4),
-            Background = Frozen(Color.FromArgb(0xB8, 0x14, 0x19, 0x26)),
-            IsHitTestVisible = false,
-            Visibility = Visibility.Collapsed,
-            Child = postIdText,
-        };
-
         heartPath = AtelierIcons.CreateIcon(AtelierIcons.HeartFilled, 14, Brushes.White, Brushes.Transparent, 1.7);
         heartButton = new Border
         {
@@ -126,9 +109,9 @@ public sealed class PieceTile : Border
 
         contentHost.Margin = new Thickness(0);
         contentHost.RenderTransform = lift;
+        contentHost.SetResourceReference(Panel.BackgroundProperty, "PlaceholderSurfaceBrush");
         contentHost.Children.Add(image);
         contentHost.Children.Add(caption);
-        contentHost.Children.Add(postBadge);
         contentHost.Children.Add(heartButton);
         contentHost.Children.Add(roundedRim);
         contentHost.Children.Add(chamferRim);
@@ -138,6 +121,8 @@ public sealed class PieceTile : Border
 
         Child = contentHost;
         AutomationProperties.SetAutomationId(this, "AtelierTile");
+        ContextMenu = new ContextMenu();
+        ContextMenuOpening += OnContextMenuOpening;
         Loaded += (_, _) => Reload();
         Unloaded += (_, _) => Cancel();
         contentHost.SizeChanged += (_, e) => UpdateGeometry(e.NewSize);
@@ -145,9 +130,17 @@ public sealed class PieceTile : Border
         MouseLeave += (_, _) => Hover(false);
         GotKeyboardFocus += (_, _) => Hover(true);
         LostKeyboardFocus += (_, _) => Hover(IsMouseOver);
+        MouseLeftButtonDown += OnTileMouseLeftButtonDown;
+        MouseMove += OnTileMouseMove;
         MouseLeftButtonUp += (_, e) =>
         {
-            Open();
+            bool wasDrag = dragInitiated;
+            dragStartPoint = null;
+            dragInitiated = false;
+            if (!wasDrag)
+            {
+                Open();
+            }
             e.Handled = true;
         };
         KeyDown += (_, e) =>
@@ -180,11 +173,11 @@ public sealed class PieceTile : Border
     private async void Reload()
     {
         Cancel();
+        ResetVisualState();
         if (!IsLoaded || Data is not { } slot) return;
         var piece = slot.Piece;
         titleText.Text = string.IsNullOrWhiteSpace(slot.Badge) ? AtelierCatalog.Describe(piece.Group).Title : slot.Badge;
         metaText.Text = piece.Author.Length > 0 ? $"{piece.Author}　·　{piece.Width} × {piece.Height}" : $"{piece.Width} × {piece.Height}";
-        postIdText.Text = $"#{piece.PostId}";
         AutomationProperties.SetName(this, $"{titleText.Text} · {metaText.Text}");
 
         UpdateGeometry(contentHost.RenderSize);
@@ -207,12 +200,25 @@ public sealed class PieceTile : Border
         }
     }
 
+    private void ResetVisualState()
+    {
+        hovered = false;
+        zoom.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        zoom.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        zoom.ScaleX = 1;
+        zoom.ScaleY = 1;
+        lift.BeginAnimation(TranslateTransform.YProperty, null);
+        lift.Y = 0;
+        caption.BeginAnimation(OpacityProperty, null);
+        caption.Opacity = 0;
+        heartButton.BeginAnimation(OpacityProperty, null);
+        roundedRim.SetResourceReference(BorderBrushProperty, "Hairline");
+    }
+
     private void UpdateGeometry(Size size)
     {
         if (size.Width <= 2 || size.Height <= 2) return;
         bool chamfered = Data?.Chamfered ?? false;
-        roundedShadow.Visibility = chamfered ? Visibility.Collapsed : Visibility.Visible;
-        chamferShadow.Visibility = chamfered ? Visibility.Visible : Visibility.Collapsed;
         roundedRim.Visibility = chamfered ? Visibility.Collapsed : Visibility.Visible;
         chamferRim.Visibility = chamfered ? Visibility.Visible : Visibility.Collapsed;
         if (chamfered)
@@ -220,11 +226,12 @@ public sealed class PieceTile : Border
             var geo = AtelierIcons.BuildChamferGeometry(size, 14);
             contentHost.Clip = geo;
             chamferRim.Data = geo;
-            chamferShadow.Data = geo;
         }
         else
         {
-            contentHost.Clip = new RectangleGeometry(new Rect(size), 10, 10);
+            var clip = new RectangleGeometry(new Rect(size), 10, 10);
+            clip.Freeze();
+            contentHost.Clip = clip;
         }
     }
 
@@ -279,6 +286,47 @@ public sealed class PieceTile : Border
             heartButton.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, time) { EasingFunction = ease });
         }
         roundedRim.SetResourceReference(BorderBrushProperty, on ? "BrandBlue" : "Hairline");
+    }
+
+    private void OnContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (Data is not { } slot || AtelierPieceActions.SharedContext is not { } ctx || ContextMenu is null)
+        {
+            e.Handled = true;
+            return;
+        }
+        AtelierPieceActions.PopulateMenu(ContextMenu, slot.Piece, ctx);
+    }
+
+    private void OnTileMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        dragStartPoint = e.GetPosition(this);
+        dragInitiated = false;
+    }
+
+    private void OnTileMouseMove(object sender, MouseEventArgs e)
+    {
+        if (dragInitiated || dragStartPoint is not { } start || e.LeftButton != MouseButtonState.Pressed || Data is not { } slot)
+        {
+            return;
+        }
+        var current = e.GetPosition(this);
+        double dx = Math.Abs(current.X - start.X);
+        double dy = Math.Abs(current.Y - start.Y);
+        if (dx < Math.Max(6, SystemParameters.MinimumHorizontalDragDistance) &&
+            dy < Math.Max(6, SystemParameters.MinimumVerticalDragDistance))
+        {
+            return;
+        }
+        if (!System.IO.File.Exists(slot.Piece.FilePath))
+        {
+            dragStartPoint = null;
+            return;
+        }
+        dragInitiated = true;
+        dragStartPoint = null;
+        var data = new DataObject(DataFormats.FileDrop, new[] { slot.Piece.FilePath });
+        DragDrop.DoDragDrop(this, data, DragDropEffects.Copy);
     }
 
     private void Open()

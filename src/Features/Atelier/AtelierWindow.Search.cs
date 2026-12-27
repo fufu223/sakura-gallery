@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace PrismShelf.Atelier;
 
@@ -13,6 +14,7 @@ namespace PrismShelf.Atelier;
 /// </summary>
 public partial class AtelierWindow
 {
+    private readonly DispatcherTimer searchDebounce = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private bool suppressSearchEvents;
     private CancellationTokenSource? searchThumbToken;
 
@@ -39,6 +41,24 @@ public partial class AtelierWindow
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Thumbnail)));
             }
         }
+    }
+
+    private void InitializeSearchModule()
+    {
+        searchDebounce.Tick += (_, _) =>
+        {
+            searchDebounce.Stop();
+            if (SearchBox.Text.Trim().Length > 0 || SearchBox.IsKeyboardFocused)
+            {
+                OpenSearchDropdown();
+            }
+            else
+            {
+                CloseSearchDropdown();
+            }
+        };
+        SearchOverlay.BackdropClicked += CloseSearchDropdown;
+        SearchOverlay.ResultClicked += SearchResultClick;
     }
 
     private void FocusSearchAndOpenDropdown()
@@ -71,14 +91,15 @@ public partial class AtelierWindow
         if (suppressSearchEvents) return;
 
         string query = SearchBox.Text.Trim();
-        if (query.Length > 0 || SearchBox.IsKeyboardFocused)
+        if (query.Length == 0)
         {
-            OpenSearchDropdown();
+            searchDebounce.Stop();
+            if (SearchBox.IsKeyboardFocused) OpenSearchDropdown();
+            else CloseSearchDropdown();
+            return;
         }
-        else
-        {
-            CloseSearchDropdown();
-        }
+        searchDebounce.Stop();
+        searchDebounce.Start();
     }
 
     private void SearchClearClick(object sender, RoutedEventArgs e)
@@ -111,21 +132,30 @@ public partial class AtelierWindow
             return;
         }
 
-        if (e.Key == Key.Down && SearchResultsList.Visibility == Visibility.Visible && SearchResultsList.Items.Count > 0)
+        if (e.Key == Key.Down && SearchOverlay.ResultsList.Visibility == Visibility.Visible && SearchOverlay.ResultsList.Items.Count > 0)
         {
-            SearchResultsList.SelectedIndex = Math.Min(SearchResultsList.Items.Count - 1, SearchResultsList.SelectedIndex + 1);
-            SearchResultsList.ScrollIntoView(SearchResultsList.SelectedItem);
+            SearchOverlay.ResultsList.SelectedIndex = Math.Min(SearchOverlay.ResultsList.Items.Count - 1, SearchOverlay.ResultsList.SelectedIndex + 1);
+            SearchOverlay.ResultsList.ScrollIntoView(SearchOverlay.ResultsList.SelectedItem);
             e.Handled = true;
         }
-        else if (e.Key == Key.Up && SearchResultsList.Visibility == Visibility.Visible && SearchResultsList.Items.Count > 0)
+        else if (e.Key == Key.Up && SearchOverlay.ResultsList.Visibility == Visibility.Visible && SearchOverlay.ResultsList.Items.Count > 0)
         {
-            SearchResultsList.SelectedIndex = Math.Max(0, SearchResultsList.SelectedIndex - 1);
-            SearchResultsList.ScrollIntoView(SearchResultsList.SelectedItem);
+            SearchOverlay.ResultsList.SelectedIndex = Math.Max(0, SearchOverlay.ResultsList.SelectedIndex - 1);
+            SearchOverlay.ResultsList.ScrollIntoView(SearchOverlay.ResultsList.SelectedItem);
             e.Handled = true;
         }
         else if (e.Key == Key.Enter)
         {
-            if (SearchResultsList.Visibility == Visibility.Visible && SearchResultsList.SelectedItem is SearchDropdownItem item)
+            if (searchDebounce.IsEnabled)
+            {
+                searchDebounce.Stop();
+                if (fullCollection.Chapters.Count > 0)
+                {
+                    SearchOverlay.Visibility = Visibility.Visible;
+                    PopulateSearchDropdown();
+                }
+            }
+            if (SearchOverlay.ResultsList.Visibility == Visibility.Visible && SearchOverlay.ResultsList.SelectedItem is SearchDropdownItem item)
             {
                 ExecuteSearchItem(item);
             }
@@ -141,7 +171,7 @@ public partial class AtelierWindow
     private void SearchResultClick(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is DependencyObject source &&
-            ItemsControl.ContainerFromElement(SearchResultsList, source) is ListBoxItem { DataContext: SearchDropdownItem item })
+            ItemsControl.ContainerFromElement(SearchOverlay.ResultsList, source) is ListBoxItem { DataContext: SearchDropdownItem item })
         {
             ExecuteSearchItem(item);
         }
@@ -157,15 +187,16 @@ public partial class AtelierWindow
     {
         if (fullCollection.Chapters.Count == 0) return;
         CloseDrawer();
-        SearchDropdownOverlay.Visibility = Visibility.Visible;
+        SearchOverlay.Visibility = Visibility.Visible;
         PopulateSearchDropdown();
     }
 
     private void CloseSearchDropdown()
     {
+        searchDebounce.Stop();
         CancelSearchThumbs();
-        if (SearchDropdownOverlay.Visibility != Visibility.Visible) return;
-        SearchDropdownOverlay.Visibility = Visibility.Collapsed;
+        if (!SearchOverlay.IsOpen) return;
+        SearchOverlay.Visibility = Visibility.Collapsed;
     }
 
     private void SetSearchTextSilently(string value)
@@ -188,7 +219,7 @@ public partial class AtelierWindow
     {
         if (SearchCapsule is null) return;
         SearchCapsule.SetResourceReference(Border.BackgroundProperty, focused ? "SearchFocusBg" : "SearchBg");
-        SearchCapsule.SetResourceReference(Border.BorderBrushProperty, focused ? "BrandBlue" : "CelBorderBrush");
+        SearchCapsule.SetResourceReference(Border.BorderBrushProperty, focused ? "BrandBlue" : "Hairline");
     }
 
     private void PopulateSearchDropdown()
@@ -197,42 +228,42 @@ public partial class AtelierWindow
         if (query.Length == 0)
         {
             CancelSearchThumbs();
-            SearchResultsList.ItemsSource = null;
-            SearchResultsList.Visibility = Visibility.Collapsed;
-            SearchNoResultsText.Visibility = Visibility.Collapsed;
-            SearchEmptyPanel.Visibility = Visibility.Visible;
+            SearchOverlay.ResultsList.ItemsSource = null;
+            SearchOverlay.ResultsList.Visibility = Visibility.Collapsed;
+            SearchOverlay.NoResultsText.Visibility = Visibility.Collapsed;
+            SearchOverlay.EmptyPanel.Visibility = Visibility.Visible;
             PopulateSearchQuickDiscover();
-            SearchStatusText.Text = $"全馆 {fullCollection.PieceCount:N0} 幅作品";
+            SearchOverlay.StatusText.Text = $"全馆 {fullCollection.PieceCount:N0} 幅作品";
             return;
         }
 
-        SearchEmptyPanel.Visibility = Visibility.Collapsed;
+        SearchOverlay.EmptyPanel.Visibility = Visibility.Collapsed;
         var items = BuildSearchResults(query);
-        SearchResultsList.ItemsSource = items;
+        SearchOverlay.ResultsList.ItemsSource = items;
         if (items.Count > 0)
         {
-            SearchResultsList.Visibility = Visibility.Visible;
-            SearchNoResultsText.Visibility = Visibility.Collapsed;
-            SearchResultsList.SelectedIndex = 0;
-            SearchStatusText.Text = $"匹配 {items.Count} 项直达";
+            SearchOverlay.ResultsList.Visibility = Visibility.Visible;
+            SearchOverlay.NoResultsText.Visibility = Visibility.Collapsed;
+            SearchOverlay.ResultsList.SelectedIndex = 0;
+            SearchOverlay.StatusText.Text = $"匹配 {items.Count} 项直达";
             AutomationProperties.SetHelpText(SearchBox, $"找到 {items.Count} 项搜索结果");
             LoadSearchThumbnailsAsync(items);
         }
         else
         {
             CancelSearchThumbs();
-            SearchResultsList.Visibility = Visibility.Collapsed;
-            SearchNoResultsText.Visibility = Visibility.Visible;
-            SearchStatusText.Text = "无匹配项";
+            SearchOverlay.ResultsList.Visibility = Visibility.Collapsed;
+            SearchOverlay.NoResultsText.Visibility = Visibility.Visible;
+            SearchOverlay.StatusText.Text = "无匹配项";
             AutomationProperties.SetHelpText(SearchBox, "没有匹配的画集、画师或作品");
         }
     }
 
     private void PopulateSearchQuickDiscover()
     {
-        SearchQuickThemesPanel.Children.Clear();
-        SearchQuickArtistsPanel.Children.Clear();
-        SearchQuickTagsPanel.Children.Clear();
+        SearchOverlay.QuickThemesPanel.Children.Clear();
+        SearchOverlay.QuickArtistsPanel.Children.Clear();
+        SearchOverlay.QuickTagsPanel.Children.Clear();
 
         var chipStyle = (Style)Resources["SegmentChipButton"];
         var ghostStyle = (Style)Resources["GhostTagChip"];
@@ -255,7 +286,7 @@ public partial class AtelierWindow
                 exhibitionLimit = PageStep;
                 SwitchRoute(GalleryRoute.Exhibition);
             };
-            SearchQuickThemesPanel.Children.Add(btn);
+            SearchOverlay.QuickThemesPanel.Children.Add(btn);
         }
 
         foreach (var artist in fullCollection.Artists.Take(6))
@@ -277,7 +308,7 @@ public partial class AtelierWindow
                 exploreLimit = PageStep;
                 SwitchRoute(GalleryRoute.Explore);
             };
-            SearchQuickArtistsPanel.Children.Add(btn);
+            SearchOverlay.QuickArtistsPanel.Children.Add(btn);
         }
 
         foreach (var tag in fullCollection.TopTags.Take(8))
@@ -296,7 +327,7 @@ public partial class AtelierWindow
                 CloseSearchDropdown();
                 JumpToExploreTag(captured.Tag);
             };
-            SearchQuickTagsPanel.Children.Add(btn);
+            SearchOverlay.QuickTagsPanel.Children.Add(btn);
         }
     }
 
@@ -379,7 +410,7 @@ public partial class AtelierWindow
             {
                 KindBadge = "作品",
                 KindBrush = inkSecondary,
-                Title = $"{captured.Group} · {author}",
+                Title = $"{AtelierCatalog.Describe(captured.Group).Title} · {author}",
                 Subtitle = $"{captured.Width} × {captured.Height}" + (captured.Tags.Count > 0 ? $" · {string.Join(" / ", captured.Tags.Take(3))}" : ""),
                 Initial = "画",
                 PreviewPiece = captured,

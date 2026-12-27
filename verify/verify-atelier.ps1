@@ -856,11 +856,11 @@ try {
     Invoke-Id $proc $win 'AtelierLightboxClose'
     $null = Wait-For $proc { Find-Id $win 'AtelierHeroOpen' } '返回展厅原位置'
 
-    Invoke-Id $proc $win 'RailAnimeBtn'
-    $null = Wait-For $proc { Find-Id $win 'AtelierDrawerClose' } '番剧占位触发抽屉置顶打开'
+    Invoke-Id $proc $win 'AtelierDrawerButton'
+    $null = Wait-For $proc { Find-Id $win 'AtelierDrawerClose' } '空间抽屉置顶打开'
     Start-Sleep -Milliseconds 300
-    Invoke-Id $proc $win 'RailGalleryBtn'
-    $null = Wait-For $proc { -not (Find-Id $win 'AtelierDrawerClose') } '切回画集关闭抽屉不残留'
+    Invoke-Id $proc $win 'AtelierDrawerClose'
+    $null = Wait-For $proc { -not (Find-Id $win 'AtelierDrawerClose') } '关闭抽屉不残留'
     Start-Sleep -Milliseconds 300
 
     $searchEl = Wait-For $proc { Find-Id $win 'AtelierSearchBox' } '顶部搜索框'
@@ -933,8 +933,8 @@ try {
         $rTheme = (Find-Id $win 'ThemeCard_all').Current.BoundingRectangle
         $rCut = $cutBtn.Current.BoundingRectangle
         if ($rOpen.Height -lt 28) { throw "CUT $($cutIdx + 1) 立即鉴赏按钮高度异常：$($rOpen.Height)" }
-        if ($rCut.Height -lt 28) { throw "CUT $($cutIdx + 1) 切幕按钮被挤压裁切：Height=$($rCut.Height)" }
-        if ($rCut.Top -lt ($rOpen.Bottom + 40)) { throw "CUT $($cutIdx + 1) 切幕按钮覆盖操作钮或参数表：Cut.Top=$($rCut.Top), Open.Bottom=$($rOpen.Bottom)" }
+        if ($rCut.Height -lt 22) { throw "CUT $($cutIdx + 1) 切幕按钮被挤压裁切：Height=$($rCut.Height)" }
+        if ($rCut.Top -lt ($rOpen.Bottom + 8)) { throw "CUT $($cutIdx + 1) 切幕按钮覆盖操作钮或参数表：Cut.Top=$($rCut.Top), Open.Bottom=$($rOpen.Bottom)" }
         if ($rCut.Bottom -gt ($rTheme.Top - 20)) { throw "CUT $($cutIdx + 1) 切幕按钮超出 Hero 边界：Cut.Bottom=$($rCut.Bottom), Theme.Top=$($rTheme.Top)" }
         $cutIdx++
     }

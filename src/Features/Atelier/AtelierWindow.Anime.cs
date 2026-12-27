@@ -6,10 +6,24 @@ namespace PrismShelf.Atelier;
 
 public partial class AtelierWindow
 {
+    private AnimeShelfView? animeView;
+
     private void InitializeAnimeModule()
     {
-        AnimeView.Initialize(store);
-        AnimeView.SourceStatusChanged += (_, text) =>
+        // 冷启动仅刷新抽屉摘要，番剧视图与播放器在首次切入时才惰性创建。
+        UpdateAnimeDrawerStatus();
+    }
+
+    private AnimeShelfView EnsureAnimeView()
+    {
+        if (animeView is not null)
+        {
+            return animeView;
+        }
+        var view = new AnimeShelfView();
+        view.Initialize(store);
+        view.SyncThemeResources(Resources);
+        view.SourceStatusChanged += (_, text) =>
         {
             if (AnimeSourceText is not null)
             {
@@ -17,7 +31,7 @@ public partial class AtelierWindow
             }
             UpdateAnimeDrawerStatus();
         };
-        AnimeView.FollowCountChangedWithAnim += (_, payload) =>
+        view.FollowCountChangedWithAnim += (_, payload) =>
         {
             if (AnimeFollowCountText is not null)
             {
@@ -28,48 +42,50 @@ public partial class AtelierWindow
                 }
             }
         };
-        AnimeView.PlayerModeChanged += (_, inPlayer) =>
+        view.PlayerModeChanged += (_, inPlayer) =>
         {
             AnimeTabsRow.Visibility = inPlayer ? Visibility.Collapsed : Visibility.Visible;
             AnimePlayerHeaderRow.Visibility = inPlayer ? Visibility.Visible : Visibility.Collapsed;
         };
-        AnimeView.PlayerContextChanged += (_, context) =>
+        view.PlayerContextChanged += (_, context) =>
         {
             if (AnimePlayerContextText is not null)
             {
                 AnimePlayerContextText.Text = context;
             }
         };
-        AnimeView.RouteChanged += (_, route) =>
+        view.RouteChanged += (_, route) =>
         {
             AnimeHomeTab.Tag = route == AnimeRoute.Home ? "active" : null;
             AnimeCatalogTab.Tag = route == AnimeRoute.Catalog ? "active" : null;
             AnimeScheduleTab.Tag = route == AnimeRoute.Schedule ? "active" : null;
             AnimeFollowTab.Tag = route == AnimeRoute.Follow ? "active" : null;
         };
-        AnimeView.SearchCleared += (_, _) =>
+        view.SearchCleared += (_, _) =>
         {
             if (AnimeSearchBox is not null && AnimeSearchBox.Text.Length > 0)
             {
                 AnimeSearchBox.Text = "";
             }
         };
-        AnimeView.PlayerFollowStateChanged += (_, followed) =>
+        view.PlayerFollowStateChanged += (_, followed) =>
         {
             if (AnimePlayerFollowBtn is null) return;
             AnimePlayerFollowBtn.Content = followed ? "已追番" : "追番";
             AnimePlayerFollowBtn.Tag = followed ? "active" : null;
         };
-        AnimeView.CinemaFullscreenChanged += (_, fullscreen) => ApplyAnimeCinemaChrome(fullscreen);
+        view.CinemaFullscreenChanged += (_, fullscreen) => ApplyAnimeCinemaChrome(fullscreen);
         // 跨馆音频协同：番剧开播时自动静默暂停后台原声，避免双声道打架。
-        AnimeView.PlaybackStarted += (_, _) =>
+        view.PlaybackStarted += (_, _) =>
         {
-            if (BgmView.IsCurrentlyPlaying)
+            if (bgmView is { IsCurrentlyPlaying: true })
             {
-                BgmView.TogglePlay();
+                bgmView.TogglePlay();
             }
         };
-        UpdateAnimeDrawerStatus();
+        animeView = view;
+        AnimeViewHost.Content = view;
+        return view;
     }
 
     private void RailAnimeClick(object sender, RoutedEventArgs e) => SwitchRoute(GalleryRoute.Anime);
@@ -86,13 +102,13 @@ public partial class AtelierWindow
             : btn == AnimeScheduleTab ? AnimeRoute.Schedule
             : btn == AnimeFollowTab ? AnimeRoute.Follow
             : AnimeRoute.Home;
-        AnimeView.SetRoute(target);
+        EnsureAnimeView().SetRoute(target);
     }
 
-    private void AnimeBackClick(object sender, RoutedEventArgs e) => AnimeView.ExitPlayer();
-    private void AnimePlayerFollowClick(object sender, RoutedEventArgs e) => AnimeView.ToggleCurrentPlayerFollow(sender as FrameworkElement);
-    private void AnimeSourcePillClick(object sender, RoutedEventArgs e) => AnimeView.OpenSourcesDrawer();
-    private void AnimeSearchChanged(object sender, TextChangedEventArgs e) => AnimeView.ApplySearch(AnimeSearchBox.Text);
+    private void AnimeBackClick(object sender, RoutedEventArgs e) => animeView?.ExitPlayer();
+    private void AnimePlayerFollowClick(object sender, RoutedEventArgs e) => animeView?.ToggleCurrentPlayerFollow(sender as FrameworkElement);
+    private void AnimeSourcePillClick(object sender, RoutedEventArgs e) => EnsureAnimeView().OpenSourcesDrawer();
+    private void AnimeSearchChanged(object sender, TextChangedEventArgs e) => animeView?.ApplySearch(AnimeSearchBox.Text);
 
     private void DrawerAnimeOpenClick(object sender, RoutedEventArgs e)
     {
@@ -104,7 +120,7 @@ public partial class AtelierWindow
     {
         CloseDrawer();
         SwitchRoute(GalleryRoute.Anime);
-        AnimeView.OpenSourcesDrawer();
+        EnsureAnimeView().OpenSourcesDrawer();
     }
 
     private void SetAnimeHeader(bool visible)
@@ -125,30 +141,32 @@ public partial class AtelierWindow
 
     private async void ShowAnimeRoute()
     {
-        ExhibitionList.Visibility = Visibility.Collapsed;
+        ExhibitionView.Visibility = Visibility.Collapsed;
         CollectionsView.Visibility = Visibility.Collapsed;
         FavoritesView.Visibility = Visibility.Collapsed;
         ExploreView.Visibility = Visibility.Collapsed;
-        NovelView.Visibility = Visibility.Collapsed;
+        NovelShelfControl.Visibility = Visibility.Collapsed;
         NovelReaderHost.Content = null;
-        BgmView.Visibility = Visibility.Collapsed;
+        BgmViewHost.Visibility = Visibility.Collapsed;
         EmptyStage.Visibility = Visibility.Collapsed;
         SetNovelHeader(false);
         SetBgmHeader(false);
         SetAnimeHeader(true);
-        AnimeView.Visibility = Visibility.Visible;
+        var view = EnsureAnimeView();
+        view.OnRouteActivated();
+        AnimeViewHost.Visibility = Visibility.Visible;
+        view.Visibility = Visibility.Visible;
         UpdateBgmCompanionPill();
         UpdateAnimeDrawerStatus();
-        await AnimeView.EnsureLoadedAsync();
+        await view.EnsureLoadedAsync();
     }
 
     private void UpdateAnimeDrawerStatus()
     {
-        if (DrawerAnimeStatus is null) return;
         int count = store.AnimeSettings.Sources.Count(s => s.Enabled);
-        DrawerAnimeStatus.Text = count > 0
+        DrawerView.SetAnimeStatus(count > 0
             ? $"已启用 {count} 个开源规则源（MacCMS / Kazumi）"
-            : "Bangumi 目录已就绪 · 尚未订阅在线规则源";
+            : "Bangumi 目录已就绪 · 尚未订阅在线规则源");
     }
 
     private void ApplyAnimeCinemaChrome(bool fullscreen)
@@ -157,5 +175,6 @@ public partial class AtelierWindow
         MainRail.Visibility = fullscreen ? Visibility.Collapsed : Visibility.Visible;
         HeaderRow.Height = fullscreen ? new GridLength(0) : new GridLength(54);
         TopHeaderBar.Visibility = fullscreen ? Visibility.Collapsed : Visibility.Visible;
+        windowChrome.SetCaptionHeight(fullscreen ? 0 : 54);
     }
 }

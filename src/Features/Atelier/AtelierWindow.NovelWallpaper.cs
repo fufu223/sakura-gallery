@@ -20,24 +20,23 @@ public partial class AtelierWindow
     private void InitializeNovelWallpaper()
     {
         Lightbox.NovelWallpaperRequested += path => store.SelectNovelWallpaper(path, fromGallery: true);
-        AutomationProperties.SetAutomationId(NovelWallpaperImage, "AtelierNovelWallpaperImage");
-        NovelView.IsVisibleChanged += (_, _) => SyncNovelWallpaper();
+        AutomationProperties.SetAutomationId(NovelShelfControl.WallpaperImage, "AtelierNovelWallpaperImage");
+        NovelShelfControl.IsVisibleChanged += (_, _) => SyncNovelWallpaper();
         Closed += (_, _) => HideNovelWallpaper();
     }
 
     private void SyncNovelWallpaper()
     {
         bool onNovelRoute = currentRoute == GalleryRoute.Novel;
-        bool shelf = onNovelRoute && NovelView.IsVisible && NovelReaderHost.Content == null;
+        bool shelf = onNovelRoute && NovelShelfControl.IsVisible && NovelReaderHost.Content == null;
         NovelHeaderTools.Visibility = shelf ? Visibility.Visible : Visibility.Collapsed;
         NovelWallpaperBell.Visibility = shelf ? Visibility.Visible : Visibility.Collapsed;
-        SetReadingScrim(onNovelRoute && !shelf);
         ApplyNovelChrome(onNovelRoute);
-        if (onNovelRoute == wallpaperShelfVisible)
+        if (shelf == wallpaperShelfVisible)
         {
             return;
         }
-        if (onNovelRoute)
+        if (shelf)
         {
             wallpaperShelfVisible = true;
             _ = LoadNovelWallpaperAsync(store.NovelWallpaperPath, persist: false);
@@ -48,18 +47,6 @@ public partial class AtelierWindow
         }
     }
 
-    // V009：阅读器采用表里完全统一的纸感色系（素笺 / 松烟 / 星夜），不再铺设模糊暗底壁纸；壁纸仅在书架横幅内清晰呈现。
-    private void SetReadingScrim(bool reading)
-    {
-        if (NovelWallpaperLayer is null || NovelReadingScrim is null)
-        {
-            return;
-        }
-        NovelReadingScrim.BeginAnimation(UIElement.OpacityProperty, null);
-        NovelReadingScrim.Opacity = 0;
-        NovelWallpaperLayer.Visibility = Visibility.Collapsed;
-    }
-
     private void HideNovelWallpaper()
     {
         wallpaperShelfVisible = false;
@@ -68,14 +55,7 @@ public partial class AtelierWindow
         {
             wallpaperMenu.IsOpen = false;
         }
-        NovelWallpaperLayer.Visibility = Visibility.Collapsed;
-        NovelWallpaperImage.Source = null;
-        NovelReaderBackdropImage.Source = null;
-        if (NovelReadingScrim is not null)
-        {
-            NovelReadingScrim.BeginAnimation(UIElement.OpacityProperty, null);
-            NovelReadingScrim.Opacity = 0;
-        }
+        NovelShelfControl.ClearWallpaper();
     }
 
     private void NovelWallpaperClick(object sender, RoutedEventArgs e)
@@ -166,12 +146,8 @@ public partial class AtelierWindow
                 status += "（仅在本次会话生效）";
             }
             string wallpaperLabel = path == null ? "默认壁纸" : Path.GetFileName(path);
-            NovelWallpaperImage.Source = image;
-            NovelReaderBackdropImage.Source = image;
-            NovelBannerWallpaperName.Text = wallpaperLabel;
-            AutomationProperties.SetName(NovelWallpaperImage, wallpaperLabel);
-            bool reading = currentRoute == GalleryRoute.Novel && NovelReaderHost.Content != null;
-            NovelWallpaperLayer.Visibility = reading ? Visibility.Visible : Visibility.Collapsed;
+            NovelShelfControl.SetWallpaper(image, wallpaperLabel);
+            AutomationProperties.SetName(NovelShelfControl.WallpaperImage, wallpaperLabel);
             SetWallpaperStatus(status);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -209,13 +185,13 @@ public partial class AtelierWindow
                     new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 if (stream.CanSeek)
                 {
-                    return Features.Reading.LocalShelf.Decode(stream, 2400);
+                    return Features.Reading.LocalShelf.Decode(stream, 1200);
                 }
                 // 某些 WPF 打包资源流不支持解码器要求的回读。
                 using var seekable = new MemoryStream();
                 stream.CopyTo(seekable);
                 seekable.Position = 0;
-                return Features.Reading.LocalShelf.Decode(seekable, 2400);
+                return Features.Reading.LocalShelf.Decode(seekable, 1200);
             }, token);
             if (path == null)
             {

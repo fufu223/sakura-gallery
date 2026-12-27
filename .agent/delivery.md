@@ -43,7 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-atelier.ps1 
 powershell -NoProfile -ExecutionPolicy Bypass -File .\verify\verify-atelier.ps1 -NovelOnly -NovelStress
 ```
 
-当前版本使用[艺术室与文库桌面验收](../verify/verify-atelier.ps1)，交付记录发布路径、退出码、产物哈希与证据位置。[构建入口](../scripts/gallery.ps1) · [V008 实机证据](../verify/evidence/V008-atelier-cel/R001/README.md)
+当前版本使用[艺术室与文库桌面验收](../verify/verify-atelier.ps1)，交付记录发布路径、退出码、产物哈希与证据位置。[构建入口](../scripts/gallery.ps1) · [V009 实机证据](../verify/evidence/V009-atelier-flow/R001/README.md)
 
 ## 交付前核对
 
